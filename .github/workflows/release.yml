@@ -29,8 +29,8 @@ jobs:
         run: tools/build_image.sh --no-ssh
       - name: Compress
         run: |
+          sudo chown -R "$(id -u):$(id -g)" dist    # Docker wrote it as root
           cd dist
-          sudo chown "$(id -u)" dmxpi-${{ steps.v.outputs.ver }}-pi.img
           xz -T0 -6 dmxpi-${{ steps.v.outputs.ver }}-pi.img
           sha256sum dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz | tee dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz.sha256
           ls -lh
