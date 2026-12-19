@@ -69,7 +69,7 @@ retries the adapter if it is unplugged, and is managed from the web UI or the ap
 ## iOS app
 
 Open `ios/DMXPi.xcodeproj`, pick your team under Signing & Capabilities (and change the
-bundle identifier `com.dmxpi.app` if Xcode asks), and run it on your iPhone. Bluetooth does
+bundle identifier `com.wtfisthismat.dmxpi` if Xcode asks), and run it on your iPhone. Bluetooth does
 not exist in the simulator, so it only shows "No Bluetooth" there.
 
 Every Xcode build runs `tools/build.py`, so the app always carries the current controller
