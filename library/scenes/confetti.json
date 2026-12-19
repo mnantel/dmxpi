@@ -1,0 +1,27 @@
+{
+  "id": "confetti",
+  "name": "Confetti",
+  "group": "party",
+  "desc": "bursts of colour over deep violet",
+  "layers": [
+    {
+      "pattern": "solid",
+      "colors": [
+        "#180030"
+      ],
+      "level": 0.6
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        "#ff3060",
+        "#30ff80",
+        "#3080ff",
+        "#ffe030",
+        "#ff60ff"
+      ],
+      "rate": 3,
+      "decay": 0.5
+    }
+  ]
+}

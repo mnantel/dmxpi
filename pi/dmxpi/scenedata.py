@@ -1,0 +1,333 @@
+"""Scenes described as data, so new ones can be added without new software.
+
+    {"id": "campfire", "name": "Campfire", "group": "ambient", "desc": "embers with the odd spark",
+     "layers": [
+       {"pattern": "wobble",  "colors": ["#ff3000", "#ff8000"], "low": 0.4, "high": 0.9, "rate": 0.6},
+       {"pattern": "sparkle", "colors": ["#ffd080"], "rate": 0.3, "decay": 0.25}
+     ],
+     "fog": {"every": 90, "for": 4}}
+
+A scene is one to four layers that are added together. Each layer is a pattern with a list
+of colours and a few numbers. Colours are "#rrggbb", or six numbers (red, green, blue,
+lime, amber, UV; each 0..1) for fixtures with more than three colours.
+
+Every pattern understands:
+  colors   the palette (how it is used depends on the pattern)
+  level    overall brightness of the layer, 0..1 (default 1)
+  rate     how fast it moves; the Energy slider speeds this up or slows it down
+
+Patterns:
+  solid     colors[0], steady
+  fade      drifts through the palette. rate = colours a second; spread = how far apart
+            neighbouring lights are in the palette (0 = all together)
+  rainbow   the colour wheel. rate = turns a second; spread as for fade (default: one turn
+            across the rig)
+  chase     a runner of colors[0] over colors[1]. rate = lights a second; width; bounce
+  pulse     thumps on a beat, taking the next colour each beat. rate = beats a second;
+            floor = brightness between beats; decay; spread = delay from light to light
+  snap      every light jumps to a random palette colour each beat. rate = beats a second;
+            together = all lights take the same colour
+  wobble    wanders between colors[0] and colors[1], each light in its own time.
+            low / high = brightness range
+  breathe   swells and fades. rate = breaths a second; low / high; spread
+  sparkle   random glints. rate = glints a second per light; decay = seconds to fade
+  strike    lightning: bursts of flashes on some of the lights. gap = [shortest, longest]
+            seconds between bursts
+
+A scene may also set "strobe" (0..1, or "energy" to follow the Energy slider), which uses
+the fixtures' own strobe, and "fog" ({"every": seconds, "for": seconds}), which the
+controller only acts on when the user has allowed scenes to use the fog machine.
+
+Anything not listed here is refused, so a controller never half-understands a scene; that
+is what the format number is for.
+"""
+import math
+import re
+
+from . import scenes as SC
+
+FORMAT = 1
+MAX_LAYERS = 4
+MAX_COLORS = 8
+GROUPS = ("ambient", "party", "spooky")
+PREFIX = "lib."             # keys of data scenes, so they can never collide with built-in ones
+
+# pattern -> {parameter: (lowest, highest, default)}; "colors" and "level" are common to all
+PATTERNS = {
+    "solid": {},
+    "fade": {"rate": (0, 5, .1), "spread": (-4, 4, 0)},
+    "rainbow": {"rate": (0, 5, .1), "spread": (-4, 4, None)},
+    "chase": {"rate": (0, 30, 2), "width": (.3, 16, 1.1), "bounce": (0, 1, 0)},
+    "pulse": {"rate": (.05, 10, 2), "floor": (0, 1, .1), "decay": (.2, 20, 3.5), "spread": (-1, 1, 0)},
+    "snap": {"rate": (.05, 10, 2), "together": (0, 1, 0)},
+    "wobble": {"rate": (0, 10, .15), "low": (0, 1, .6), "high": (0, 1, 1)},
+    "breathe": {"rate": (0, 5, .17), "low": (0, 1, .2), "high": (0, 1, 1), "spread": (-1, 1, 0)},
+    "sparkle": {"rate": (0, 20, .5), "decay": (.03, 5, .4)},
+    "strike": {"gap": None},
+}
+
+
+def colour(v):
+    if isinstance(v, str) and re.match(r"^#[0-9a-fA-F]{6}$", v):
+        return tuple(int(v[i:i + 2], 16) / 255 for i in (1, 3, 5)) + (0.0, 0.0, 0.0)
+    if (isinstance(v, list) and len(v) == 6
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 for x in v)):
+        return tuple(float(x) for x in v)
+    raise ValueError("a colour is \"#rrggbb\" or six numbers from 0 to 1")
+
+
+def _num(v, lo, hi, what):
+    if isinstance(v, bool):
+        v = int(v)
+    if not isinstance(v, (int, float)) or not lo <= v <= hi:
+        raise ValueError("%s must be between %s and %s" % (what, lo, hi))
+    return float(v)
+
+
+def check(d):
+    """A scene definition, checked and with defaults filled in. Raises ValueError."""
+    if not isinstance(d, dict):
+        raise ValueError("a scene is an object")
+    sid, name, group, desc, layers = (d.get(k) for k in ("id", "name", "group", "desc", "layers"))
+    if not isinstance(sid, str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,39}$", sid):
+        raise ValueError("bad scene id")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 30:
+        raise ValueError("a scene needs a name of up to 30 characters")
+    if group not in GROUPS:
+        raise ValueError("group is one of " + ", ".join(GROUPS))
+    if not isinstance(layers, list) or not 1 <= len(layers) <= MAX_LAYERS:
+        raise ValueError("a scene has 1 to %d layers" % MAX_LAYERS)
+    out = {"id": sid, "name": name.strip(), "group": group, "desc": desc.strip()[:80] if isinstance(desc, str) else "", "layers": []}
+    for i, layer in enumerate(layers):
+        where = "layer %d" % (i + 1)
+        if not isinstance(layer, dict) or layer.get("pattern") not in PATTERNS:
+            raise ValueError("%s: unknown pattern" % where)
+        spec = PATTERNS[layer["pattern"]]
+        extra = set(layer) - set(spec) - {"pattern", "colors", "level"}
+        if extra:
+            raise ValueError("%s: %s does not take %s" % (where, layer["pattern"], ", ".join(sorted(extra))))
+        cols = layer.get("colors")
+        if layer["pattern"] == "rainbow" and cols is None:
+            cols = []
+        elif not isinstance(cols, list) or not 1 <= len(cols) <= MAX_COLORS:
+            raise ValueError("%s: needs 1 to %d colours" % (where, MAX_COLORS))
+        try:
+            new = {"pattern": layer["pattern"], "colors": [list(colour(c)) for c in cols],
+                   "level": _num(layer.get("level", 1), 0, 1, "level")}
+            for key, limits in spec.items():
+                if key == "gap":
+                    gap = layer.get("gap", [3, 10])
+                    if not isinstance(gap, list) or len(gap) != 2:
+                        raise ValueError("gap is [shortest, longest]")
+                    new["gap"] = [_num(gap[0], .2, 600, "gap"), _num(gap[1], .2, 600, "gap")]
+                    if new["gap"][0] > new["gap"][1]:
+                        raise ValueError("gap is [shortest, longest]")
+                elif key in layer or limits[2] is not None:
+                    new[key] = _num(layer.get(key, limits[2]), limits[0], limits[1], key)
+        except ValueError as e:
+            raise ValueError("%s: %s" % (where, e))
+        out["layers"].append(new)
+    if "strobe" in d:
+        out["strobe"] = "energy" if d["strobe"] == "energy" else _num(d["strobe"], 0, 1, "strobe")
+    if "fog" in d:
+        fog = d["fog"]
+        if not isinstance(fog, dict):
+            raise ValueError("fog is {every, for}")
+        out["fog"] = {"every": _num(fog.get("every"), 20, 3600, "fog every"), "for": _num(fog.get("for"), 1, 20, "fog for")}
+        if out["fog"]["for"] > out["fog"]["every"] / 2:
+            raise ValueError("fog may run for at most half the time")
+    return out
+
+
+# ------------------------------------------------------------------ the patterns
+class Layer:
+    def __init__(self, spec, n, rng):
+        self.s, self.n, self.rng = spec, n, rng
+        self.cols = [tuple(c) for c in spec["colors"]] or [SC.WHITE]
+        self.p, self.last = 0.0, None
+        self.setup()
+
+    def setup(self):
+        pass
+
+    def advance(self, t, act):
+        """Scene time, sped up or slowed by the Energy slider (half way = as written)."""
+        dt = 0.0 if self.last is None else max(t - self.last, 0.0)
+        self.last = t
+        self.dt = dt * (.4 + 1.2 * act)
+        self.p += self.dt * self.s.get("rate", 1.0)
+        return self.p
+
+    def frame(self, t, act):
+        p = self.advance(t, act)
+        k = self.s["level"]
+        return [SC.scale(c, k) for c in self.draw(p, t, act)]
+
+
+class Solid(Layer):
+    def draw(self, p, t, act):
+        return [self.cols[0]] * self.n
+
+
+class Fade(Layer):
+    def draw(self, p, t, act):
+        return [SC.palette(self.cols, p + i * self.s["spread"]) for i in range(self.n)]
+
+
+class Rainbow(Layer):
+    def draw(self, p, t, act):
+        spread = self.s.get("spread", 1 / max(self.n, 1))
+        return [SC.hue(p + i * spread) for i in range(self.n)]
+
+
+class Chase(Layer):
+    def draw(self, p, t, act):
+        fg, bg = self.cols[0], self.cols[1] if len(self.cols) > 1 else SC.BLACK
+        n = self.n
+        if self.s["bounce"] and n > 1:
+            pos = p % (2 * (n - 1))
+            pos = pos if pos <= n - 1 else 2 * (n - 1) - pos
+            dist = [abs(i - pos) for i in range(n)]
+        else:
+            dist = [min((i - p) % n, n - (i - p) % n) for i in range(n)]
+        return [SC.lerp(bg, fg, max(0.0, 1 - d / self.s["width"])) for d in dist]
+
+
+class Pulse(Layer):
+    def draw(self, p, t, act):
+        out = []
+        for i in range(self.n):
+            q = p - i * self.s["spread"]
+            env = self.s["floor"] + (1 - self.s["floor"]) * math.exp(-(q % 1) * self.s["decay"])
+            out.append(SC.scale(self.cols[int(math.floor(q)) % len(self.cols)], env))
+        return out
+
+
+class Snap(Layer):
+    def setup(self):
+        self.beat, self.now = None, [SC.BLACK] * self.n
+
+    def draw(self, p, t, act):
+        if int(p) != self.beat:
+            self.beat = int(p)
+            if self.s["together"]:
+                self.now = [self.rng.choice(self.cols)] * self.n
+            else:
+                self.now = [self.rng.choice(self.cols) for _ in range(self.n)]
+        return self.now
+
+
+class Wobble(Layer):
+    def setup(self):
+        self.mix = [SC.Wobble(self.rng) for _ in range(self.n)]
+        self.lvl = [SC.Wobble(self.rng, 2.3) for _ in range(self.n)]
+
+    def draw(self, p, t, act):
+        a, b = self.cols[0], self.cols[1] if len(self.cols) > 1 else self.cols[0]
+        lo, hi = self.s["low"], self.s["high"]
+        return [SC.scale(SC.lerp(a, b, .5 + .5 * self.mix[i](p)), lo + (hi - lo) * (.5 + .5 * self.lvl[i](p))) for i in range(self.n)]
+
+
+class Breathe(Layer):
+    def draw(self, p, t, act):
+        a, b = self.cols[0], self.cols[1] if len(self.cols) > 1 else self.cols[0]
+        lo, hi = self.s["low"], self.s["high"]
+        out = []
+        for i in range(self.n):
+            x = .5 - .5 * math.cos(6.283 * (p + i * self.s["spread"]))
+            out.append(SC.scale(SC.lerp(a, b, x), lo + (hi - lo) * x))
+        return out
+
+
+class Sparkle(Layer):
+    def setup(self):
+        self.at = [None] * self.n
+        self.col = [SC.BLACK] * self.n
+
+    def draw(self, p, t, act):
+        chance = self.s["rate"] * self.dt
+        out = []
+        for i in range(self.n):
+            if self.rng.random() < chance:
+                self.at[i], self.col[i] = t, self.rng.choice(self.cols)
+            out.append(SC.scale(self.col[i], math.exp(-(t - self.at[i]) / self.s["decay"])) if self.at[i] is not None else SC.BLACK)
+        return out
+
+
+class Strike(Layer):
+    def setup(self):
+        self.next, self.flashes = None, []   # flashes: (light, start, end)
+
+    def wait(self, act):
+        lo, hi = self.s["gap"]
+        return self.rng.uniform(lo, hi) / (.4 + 1.2 * act)
+
+    def draw(self, p, t, act):
+        if self.next is None:
+            self.next = t + self.wait(act) / 2
+        if t >= self.next:
+            lights = self.rng.sample(range(self.n), self.rng.randint(1, self.n))
+            s = t
+            for _ in range(self.rng.randint(2, 5)):
+                d = self.rng.uniform(.03, .09)
+                self.flashes += [(i, s, s + d) for i in lights]
+                s += d + self.rng.uniform(.04, .16)
+            self.next = s + self.wait(act)
+        self.flashes = [f for f in self.flashes if f[2] > t]
+        lit = {i for i, s, e in self.flashes if s <= t < e}
+        return [self.cols[0] if i in lit else SC.BLACK for i in range(self.n)]
+
+
+LAYERS = {"solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pulse": Pulse, "snap": Snap,
+          "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike}
+
+
+class DataScene(SC.Scene):
+    """Plays a checked scene definition."""
+
+    def __init__(self, n, rng, d):
+        self.d = d
+        self.fog = (d["fog"]["every"], d["fog"]["for"]) if "fog" in d else None
+        super().__init__(n, rng)
+
+    def setup(self):
+        self.layers = [LAYERS[spec["pattern"]](spec, self.n, self.rng) for spec in self.d["layers"]]
+
+    def frame(self, t, act):
+        cols = None
+        for layer in self.layers:
+            got = layer.frame(t, act)
+            cols = got if cols is None else [SC.add(a, b) for a, b in zip(cols, got)]
+        strobe = self.d.get("strobe")
+        if strobe is not None:
+            strobe = act if strobe == "energy" else strobe
+        sh = None if not strobe else SC.STROBE_SLOW + round((SC.STROBE_FAST - SC.STROBE_SLOW) * strobe)
+        return [(c, sh) for c in cols]
+
+
+# ------------------------------------------------------------------ one list of built-in and data scenes
+def listing(lib):
+    out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
+    for sid in sorted(lib or {}):
+        try:
+            d = check(lib[sid])
+        except ValueError:
+            continue
+        out.append({"key": PREFIX + sid, "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": "strobe" not in d, "custom": True})
+    return out
+
+
+def known(key, lib):
+    if key in SC.SCENE_BY_KEY:
+        return True
+    return isinstance(key, str) and key.startswith(PREFIX) and key[len(PREFIX):] in (lib or {})
+
+
+def make(key, n, rng, lib):
+    """A running scene for a key. Falls back to the first built-in scene if the key is gone."""
+    if key in SC.SCENE_BY_KEY:
+        return SC.SCENE_BY_KEY[key](n, rng)
+    try:
+        return DataScene(n, rng, check(lib[key[len(PREFIX):]]))
+    except (KeyError, TypeError, ValueError):
+        return SC.SCENES[0](n, rng)

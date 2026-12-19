@@ -164,6 +164,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <option value="0">Off</option><option value="60">Every minute</option><option value="120">Every 2 minutes</option><option value="300">Every 5 minutes</option><option value="600">Every 10 minutes</option><option value="900">Every 15 minutes</option></select></div>
     <div class="row"><span>Each puff lasts</span><select class="field" id="fog-for" style="width:auto;margin:0">
       <option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option></select></div>
+    <div class="row"><span>Let scenes use the fog machine</span><button class="switch" id="fog-cues" aria-label="Let scenes use the fog machine"></button></div>
   </div>
   <section class="view" id="v-color">
     <div class="card">
@@ -521,6 +522,8 @@ if (NATIVE) {
       renderLink();
     } else if (m.t === 'library') {
       window.dmxpiLibrary(m);
+    } else if (m.t === 'scenes') {
+      window.dmxpiScenes(m);
     } else if (m.t === 'update') {
       upd = m;
       if (m.phase === 'error') toast('Update failed: ' + m.err);
@@ -633,6 +636,7 @@ function render() {
   $('#fog-card').style.display = S.fog.length && view !== 'setup' ? '' : 'none';
   if (S.fog.length) {
     slider('fog-level', pct(S.fog_level), pct(S.fog_level) + '%');
+    $('#fog-cues').classList.toggle('on', !!S.fog_cues);
     for (const k of ['every', 'for']) { const el = $('#fog-' + k); if (document.activeElement !== el) el.value = String(S['fog_' + k]); }
   }
 
@@ -667,11 +671,40 @@ function render() {
 const sceneName = key => ((INFO && INFO.scenes.find(s => s.key === key)) || { name: key }).name;
 const updateAvailable = () => !!(NATIVE && BUNDLE && S && cmpVer(BUNDLE.version, S.version) > 0);
 
+let SCENELIB = [];       // the scene library: full descriptions, from the app
+window.dmxpiScenes = m => { SCENELIB = Array.isArray(m.scenes) ? m.scenes : []; if (INFO) buildScenes(); };
+const LIBKEY = 'lib.';
 function buildScenes() {
+  const extra = INFO.scenes.filter(s => s.custom).length;
+  const canAdd = INFO.scene_format && SCENELIB.length;
   $('#scene-groups').replaceChildren(...INFO.groups.map(g => h('div', { class: 'card' }, h('h2', null, g.name),
     h('div', { class: 'scenes' }, INFO.scenes.filter(s => s.group === g.key).map(s =>
       h('button', { class: 'scene', 'data-key': s.key, onclick: () => set({ scene: s.key, mode: 'scene', on: true }) },
-        h('strong', null, s.name), h('small', null, s.desc)))))));
+        h('strong', null, s.name), h('small', null, s.desc)))))),
+    (canAdd || extra) && h('div', { class: 'card' }, h('h2', null, 'More scenes'),
+      h('p', { class: 'hint', style: 'margin-top:0' }, canAdd ? 'Add scenes from the library to this controller.' : 'Extra scenes stored on this controller.'),
+      h('button', { class: 'btn', onclick: sceneSheet }, canAdd ? 'Browse the scene library…' : 'Manage extra scenes…')));
+  render();
+}
+function sceneSheet() {
+  const list = h('div'), msg = h('p');
+  const draw = () => {
+    const have = new Map(INFO.scenes.filter(s => s.custom).map(s => [s.key.slice(LIBKEY.length), s]));
+    const rows = SCENELIB.map(d => ({ id: d.id, name: d.name, group: d.group, desc: d.desc, def: d }));
+    for (const [id, s] of have) if (!rows.some(x => x.id === id)) rows.push({ id, name: s.name, group: s.group, desc: s.desc });
+    rows.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+    const act = async (body) => {
+      try { INFO.scenes = (await send(body)).scenes; msg.textContent = ''; buildScenes(); draw(); }
+      catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+    };
+    list.replaceChildren(...rows.map(x => h('div', { class: 'net' },
+      h('span', null, x.name, h('small', { style: 'display:block;font-weight:400;color:var(--dim);font-size:12px' },
+        (INFO.groups.find(g => g.key === x.group) || {}).name + ' · ' + x.desc)),
+      have.has(x.id) ? h('button', { class: 'btn small', onclick: () => act({ op: 'scene.remove', id: x.id }) }, 'Remove')
+        : h('button', { class: 'btn small', onclick: () => act({ op: 'scene.put', scene: x.def }) }, 'Add'))));
+  };
+  draw();
+  openSheet(h('h3', null, 'Scene library'), msg, list, h('button', { class: 'btn', onclick: closeSheet }, 'Done'));
 }
 
 function renderSetup() {
@@ -742,6 +775,7 @@ CHANNELS.forEach((_, k) => bind('ch' + k, v => paint(c => { c[k] = v; return c; 
 bind('strobe', v => set({ strobe: v, mode: 'color' }));
 bind('master', v => set({ master: v }));
 bind('fog-level', v => set({ fog_level: v }));
+$('#fog-cues').addEventListener('click', () => S && set({ fog_cues: !S.fog_cues }));
 $('#fog-every').addEventListener('change', e => set({ fog_every: +e.target.value }));
 $('#fog-for').addEventListener('change', e => set({ fog_for: +e.target.value }));
 $('#fog-now').addEventListener('click', () => send({ op: 'fog.burst', seconds: fogging ? 0 : S.fog_for }).catch(fail));

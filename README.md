@@ -101,6 +101,21 @@ Fog machines are added on the same screen (up to 4). With one set up, a Fog card
 with a "Fog now" button, an output level, and a timer (a puff of 2 to 20 seconds every 1 to
 15 minutes, running only while the lights are on).
 
+## Scenes as data
+
+The 27 built-in scenes are code (`pi/dmxpi/scenes.py`). Further scenes are descriptions:
+one to four layers, each a pattern (solid, fade, rainbow, chase, pulse, snap, wobble,
+breathe, sparkle, strike) with colours and a few numbers. The format is documented at the
+top of `pi/dmxpi/scenedata.py`, and the scenes in `library/scenes/` are examples.
+
+They travel the same way as fixtures: `tools/build.py` checks and signs them into
+`scenes-v1.json`, the app downloads that, and "Browse the scene library" on the Scenes tab
+adds one to a controller (`scene.put`, up to 40). A new scene made from the existing
+patterns needs no release; a new kind of pattern does, and would go in a `scenes-v2.json`.
+
+A scene can ask for fog (`"fog": {"every": 60, "for": 4}`). That is ignored unless
+"Let scenes use the fog machine" is switched on in the Fog card.
+
 ## Following the music
 
 Plug in any USB microphone, or a USB sound card fed from a mixer's line output, and a

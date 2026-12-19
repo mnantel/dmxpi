@@ -1,0 +1,27 @@
+{
+  "id": "campfire",
+  "name": "Campfire",
+  "group": "ambient",
+  "desc": "glowing embers with the odd spark",
+  "layers": [
+    {
+      "pattern": "wobble",
+      "colors": [
+        "#ff2a00",
+        "#ff7a00"
+      ],
+      "low": 0.35,
+      "high": 0.9,
+      "rate": 0.6
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        "#ffc060"
+      ],
+      "rate": 0.25,
+      "decay": 0.3,
+      "level": 0.6
+    }
+  ]
+}

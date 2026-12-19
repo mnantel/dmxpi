@@ -1,0 +1,20 @@
+{
+  "id": "hyper",
+  "name": "Hyper",
+  "group": "party",
+  "desc": "strobing colour cuts; Energy sets the strobe",
+  "strobe": "energy",
+  "layers": [
+    {
+      "pattern": "snap",
+      "colors": [
+        "#ff0040",
+        "#00ffcc",
+        "#ffee00",
+        "#8000ff",
+        "#ffffff"
+      ],
+      "rate": 4
+    }
+  ]
+}

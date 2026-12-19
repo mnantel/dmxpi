@@ -14,12 +14,13 @@ import WebKit
 ///   open {url}            open a link in Safari
 /// App -> page   window.dmxpiNative({t: ...})
 ///   link {state, name} · devices {list} · msg {body} · update {phase, sent, total, err}
-///   library {serial, fixtures}   the fixture library (bundled, or a newer downloaded one)
+///   library {serial, fixtures} · scenes {serial, scenes}   the libraries (bundled, or newer downloaded ones)
 final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
     let webView: WKWebView
     private let link = BLELink()
     private var bundleMeta: [String: Any] = [:]
     private var library: Library?
+    private var sceneLibrary: Library?
 
     // update in progress
     private var updating = false
@@ -52,9 +53,12 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
         if let page = Bundle.main.url(forResource: "index", withExtension: "html") {
             webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         }
-        let lib = Library(publicKeyHex: bundleMeta["pub"] as? String ?? "")
+        let lib = Library(.fixtures, publicKeyHex: bundleMeta["pub"] as? String ?? "")
         lib.onChange = { [weak self] in self?.emitLibrary() }
         library = lib
+        let scenes = Library(.scenes, publicKeyHex: bundleMeta["pub"] as? String ?? "")
+        scenes.onChange = { [weak self] in self?.emitLibrary() }
+        sceneLibrary = scenes
         link.delegate = self
         link.start()
     }
@@ -69,6 +73,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
             linkDevicesChanged(link.devices)
             emitLibrary()
             library?.refresh()
+            sceneLibrary?.refresh()
         case "cmd":
             if let body = m["body"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: body) {
                 link.send(kind: BLELink.kindJSON, body: data)
@@ -99,8 +104,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
     }
 
     private func emitLibrary() {
-        guard let library else { return }
-        emit(["t": "library", "serial": library.serial, "fixtures": library.fixtures])
+        if let library { emit(["t": "library", "serial": library.serial, "fixtures": library.items]) }
+        if let sceneLibrary { emit(["t": "scenes", "serial": sceneLibrary.serial, "scenes": sceneLibrary.items]) }
     }
 
     func linkStateChanged(_ state: BLELink.State, name: String) {

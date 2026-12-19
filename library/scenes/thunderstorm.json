@@ -1,0 +1,28 @@
+{
+  "id": "thunderstorm",
+  "name": "Thunderstorm",
+  "group": "spooky",
+  "desc": "a dark sky and sudden lightning",
+  "layers": [
+    {
+      "pattern": "wobble",
+      "colors": [
+        "#001040",
+        "#101830"
+      ],
+      "low": 0.05,
+      "high": 0.2,
+      "rate": 0.2
+    },
+    {
+      "pattern": "strike",
+      "colors": [
+        "#d0e0ff"
+      ],
+      "gap": [
+        4,
+        12
+      ]
+    }
+  ]
+}

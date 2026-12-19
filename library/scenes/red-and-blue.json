@@ -1,0 +1,19 @@
+{
+  "id": "red-and-blue",
+  "name": "Red & Blue",
+  "group": "party",
+  "desc": "alternating red and blue flashes",
+  "layers": [
+    {
+      "pattern": "pulse",
+      "colors": [
+        "#ff0000",
+        "#0020ff"
+      ],
+      "rate": 3,
+      "floor": 0,
+      "decay": 2.5,
+      "spread": 0.5
+    }
+  ]
+}

@@ -1,4 +1,6 @@
-# Fixture library
+# Fixture and scene library
+
+Fixtures are under `fixtures/`, scenes under `scenes/` (format: `pi/dmxpi/scenedata.py`).
 
 One file per fixture mode, under `fixtures/<maker>/`. The format is described at the top of
 `pi/dmxpi/profiles.py`. `tools/build.py` checks every file, signs the collection and writes

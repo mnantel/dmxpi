@@ -1,0 +1,33 @@
+{
+  "id": "vampire",
+  "name": "Vampire",
+  "group": "spooky",
+  "desc": "deep red swelling over a blacklight glow",
+  "layers": [
+    {
+      "pattern": "breathe",
+      "colors": [
+        "#400000",
+        "#ff0000"
+      ],
+      "rate": 0.12,
+      "low": 0.1,
+      "high": 0.8,
+      "spread": 0.15
+    },
+    {
+      "pattern": "solid",
+      "colors": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "level": 0.25
+    }
+  ]
+}

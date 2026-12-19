@@ -1,0 +1,22 @@
+{
+  "id": "prism",
+  "name": "Prism",
+  "group": "party",
+  "desc": "a tight rainbow sweep with white glitter",
+  "layers": [
+    {
+      "pattern": "rainbow",
+      "rate": 0.25,
+      "spread": 0.08
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        "#ffffff"
+      ],
+      "rate": 0.3,
+      "decay": 0.2,
+      "level": 0.7
+    }
+  ]
+}

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pi"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from dmxpi import audio, ed25519, framing, netcfg, profiles, scenes as SC  # noqa: E402
+from dmxpi import audio, ed25519, framing, netcfg, profiles, scenedata, scenes as SC  # noqa: E402
 from dmxpi.controller import Controller, Session  # noqa: E402
 from dmxpi.engine import CHANNELS, Engine  # noqa: E402
 from dmxpi.httpd import make_server  # noqa: E402
@@ -461,6 +461,87 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual((levels.count(102), max(levels)), (6, 102))  # two puffs of 3 s
         self.cmd(op="set", on=False)
         self.assertEqual({self.run_for(1)[99] for _ in range(40)}, {0})
+
+
+class SceneDataTest(unittest.TestCase):
+    GOOD = {"id": "t1", "name": "Test", "group": "party", "desc": "x",
+            "layers": [{"pattern": "pulse", "colors": ["#ff0000", [0, 0, 0, 0, 0, 1]], "rate": 2}]}
+
+    def test_descriptions_are_checked(self):
+        d = scenedata.check(self.GOOD)
+        self.assertEqual(d["layers"][0]["colors"], [[1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1]])
+        self.assertEqual((d["layers"][0]["floor"], d["layers"][0]["level"]), (.1, 1.0))
+        self.assertEqual(scenedata.check(d), d)          # checking is stable
+        layer = self.GOOD["layers"][0]
+        for bad in ({"id": "Bad Id"}, {"group": "disco"}, {"name": ""}, {"layers": []}, {"layers": [layer] * 5},
+                    {"layers": [dict(layer, pattern="laser")]}, {"layers": [dict(layer, colors=["red"])]},
+                    {"layers": [dict(layer, rate=999)]}, {"layers": [dict(layer, wobble=1)]}, {"layers": [dict(layer, colors=[])]},
+                    {"layers": [{"pattern": "strike", "colors": ["#ffffff"], "gap": [9, 2]}]},
+                    {"strobe": 3}, {"fog": {"every": 30, "for": 20}}, {"fog": {"every": 5, "for": 1}}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                scenedata.check(dict(self.GOOD, **bad))
+
+    def test_every_library_scene_and_pattern_plays(self):
+        files = sorted((ROOT / "library" / "scenes").glob("*.json"))
+        self.assertGreater(len(files), 10)
+        used = set()
+        for path in files:
+            d = scenedata.check(json.loads(path.read_text()))
+            used |= {layer["pattern"] for layer in d["layers"]}
+            for n in (1, 4, 9):
+                sc = scenedata.DataScene(n, random.Random(3), d)
+                lit = 0.0
+                for k in range(600):                       # 20 seconds at every Energy setting
+                    frame = sc.frame(k / 30, (k // 200) / 2)
+                    self.assertEqual(len(frame), n)
+                    for col, sh in frame:
+                        self.assertTrue(len(col) == 6 and all(0 <= v <= 1 for v in col), (path.name, col))
+                        self.assertTrue(sh is None or SC.STROBE_SLOW <= sh <= SC.STROBE_FAST)
+                        lit += sum(col)
+                self.assertGreater(lit, 1, path.name + " stays dark")
+        self.assertEqual(used, set(scenedata.PATTERNS))    # the library exercises every pattern
+
+    def test_a_scene_can_be_added_played_and_removed(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ctl = Controller(tmp.name, dev=True)
+        self.addCleanup(ctl._save_now)
+        dmx = FakeDMX()
+        ctl.dmx = dmx
+        ctl.engine = Engine(ctl.cfg, dmx, ctl.lock)
+        solid = dict(self.GOOD, layers=[{"pattern": "solid", "colors": ["#00ff00"]}], strobe=1, fog={"every": 20, "for": 2})
+        self.assertFalse(ctl.handle({"op": "scene.put", "scene": dict(solid, group="x")})["ok"])
+        self.assertFalse(ctl.handle({"op": "set", "scene": "lib.t1"})["ok"])
+        r = ctl.handle({"op": "scene.put", "scene": solid})
+        self.assertIn({"key": "lib.t1", "name": "Test", "group": "party", "desc": "x", "shuffle": False, "custom": True}, r["scenes"])
+        self.assertTrue(ctl.handle({"op": "fixtures.set", "addrs": [1], "fog": [{"addr": 100}]})["ok"])
+        self.assertTrue(ctl.handle({"op": "set", "scene": "lib.t1", "master": 1.0})["ok"])
+        now, fog = 50.0, []
+        for k in range(30 * 45):
+            now += 1 / 30
+            ctl.engine.tick(now, 1 / 30)
+            fog.append(dmx.buf[99])
+            if k == 30 * 22:                                # fog cues are ignored until the user allows them
+                self.assertEqual(max(fog), 0)
+                ctl.handle({"op": "set", "fog_cues": True})
+        self.assertEqual(dmx.buf[0:11], bytes([0, 255, 0, 0, 0, 0, 0, 0, 0, 95, 255]))   # green, strobing fast, full
+        self.assertEqual(max(fog), 255)
+        self.assertAlmostEqual(fog.count(255) / 30, 2, delta=.2)                         # one 2 second puff since allowed
+        # it survives a restart, and removing it while it plays falls back to a built-in scene
+        ctl._save_now()
+        again = Controller(tmp.name, dev=True)
+        self.assertEqual((again.state()["scene"], again.state()["fog_cues"]), ("lib.t1", True))
+        self.assertTrue(ctl.handle({"op": "scene.remove", "id": "t1"})["ok"])
+        self.assertEqual(ctl.state()["scene"], "warmglow")
+        self.assertFalse(ctl.handle({"op": "scene.remove", "id": "t1"})["ok"])
+
+    def test_shuffle_includes_added_scenes(self):
+        cfg = {"scene": "rainbow", "scene_lib": {"t1": scenedata.check(self.GOOD)}}
+        eng = Engine(cfg, FakeDMX(), threading.RLock())
+        picks = {eng._shuffle_pick() for _ in range(300)}
+        self.assertIn("lib.t1", picks)
+        self.assertNotIn("rainbow", picks)
+        self.assertNotIn("pstrobe", picks)
 
 
 class AudioTest(unittest.TestCase):

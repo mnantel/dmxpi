@@ -1,0 +1,28 @@
+{
+  "id": "club",
+  "name": "Club",
+  "group": "party",
+  "desc": "colour thumps on the beat with white glitter",
+  "layers": [
+    {
+      "pattern": "pulse",
+      "colors": [
+        "#ff00aa",
+        "#00aaff",
+        "#aaff00",
+        "#ff6600"
+      ],
+      "rate": 2.1,
+      "floor": 0.08
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        "#ffffff"
+      ],
+      "rate": 0.4,
+      "decay": 0.15,
+      "level": 0.8
+    }
+  ]
+}

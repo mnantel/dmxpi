@@ -1,26 +1,40 @@
 import CryptoKit
 import Foundation
 
-/// The fixture library: signed data describing lights and fog machines, downloaded so that
-/// new fixtures don't need a new version of the app. The app ships with a copy, keeps the
-/// newest one it has seen, and only accepts data signed with the project's key.
+/// A signed library (fixtures, or scenes) downloaded so that new entries don't need a new
+/// version of the app. The app ships with a copy, keeps the newest one it has seen, and only
+/// accepts data signed with the project's key.
 final class Library {
-    static let source = URL(string: "https://wtfisthismat.com/dmxpi/fixtures-v1.json")!
-    private static let magic = Data("dmxpi-library\0".utf8)
-    private static let format = 1
+    /// What sets one library apart from another.
+    struct Kind {
+        let file: String        // name on the website and in the cache
+        let resource: String    // copy bundled in the app
+        let field: String       // the list inside the signed body
+        let magic: String       // what the signature is bound to
 
+        static let fixtures = Kind(file: "fixtures-v1.json", resource: "library", field: "fixtures", magic: "dmxpi-library\0")
+        static let scenes = Kind(file: "scenes-v1.json", resource: "scenes", field: "scenes", magic: "dmxpi-scenes\0")
+    }
+
+    private static let format = 1
+    private let kind: Kind
+    private let source: URL
+    private let magic: Data
     private let publicKey: Data
     private let cache: URL
     private(set) var serial = 0
-    private(set) var fixtures: [Any] = []
+    private(set) var items: [Any] = []
     var onChange: (() -> Void)?
 
-    init(publicKeyHex: String) {
+    init(_ kind: Kind, publicKeyHex: String) {
+        self.kind = kind
+        source = URL(string: "https://wtfisthismat.com/dmxpi/" + kind.file)!
+        magic = Data(kind.magic.utf8)
         publicKey = Data(hex: publicKeyHex)
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        cache = dir.appendingPathComponent("fixtures-v1.json")
-        for url in [Bundle.main.url(forResource: "library", withExtension: "json"), cache] {
+        cache = dir.appendingPathComponent(kind.file)
+        for url in [Bundle.main.url(forResource: kind.resource, withExtension: "json"), cache] {
             if let url, let data = try? Data(contentsOf: url) { _ = adopt(data) }
         }
     }
@@ -31,19 +45,19 @@ final class Library {
               let body = envelope["body"] as? String, let sigHex = envelope["sig"] as? String,
               let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey) else { return false }
         let bodyData = Data(body.utf8)
-        guard key.isValidSignature(Data(hex: sigHex), for: Library.magic + Data(SHA256.hash(data: bodyData))),
+        guard key.isValidSignature(Data(hex: sigHex), for: magic + Data(SHA256.hash(data: bodyData))),
               let parsed = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
               parsed["format"] as? Int == Library.format,
               let newSerial = parsed["serial"] as? Int, newSerial > serial,
-              let list = parsed["fixtures"] as? [Any] else { return false }
+              let list = parsed[kind.field] as? [Any] else { return false }
         serial = newSerial
-        fixtures = list
+        items = list
         return true
     }
 
     /// Looks for a newer library online. Quietly does nothing when there is no connection.
     func refresh() {
-        var request = URLRequest(url: Library.source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        var request = URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.httpShouldHandleCookies = false
         URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
             guard let data, (response as? HTTPURLResponse)?.statusCode == 200, data.count < 8_000_000 else { return }

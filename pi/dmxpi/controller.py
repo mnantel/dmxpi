@@ -21,6 +21,7 @@ from . import netcfg, scenes as SC
 from .dmx import OpenDMX
 from .audio import Audio
 from . import profiles
+from . import scenedata
 from .engine import FPS, Engine
 from .updater import UpdateError, Updater
 from .version import __version__
@@ -30,6 +31,7 @@ KDF_ITERS = 20000    # PBKDF2-HMAC-SHA256 rounds the clients use to turn a PIN i
 MAX_FIXTURES = 16
 MAX_FOG = 4
 MAX_LIBRARY = 64
+MAX_SCENES = 40           # scenes stored on the controller, beyond the built-in ones
 FOG_EVERY = (30, 3600)   # automatic fog: seconds between puffs
 FOG_FOR = (1, 20)        # seconds per puff, and the longest manual burst
 DEFAULTS = {
@@ -50,6 +52,8 @@ DEFAULTS = {
     "fog_level": 1.0,              # how hard fog machines pump
     "fog_every": 0,                # automatic fog: seconds between puffs, 0 = off
     "fog_for": 5,                  # seconds per puff
+    "fog_cues": False,             # let scenes that ask for fog use the fog machine
+    "scene_lib": {},               # scenes sent to this controller, by id (see scenedata.py)
     "country": "",            # Wi-Fi regulatory country chosen in the UI ("" = as installed)
 }
 # Commands that can take seconds: transports run these off their event loop.
@@ -185,7 +189,14 @@ class Controller:
             cfg["colors"] = [_color(c) for c in cfg["colors"]]
             for k in ("master", "strobe", "speed"):
                 cfg[k] = _unit(cfg[k], k)
-            if cfg["mode"] not in ("color", "scene") or cfg["scene"] not in SC.SCENE_BY_KEY:
+            good = {}
+            for sid, d in cfg["scene_lib"].items():
+                try:
+                    good[sid] = scenedata.check(d)
+                except ValueError:
+                    pass
+            cfg["scene_lib"] = good
+            if cfg["mode"] not in ("color", "scene") or not scenedata.known(cfg["scene"], good):
                 raise Err("bad mode")
         except Err:
             cfg = json.loads(json.dumps(DEFAULTS))
@@ -290,6 +301,7 @@ class Controller:
                 "shuffle": c["shuffle"], "fixtures": list(c["fixtures"]),
                 "profiles": list(c["profiles"]), "fog": [dict(f) for f in c["fog"]],
                 "fog_level": round(c["fog_level"], 3), "fog_every": c["fog_every"], "fog_for": c["fog_for"],
+                "fog_cues": c["fog_cues"],
                 "music": c["music"], "mic": self.audio.status, "mic_name": self.audio.device,
                 "dmx": self.dmx.status(), "net": self.net_state,
                 "pin": c["pin"] is not None, "country": c["country"],
@@ -420,7 +432,7 @@ class Controller:
             "types": profiles.catalogue(self.cfg["library"]),
             "ssh": SSH_USER if os.path.exists("/home/%s/.ssh/authorized_keys" % SSH_USER) else None,
             "groups": [{"key": k, "name": n} for k, n in SC.GROUPS],
-            "scenes": [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc} for s in SC.SCENES],
+            "scenes": scenedata.listing(self.cfg["scene_lib"]), "scene_format": scenedata.FORMAT,
             "state": self.state(),
         }
 
@@ -442,13 +454,13 @@ class Controller:
                 new["fog_every"] = self._fog_num(m["fog_every"], FOG_EVERY, True)
             if "fog_for" in m:
                 new["fog_for"] = self._fog_num(m["fog_for"], FOG_FOR, False)
-            for k in ("shuffle", "music"):
+            for k in ("shuffle", "music", "fog_cues"):
                 if k in m:
                     if not isinstance(m[k], bool):
                         raise Err("bad " + k)
                     new[k] = m[k]
             if "scene" in m:
-                if m["scene"] not in SC.SCENE_BY_KEY:
+                if not scenedata.known(m["scene"], c["scene_lib"]):
                     raise Err("unknown scene")
                 new["scene"], new["mode"] = m["scene"], "scene"
             n = len(c["fixtures"])
@@ -490,6 +502,35 @@ class Controller:
         if isinstance(secs, bool) or not isinstance(secs, (int, float)) or not 0 <= secs <= FOG_FOR[1]:
             raise Err("a burst is up to %d seconds" % FOG_FOR[1])
         self.engine.fog_burst(secs)
+
+    def op_scene_put(self, m):
+        """Store a scene description on this controller (from the app's library)."""
+        try:
+            d = scenedata.check(m.get("scene"))
+        except ValueError as e:
+            raise Err(str(e))
+        with self.lock:
+            lib = dict(self.cfg["scene_lib"])
+            lib[d["id"]] = d
+            if len(lib) > MAX_SCENES:
+                raise Err("this controller already holds %d extra scenes" % MAX_SCENES)
+            self.cfg["scene_lib"] = lib
+            if self.cfg["scene"] == scenedata.PREFIX + d["id"]:
+                self.engine.source = None      # it is playing: restart it with the new description
+        self._bump(save=True)
+        return {"scenes": scenedata.listing(lib)}
+
+    def op_scene_remove(self, m):
+        sid = m.get("id")
+        with self.lock:
+            lib = dict(self.cfg["scene_lib"])
+            if not isinstance(sid, str) or lib.pop(sid, None) is None:
+                raise Err("unknown scene")
+            self.cfg["scene_lib"] = lib
+            if self.cfg["scene"] == scenedata.PREFIX + sid:
+                self.cfg["scene"] = SC.SCENES[0].key
+        self._bump(save=True)
+        return {"scenes": scenedata.listing(lib)}
 
     def op_type_put(self, m):
         """Store a fixture definition on this controller (from the app's library)."""

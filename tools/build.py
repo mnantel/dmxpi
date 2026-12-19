@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pi"))
-from dmxpi import ed25519, profiles  # noqa: E402
+from dmxpi import ed25519, profiles, scenedata  # noqa: E402
 from dmxpi.updater import MAGIC  # noqa: E402
 
 
@@ -67,30 +67,45 @@ def make_bundle(version):
 
 
 LIBRARY_MAGIC = b"dmxpi-library\0"
+SCENES_MAGIC = b"dmxpi-scenes\0"
 
 
-def make_library(secret):
-    """The signed fixture library: {"sig": hex, "body": json text}. Every definition is checked."""
-    fixtures = {}
-    for path in sorted((ROOT / "library" / "fixtures").rglob("*.json")):
-        try:
-            prof = profiles.Profile(json.loads(path.read_text()))
-        except ValueError as e:
-            sys.exit("%s: %s" % (path.relative_to(ROOT), e))
-        if prof.id in fixtures:
-            sys.exit("%s: id %s is used twice" % (path.relative_to(ROOT), prof.id))
-        fixtures[prof.id] = prof.data
-    listing = [fixtures[k] for k in sorted(fixtures)]
-    # the serial goes up whenever the content changes, so apps can tell newer from older
-    stamp = ROOT / "library" / "serial.json"
-    digest = hashlib.sha256(json.dumps(listing, sort_keys=True).encode()).hexdigest()
+def signed(secret, magic, field, items, fmt, stamp):
+    """{"sig": hex, "body": json text} for a list of items, with a serial that goes up when they change."""
+    digest = hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
     last = json.loads(stamp.read_text()) if stamp.exists() else {"serial": 0, "sha256": ""}
     if last["sha256"] != digest:
         last = {"serial": last["serial"] + 1, "sha256": digest}
         stamp.write_text(json.dumps(last) + "\n")
-    body = json.dumps({"format": profiles.FORMAT, "serial": last["serial"], "fixtures": listing}, sort_keys=True, separators=(",", ":"))
-    sig = ed25519.sign(secret, LIBRARY_MAGIC + hashlib.sha256(body.encode()).digest()).hex()
-    return (json.dumps({"sig": sig, "body": body}) + "\n").encode(), last["serial"], len(listing)
+    body = json.dumps({"format": fmt, "serial": last["serial"], field: items}, sort_keys=True, separators=(",", ":"))
+    sig = ed25519.sign(secret, magic + hashlib.sha256(body.encode()).digest()).hex()
+    return (json.dumps({"sig": sig, "body": body}) + "\n").encode(), last["serial"], len(items)
+
+
+def collect(folder, check):
+    """Every definition under library/<folder>, checked, sorted by id. A bad file stops the build."""
+    found = {}
+    for path in sorted((ROOT / "library" / folder).rglob("*.json")):
+        try:
+            item = check(json.loads(path.read_text()))
+        except ValueError as e:
+            sys.exit("%s: %s" % (path.relative_to(ROOT), e))
+        if item["id"] in found:
+            sys.exit("%s: id %s is used twice" % (path.relative_to(ROOT), item["id"]))
+        found[item["id"]] = item
+    return [found[k] for k in sorted(found)]
+
+
+def make_library(secret):
+    """The signed fixture library."""
+    return signed(secret, LIBRARY_MAGIC, "fixtures", collect("fixtures", lambda d: profiles.Profile(d).data),
+                  profiles.FORMAT, ROOT / "library" / "serial.json")
+
+
+def make_scenes(secret):
+    """The signed scene library."""
+    return signed(secret, SCENES_MAGIC, "scenes", collect("scenes", scenedata.check),
+                  scenedata.FORMAT, ROOT / "library" / "serial-scenes.json")
 
 
 def write_if_changed(path, data):
@@ -110,6 +125,7 @@ def main():
     # the app also needs the public key, to check a downloaded fixture library
     app_meta = (json.dumps(dict(meta, pub=ed25519.public_key(secret).hex()), indent=1) + "\n").encode()
     library, serial, count = make_library(secret)
+    scenes, scene_serial, scene_count = make_scenes(secret)
 
     dist = ROOT / "dist"
     if dist.exists():
@@ -121,10 +137,13 @@ def main():
     write_if_changed(res / "controller.tgz", blob)
     write_if_changed(res / "controller.json", app_meta)
     write_if_changed(res / "library.json", library)
+    write_if_changed(res / "scenes.json", scenes)
+    write_if_changed(ROOT / "site" / "dmxpi" / ("scenes-v%d.json" % scenedata.FORMAT), scenes)
     write_if_changed(ROOT / "site" / "dmxpi" / ("fixtures-v%d.json" % profiles.FORMAT), library)
     write_if_changed(res / "index.html", (ROOT / "pi" / "dmxpi" / "web" / "index.html").read_bytes())
     print("dmxpi %s  %d bytes  sha256 %s" % (version, len(blob), sha.hex()[:16]))
     print("fixture library %d: %d fixtures" % (serial, count))
+    print("scene library %d: %d scenes" % (scene_serial, scene_count))
     return meta
 
 

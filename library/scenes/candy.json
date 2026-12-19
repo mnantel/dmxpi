@@ -1,0 +1,19 @@
+{
+  "id": "candy",
+  "name": "Candy",
+  "group": "party",
+  "desc": "pink, cyan, yellow and lime chasing each other",
+  "layers": [
+    {
+      "pattern": "fade",
+      "colors": [
+        "#ff2d95",
+        "#00e5ff",
+        "#fff200",
+        "#7dff3c"
+      ],
+      "rate": 0.5,
+      "spread": 0.5
+    }
+  ]
+}

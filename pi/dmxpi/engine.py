@@ -9,6 +9,7 @@ import threading
 import time
 
 from . import profiles
+from . import scenedata
 from . import scenes as SC
 
 FPS = 30
@@ -94,8 +95,9 @@ class Engine:
         return w * self.rng.uniform(.7, 1.3)
 
     def _shuffle_pick(self):
-        cur = SC.SCENE_BY_KEY[self.s["scene"]]
-        pool = [c.key for c in SC.SCENES if c.group == cur.group and c.shuffle and c.key != cur.key]
+        every = scenedata.listing(self.s.get("scene_lib"))
+        group = next((c["group"] for c in every if c["key"] == self.s["scene"]), None)
+        pool = [c["key"] for c in every if c["group"] == group and c["shuffle"] and c["key"] != self.s["scene"]]
         return self.rng.choice(pool) if pool else None
 
     def tick(self, now, dt):
@@ -122,7 +124,7 @@ class Engine:
                 self.blend = (list(self.shown), now) if len(self.shown) == n and self.source else None
                 self.source = source
                 if s["mode"] == "scene":
-                    self.scene = SC.SCENE_BY_KEY[s["scene"]](n, self.rng)
+                    self.scene = scenedata.make(s["scene"], n, self.rng, s.get("scene_lib"))
                     self.t0 = now
                     self.warp = 0.0
                 else:
@@ -159,6 +161,9 @@ class Engine:
             elif self.fog_t0 is None:
                 self.fog_t0 = now - length      # switched on: wait one interval before the first puff
             auto = self.fog_t0 is not None and (now - self.fog_t0) % every < length
+            cue = getattr(self.scene, "fog", None) if s["mode"] == "scene" and s["on"] and s.get("fog_cues") else None
+            if cue and (now - self.t0 + cue[1]) % cue[0] < cue[1]:
+                auto = True                     # the scene asks for a puff
 
         if self.blend:
             old, t0 = self.blend

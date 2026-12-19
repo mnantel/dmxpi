@@ -1,0 +1,19 @@
+{
+  "id": "sunrise",
+  "name": "Sunrise",
+  "group": "ambient",
+  "desc": "night blue warming through orange to gold",
+  "layers": [
+    {
+      "pattern": "fade",
+      "colors": [
+        "#1a0a40",
+        "#ff3c00",
+        "#ffa030",
+        "#ffe0a0"
+      ],
+      "rate": 0.03,
+      "spread": 0.3
+    }
+  ]
+}

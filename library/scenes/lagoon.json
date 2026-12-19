@@ -1,0 +1,19 @@
+{
+  "id": "lagoon",
+  "name": "Lagoon",
+  "group": "ambient",
+  "desc": "slow turquoise and blue swells",
+  "layers": [
+    {
+      "pattern": "breathe",
+      "colors": [
+        "#00a0a0",
+        "#0030ff"
+      ],
+      "rate": 0.08,
+      "spread": 0.2,
+      "low": 0.5,
+      "high": 1
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "ice",
+  "name": "Ice",
+  "group": "ambient",
+  "desc": "pale blue with slow glints of white",
+  "layers": [
+    {
+      "pattern": "wobble",
+      "colors": [
+        "#a0d8ff",
+        "#3060ff"
+      ],
+      "low": 0.5,
+      "high": 0.9,
+      "rate": 0.12
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        "#ffffff"
+      ],
+      "rate": 0.1,
+      "decay": 0.8,
+      "level": 0.5
+    }
+  ]
+}

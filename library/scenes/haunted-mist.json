@@ -1,0 +1,39 @@
+{
+  "id": "haunted-mist",
+  "name": "Haunted Mist",
+  "group": "spooky",
+  "desc": "cold grey light breathing through fog; uses fog",
+  "fog": {
+    "every": 45,
+    "for": 5
+  },
+  "layers": [
+    {
+      "pattern": "breathe",
+      "colors": [
+        "#203040",
+        "#607080"
+      ],
+      "rate": 0.07,
+      "low": 0.2,
+      "high": 0.7,
+      "spread": 0.25
+    },
+    {
+      "pattern": "sparkle",
+      "colors": [
+        [
+          0,
+          0,
+          0.1,
+          0,
+          0,
+          1
+        ]
+      ],
+      "rate": 0.05,
+      "decay": 2,
+      "level": 0.6
+    }
+  ]
+}
