@@ -1,0 +1,12 @@
+{
+  "id": "prolights/pixpan16/3ch",
+  "name": "PIXPAN16 (3ch)",
+  "maker": "Prolights",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "eurolite/led-sls-12-bcl/3ch",
+  "name": "LED SLS-12 BCL (3ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "white",
+    "amber",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

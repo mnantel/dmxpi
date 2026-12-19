@@ -1,0 +1,22 @@
+{
+  "id": "flash-professional/led-par-64-slim-7x10w-rgbw-mk2/flash-a-dmx",
+  "name": "LED PAR 64 SLIM 7x10W RGBW Mk2 (Flash A-DMX, 8 ch)",
+  "maker": "Flash Professional",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer",
+    0,
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

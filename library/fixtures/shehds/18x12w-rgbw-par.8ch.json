@@ -1,0 +1,22 @@
+{
+  "id": "shehds/18x12w-rgbw-par/8ch",
+  "name": "18x12W RGBW Par (8ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

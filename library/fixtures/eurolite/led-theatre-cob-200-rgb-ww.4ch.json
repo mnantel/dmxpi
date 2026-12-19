@@ -1,0 +1,13 @@
+{
+  "id": "eurolite/led-theatre-cob-200-rgb-ww/4ch",
+  "name": "LED Theatre COB 200 RGB+WW (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

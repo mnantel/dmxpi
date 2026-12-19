@@ -1,0 +1,12 @@
+{
+  "id": "ignition/led-accu-par/3-3ch",
+  "name": "LED Accu PAR (3-3ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

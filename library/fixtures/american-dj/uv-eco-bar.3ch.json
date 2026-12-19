@@ -1,0 +1,17 @@
+{
+  "id": "american-dj/uv-eco-bar/3ch",
+  "name": "UV Eco Bar (3ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "uv",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

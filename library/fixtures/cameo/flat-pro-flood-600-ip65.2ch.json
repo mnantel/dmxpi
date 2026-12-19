@@ -1,0 +1,11 @@
+{
+  "id": "cameo/flat-pro-flood-600-ip65/2ch",
+  "name": "Flat Pro Flood 600 IP65 (2ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

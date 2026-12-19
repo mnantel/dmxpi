@@ -1,0 +1,14 @@
+{
+  "id": "blizzard/rokbox-rgbw/5ch",
+  "name": "RokBox RGBW (5ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

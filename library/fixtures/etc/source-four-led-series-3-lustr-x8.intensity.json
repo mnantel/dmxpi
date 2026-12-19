@@ -1,0 +1,10 @@
+{
+  "id": "etc/source-four-led-series-3-lustr-x8/intensity",
+  "name": "Source Four LED Series 3 Lustr X8 (Intensity, 1 ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

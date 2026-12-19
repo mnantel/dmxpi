@@ -1,0 +1,13 @@
+{
+  "id": "american-dj/mega-par-profile-plus/4ch",
+  "name": "Mega Par Profile Plus (4ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

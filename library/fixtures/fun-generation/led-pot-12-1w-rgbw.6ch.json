@@ -1,0 +1,20 @@
+{
+  "id": "fun-generation/led-pot-12-1w-rgbw/6ch",
+  "name": "LED Pot 12\u00d71W RGBW (6ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

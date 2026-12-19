@@ -1,0 +1,10 @@
+{
+  "id": "adb/europe-105/dw105-1-2k",
+  "name": "Europe 105 (DW105-1.2k, 1 ch)",
+  "maker": "ADB",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "stairville/remus-hexspot-515/3ch",
+  "name": "Remus HexSpot 515 (3ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

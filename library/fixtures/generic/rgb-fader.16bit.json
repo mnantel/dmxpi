@@ -1,0 +1,15 @@
+{
+  "id": "generic/rgb-fader/16bit",
+  "name": "RGB Fader (16bit, 6 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0
+  ],
+  "source": "open-fixture-library"
+}

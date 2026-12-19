@@ -1,0 +1,10 @@
+{
+  "id": "etc/colorsource-spot-deep-blue/1ch",
+  "name": "ColorSource Spot Deep Blue (1ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "etc/source-four-led-series-3-daylight-hdr/intensity",
+  "name": "Source Four LED Series 3 Daylight HDR (Intensity, 1 ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

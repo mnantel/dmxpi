@@ -1,0 +1,16 @@
+{
+  "id": "chauvet-dj/eve-p-100-ww/2ch",
+  "name": "EVE P-100 WW (2ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

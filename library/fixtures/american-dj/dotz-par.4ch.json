@@ -1,0 +1,13 @@
+{
+  "id": "american-dj/dotz-par/4ch",
+  "name": "Dotz Par (4ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

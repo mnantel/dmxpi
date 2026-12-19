@@ -1,0 +1,14 @@
+{
+  "id": "phocea-light/par-18x12w-ip65/5ch",
+  "name": "PAR 18x12W IP65 (5ch)",
+  "maker": "Phocea Light",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

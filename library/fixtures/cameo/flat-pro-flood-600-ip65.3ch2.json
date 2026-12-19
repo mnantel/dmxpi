@@ -1,0 +1,12 @@
+{
+  "id": "cameo/flat-pro-flood-600-ip65/3ch2",
+  "name": "Flat Pro Flood 600 IP65 (3ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

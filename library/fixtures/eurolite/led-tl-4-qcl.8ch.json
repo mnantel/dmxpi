@@ -1,0 +1,22 @@
+{
+  "id": "eurolite/led-tl-4-qcl/8ch",
+  "name": "LED TL-4 QCL (8ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "uv",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "blizzard/hotbox-exa/6ch",
+  "name": "HotBox EXA (6ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

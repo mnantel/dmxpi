@@ -1,0 +1,14 @@
+{
+  "id": "american-dj/cob-cannon-wash/5ch",
+  "name": "COB Cannon Wash (5ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

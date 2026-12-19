@@ -1,0 +1,13 @@
+{
+  "id": "cameo/thunder-wash-600-rgbw/4ch1",
+  "name": "Thunder Wash 600 RGBW (4ch1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

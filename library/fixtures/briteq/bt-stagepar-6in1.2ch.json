@@ -1,0 +1,11 @@
+{
+  "id": "briteq/bt-stagepar-6in1/2ch",
+  "name": "BT-STAGEPAR 6in1 (2ch)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

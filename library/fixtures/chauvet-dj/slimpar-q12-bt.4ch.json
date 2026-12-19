@@ -1,0 +1,13 @@
+{
+  "id": "chauvet-dj/slimpar-q12-bt/4ch",
+  "name": "SlimPAR Q12 BT (4ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "chauvet-dj/megastrobe-fx12/2ch",
+  "name": "Megastrobe FX12 (2ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 4,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

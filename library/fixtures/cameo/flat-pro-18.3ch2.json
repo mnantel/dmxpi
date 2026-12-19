@@ -1,0 +1,12 @@
+{
+  "id": "cameo/flat-pro-18/3ch2",
+  "name": "Flat Pro 18 (3ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

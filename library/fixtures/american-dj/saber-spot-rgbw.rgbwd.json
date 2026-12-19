@@ -1,0 +1,14 @@
+{
+  "id": "american-dj/saber-spot-rgbw/rgbwd",
+  "name": "Saber Spot RGBW (rgbwd, 5 ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

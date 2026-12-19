@@ -1,0 +1,15 @@
+{
+  "id": "elation/sixpar-100-ip/6ch",
+  "name": "SIXPAR 100IP (6ch)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

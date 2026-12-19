@@ -1,0 +1,15 @@
+{
+  "id": "generic/rgbwauv-fader/8bit",
+  "name": "RGBWAUV Fader (8bit, 6 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

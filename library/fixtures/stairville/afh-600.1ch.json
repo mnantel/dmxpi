@@ -1,0 +1,10 @@
+{
+  "id": "stairville/afh-600/1ch",
+  "name": "AFH-600 (1ch)",
+  "maker": "Stairville",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

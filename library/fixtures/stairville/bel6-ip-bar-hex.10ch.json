@@ -1,0 +1,24 @@
+{
+  "id": "stairville/bel6-ip-bar-hex/10ch",
+  "name": "BEL6 IP Bar HEX (10ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

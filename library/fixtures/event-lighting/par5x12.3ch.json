@@ -1,0 +1,12 @@
+{
+  "id": "event-lighting/par5x12/3ch",
+  "name": "Par5x12 (3ch)",
+  "maker": "Event Lighting",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

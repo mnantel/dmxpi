@@ -1,0 +1,25 @@
+{
+  "id": "showtec/club-par-12-6-rgbwauv/11ch",
+  "name": "Club Par 12/6 RGBWAUV (11ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv",
+    "strobe",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 13,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

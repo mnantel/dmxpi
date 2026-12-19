@@ -1,0 +1,16 @@
+{
+  "id": "elation/sixpar-200-ip/7ch",
+  "name": "SIXPAR 200 IP (7ch)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

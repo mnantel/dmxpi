@@ -1,0 +1,14 @@
+{
+  "id": "cinetec/par-18x15w-rgbwa/5ch",
+  "name": "PAR 18x15W RGBWA (5ch)",
+  "maker": "Cinetec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

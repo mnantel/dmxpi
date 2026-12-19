@@ -1,0 +1,22 @@
+{
+  "id": "varytec/led-theatre-spot-120-fc/8ch",
+  "name": "LED Theatre Spot 120 FC (8ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    0,
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

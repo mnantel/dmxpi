@@ -1,0 +1,13 @@
+{
+  "id": "eurolite/led-bar-6-qcl-rgbw/4ch",
+  "name": "LED Bar-6 QCL RGBW (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

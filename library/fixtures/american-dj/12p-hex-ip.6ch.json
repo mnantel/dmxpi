@@ -1,0 +1,15 @@
+{
+  "id": "american-dj/12p-hex-ip/6ch",
+  "name": "12P Hex IP (6ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

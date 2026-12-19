@@ -1,0 +1,10 @@
+{
+  "id": "chauvet-dj/eve-p-100-ww/1ch",
+  "name": "EVE P-100 WW (1ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

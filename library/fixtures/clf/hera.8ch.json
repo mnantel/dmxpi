@@ -1,0 +1,22 @@
+{
+  "id": "clf/hera/8ch",
+  "name": "Hera (8ch)",
+  "maker": "CLF",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 22,
+    "slow": 64,
+    "fast": 25
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "stairville/revueled-120-cob-rgbww/7ch",
+  "name": "RevueLED 120 COB RGBWW (7ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

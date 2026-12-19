@@ -1,0 +1,15 @@
+{
+  "id": "stairville/bel6-ip-bar-hex/6ch",
+  "name": "BEL6 IP Bar HEX (6ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

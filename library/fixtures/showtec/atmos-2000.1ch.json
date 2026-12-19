@@ -1,0 +1,10 @@
+{
+  "id": "showtec/atmos-2000/1ch",
+  "name": "Atmos 2000 (1ch)",
+  "maker": "Showtec",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

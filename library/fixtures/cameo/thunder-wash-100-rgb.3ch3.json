@@ -1,0 +1,12 @@
+{
+  "id": "cameo/thunder-wash-100-rgb/3ch3",
+  "name": "Thunder Wash 100 RGB (3ch3)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

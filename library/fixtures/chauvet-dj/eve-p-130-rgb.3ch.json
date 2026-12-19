@@ -1,0 +1,12 @@
+{
+  "id": "chauvet-dj/eve-p-130-rgb/3ch",
+  "name": "EVE P-130 RGB (3ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

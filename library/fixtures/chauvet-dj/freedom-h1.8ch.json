@@ -1,0 +1,22 @@
+{
+  "id": "chauvet-dj/freedom-h1/8ch",
+  "name": "Freedom H1 (8ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

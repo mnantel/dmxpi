@@ -1,0 +1,10 @@
+{
+  "id": "chauvet-dj/corepar-uv-usb/1ch",
+  "name": "COREpar UV USB (1ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

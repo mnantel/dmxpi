@@ -1,0 +1,14 @@
+{
+  "id": "varytec/bat-par-6-rgbwa/5ch",
+  "name": "BAT.PAR 6 RGBWA (5ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

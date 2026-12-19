@@ -1,0 +1,12 @@
+{
+  "id": "eurolite/led-par-56-tcl/3ch",
+  "name": "LED PAR-56 TCL (3ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

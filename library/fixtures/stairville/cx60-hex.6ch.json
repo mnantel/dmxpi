@@ -1,0 +1,15 @@
+{
+  "id": "stairville/cx60-hex/6ch",
+  "name": "CX60 Hex (6ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

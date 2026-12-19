@@ -1,0 +1,18 @@
+{
+  "id": "eurolite/led-sls-6-uv-floor/4ch",
+  "name": "LED SLS-6 UV Floor (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "uv",
+    "strobe",
+    0,
+    128
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

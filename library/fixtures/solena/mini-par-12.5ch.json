@@ -1,0 +1,19 @@
+{
+  "id": "solena/mini-par-12/5ch",
+  "name": "Mini Par 12 (5ch)",
+  "maker": "Solena",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 64,
+    "fast": 223
+  },
+  "source": "open-fixture-library"
+}

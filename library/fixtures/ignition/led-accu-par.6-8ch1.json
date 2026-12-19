@@ -1,0 +1,22 @@
+{
+  "id": "ignition/led-accu-par/6-8ch1",
+  "name": "LED Accu PAR (6-8ch1)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    "dimmer",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

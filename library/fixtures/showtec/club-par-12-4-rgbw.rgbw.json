@@ -1,0 +1,13 @@
+{
+  "id": "showtec/club-par-12-4-rgbw/rgbw",
+  "name": "Club PAR 12/4 RGBW (rgbw, 4 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "arri/l10-c/p04",
+  "name": "L10-C (P04, 5 ch)",
+  "maker": "ARRI",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

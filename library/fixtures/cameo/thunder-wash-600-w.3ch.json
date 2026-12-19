@@ -1,0 +1,17 @@
+{
+  "id": "cameo/thunder-wash-600-w/3ch",
+  "name": "Thunder Wash 600 W (3ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

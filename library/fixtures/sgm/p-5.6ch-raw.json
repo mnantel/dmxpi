@@ -1,0 +1,20 @@
+{
+  "id": "sgm/p-5/6ch-raw",
+  "name": "P-5 (6ch-raw)",
+  "maker": "SGM",
+  "kind": "light",
+  "channels": [
+    "strobe",
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "strobe": {
+    "off": 11,
+    "slow": 151,
+    "fast": 16
+  },
+  "source": "open-fixture-library"
+}

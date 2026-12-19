@@ -1,0 +1,20 @@
+{
+  "id": "briteq/cob-slim-100-rgb/6ch",
+  "name": "COB Slim 100-RGB (6ch)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    "red",
+    "green",
+    "blue"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 68,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

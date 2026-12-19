@@ -1,0 +1,12 @@
+{
+  "id": "chauvet-dj/led-par-64-tri-b/3ch",
+  "name": "LED PAR 64 TRI-B (3ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "chauvet-dj/slim-par-64/3ch",
+  "name": "SlimPAR 64 (3ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

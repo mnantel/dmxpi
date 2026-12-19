@@ -1,0 +1,20 @@
+{
+  "id": "american-dj/mega-par-profile-plus/6ch",
+  "name": "Mega Par Profile Plus (6ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "uv",
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

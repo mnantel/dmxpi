@@ -1,0 +1,15 @@
+{
+  "id": "phocea-light/box-leds-batterie-6x15w/6ch",
+  "name": "Box LEDs Batterie 6x15W (6ch)",
+  "maker": "Phocea Light",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

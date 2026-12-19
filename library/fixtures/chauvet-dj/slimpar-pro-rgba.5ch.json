@@ -1,0 +1,14 @@
+{
+  "id": "chauvet-dj/slimpar-pro-rgba/5ch",
+  "name": "SlimPAR Pro RGBA (5ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

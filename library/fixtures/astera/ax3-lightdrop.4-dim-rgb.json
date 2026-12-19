@@ -1,0 +1,13 @@
+{
+  "id": "astera/ax3-lightdrop/4-dim-rgb",
+  "name": "AX3 Lightdrop (4-dim-rgb, 4 ch)",
+  "maker": "Astera",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

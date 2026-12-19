@@ -1,0 +1,22 @@
+{
+  "id": "big-dipper/lp001/8ch",
+  "name": "LP001 (8ch)",
+  "maker": "Big Dipper",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0,
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

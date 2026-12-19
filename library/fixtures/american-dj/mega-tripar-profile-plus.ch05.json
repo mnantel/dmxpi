@@ -1,0 +1,14 @@
+{
+  "id": "american-dj/mega-tripar-profile-plus/ch05",
+  "name": "Mega TRIPAR Profile Plus (Ch05)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "uv",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

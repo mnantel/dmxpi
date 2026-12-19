@@ -1,0 +1,12 @@
+{
+  "id": "cameo/ts-200-fc/3-channel-3-cct-coarse",
+  "name": "TS 200 FC (3-channel 3 CCT coarse)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

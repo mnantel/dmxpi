@@ -1,0 +1,19 @@
+{
+  "id": "eurolite/led-bar-6-qcl-rgbw/5ch",
+  "name": "LED Bar-6 QCL RGBW (5ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

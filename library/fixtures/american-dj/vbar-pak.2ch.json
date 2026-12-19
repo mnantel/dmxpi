@@ -1,0 +1,11 @@
+{
+  "id": "american-dj/vbar-pak/2ch",
+  "name": "VBar Pak (2ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    0,
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

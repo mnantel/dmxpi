@@ -1,0 +1,19 @@
+{
+  "id": "eurolite/led-h2o/5ch",
+  "name": "LED H2O (5ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

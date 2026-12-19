@@ -1,0 +1,13 @@
+{
+  "id": "blizzard/hotbox-rgbw/4ch",
+  "name": "HotBox RGBW (4ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

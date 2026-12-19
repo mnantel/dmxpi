@@ -1,0 +1,14 @@
+{
+  "id": "boomtonedj/silentpar-12x10w-5in1/5ch",
+  "name": "SilentPAR 12x10W 5in1 (5ch)",
+  "maker": "BoomToneDJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "eurolite/led-ml-56-rgbw/4ch",
+  "name": "LED ML-56 RGBW (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

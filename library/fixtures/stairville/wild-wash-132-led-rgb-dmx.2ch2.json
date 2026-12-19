@@ -1,0 +1,16 @@
+{
+  "id": "stairville/wild-wash-132-led-rgb-dmx/2ch2",
+  "name": "Wild Wash 132 LED RGB DMX (2ch2)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

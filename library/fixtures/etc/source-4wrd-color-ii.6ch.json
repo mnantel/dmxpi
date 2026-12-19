@@ -1,0 +1,20 @@
+{
+  "id": "etc/source-4wrd-color-ii/6ch",
+  "name": "Source 4WRD Color II (6ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 254
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "showtec/archi-painter-24-8-q4/8ch",
+  "name": "Archi Painter 24/8 Q4 (8ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

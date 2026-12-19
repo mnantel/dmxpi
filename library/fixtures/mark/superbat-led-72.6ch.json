@@ -1,0 +1,15 @@
+{
+  "id": "mark/superbat-led-72/6ch",
+  "name": "SUPERBAT LED 72 (6ch)",
+  "maker": "Mark",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

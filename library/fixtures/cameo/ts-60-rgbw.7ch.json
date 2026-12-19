@@ -1,0 +1,21 @@
+{
+  "id": "cameo/ts-60-rgbw/7ch",
+  "name": "TS 60 RGBW (7ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

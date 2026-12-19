@@ -1,0 +1,10 @@
+{
+  "id": "stairville/af-250/1ch",
+  "name": "AF-250 (1ch)",
+  "maker": "Stairville",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

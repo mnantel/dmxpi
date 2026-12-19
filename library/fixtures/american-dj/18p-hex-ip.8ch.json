@@ -1,0 +1,22 @@
+{
+  "id": "american-dj/18p-hex-ip/8ch",
+  "name": "18P HEX IP (8ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

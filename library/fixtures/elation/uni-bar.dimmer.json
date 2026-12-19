@@ -1,0 +1,10 @@
+{
+  "id": "elation/uni-bar/dimmer",
+  "name": "UNI BAR (Dimmer, 1 ch)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

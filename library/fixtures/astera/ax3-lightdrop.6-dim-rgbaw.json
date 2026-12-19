@@ -1,0 +1,15 @@
+{
+  "id": "astera/ax3-lightdrop/6-dim-rgbaw",
+  "name": "AX3 Lightdrop (6-dim-rgbaw, 6 ch)",
+  "maker": "Astera",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    0,
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

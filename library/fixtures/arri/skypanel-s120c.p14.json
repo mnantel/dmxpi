@@ -1,0 +1,28 @@
+{
+  "id": "arri/skypanel-s120c/p14",
+  "name": "Skypanel S120C (P14, 14 ch)",
+  "maker": "ARRI",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0,
+    0,
+    0,
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 20,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

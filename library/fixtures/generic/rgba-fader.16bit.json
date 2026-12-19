@@ -1,0 +1,17 @@
+{
+  "id": "generic/rgba-fader/16bit",
+  "name": "RGBA Fader (16bit, 8 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "amber",
+    0
+  ],
+  "source": "open-fixture-library"
+}

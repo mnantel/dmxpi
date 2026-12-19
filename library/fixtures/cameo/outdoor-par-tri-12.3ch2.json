@@ -1,0 +1,12 @@
+{
+  "id": "cameo/outdoor-par-tri-12/3ch2",
+  "name": "Outdoor PAR Tri 12 (3ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

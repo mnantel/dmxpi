@@ -1,0 +1,17 @@
+{
+  "id": "flash-professional/led-par-64-slim-7x10w-rgbw-mk2/rgbw-16bit",
+  "name": "LED PAR 64 SLIM 7x10W RGBW Mk2 (RGBW 16bit, 8 ch)",
+  "maker": "Flash Professional",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0
+  ],
+  "source": "open-fixture-library"
+}

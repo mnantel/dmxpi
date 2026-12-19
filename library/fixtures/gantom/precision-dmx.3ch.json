@@ -1,0 +1,12 @@
+{
+  "id": "gantom/precision-dmx/3ch",
+  "name": "Precision DMX (3ch)",
+  "maker": "Gantom",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "shehds/led-par-18x18w/6ch",
+  "name": "LED Par 18x18W (6ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

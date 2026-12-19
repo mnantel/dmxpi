@@ -1,0 +1,13 @@
+{
+  "id": "stairville/led-flood-panel-150/4ch",
+  "name": "LED Flood Panel 150 (4ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

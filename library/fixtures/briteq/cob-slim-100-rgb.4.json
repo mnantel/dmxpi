@@ -1,0 +1,13 @@
+{
+  "id": "briteq/cob-slim-100-rgb/4",
+  "name": "COB Slim 100-RGB (4+, 4 ch)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

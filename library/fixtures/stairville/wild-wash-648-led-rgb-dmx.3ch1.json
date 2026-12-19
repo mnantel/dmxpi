@@ -1,0 +1,17 @@
+{
+  "id": "stairville/wild-wash-648-led-rgb-dmx/3ch1",
+  "name": "Wild Wash 648 LED RGB DMX (3ch1)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

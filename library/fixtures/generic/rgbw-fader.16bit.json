@@ -1,0 +1,17 @@
+{
+  "id": "generic/rgbw-fader/16bit",
+  "name": "RGBW Fader (16bit, 8 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0
+  ],
+  "source": "open-fixture-library"
+}

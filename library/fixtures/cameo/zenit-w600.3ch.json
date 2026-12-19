@@ -1,0 +1,17 @@
+{
+  "id": "cameo/zenit-w600/3ch",
+  "name": "Zenit W600 (3ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

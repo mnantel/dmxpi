@@ -1,0 +1,22 @@
+{
+  "id": "elation/sixpar-200-wmg/8ch",
+  "name": "SIXPAR 200 WMG (8ch)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

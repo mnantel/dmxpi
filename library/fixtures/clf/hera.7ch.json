@@ -1,0 +1,16 @@
+{
+  "id": "clf/hera/7ch",
+  "name": "Hera (7ch)",
+  "maker": "CLF",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

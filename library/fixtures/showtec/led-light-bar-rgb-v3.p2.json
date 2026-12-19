@@ -1,0 +1,13 @@
+{
+  "id": "showtec/led-light-bar-rgb-v3/p2",
+  "name": "LED Light Bar RGB V3 (P2, 4 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

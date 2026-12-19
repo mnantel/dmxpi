@@ -1,0 +1,12 @@
+{
+  "id": "cameo/ts-60-rgbw/3ch",
+  "name": "TS 60 RGBW (3ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

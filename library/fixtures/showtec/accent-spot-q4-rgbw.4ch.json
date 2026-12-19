@@ -1,0 +1,13 @@
+{
+  "id": "showtec/accent-spot-q4-rgbw/4ch",
+  "name": "Accent Spot Q4 RGBW (4ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

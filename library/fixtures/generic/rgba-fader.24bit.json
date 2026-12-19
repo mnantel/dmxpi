@@ -1,0 +1,21 @@
+{
+  "id": "generic/rgba-fader/24bit",
+  "name": "RGBA Fader (24bit, 12 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    0,
+    "green",
+    0,
+    0,
+    "blue",
+    0,
+    0,
+    "amber",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

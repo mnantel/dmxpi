@@ -1,0 +1,10 @@
+{
+  "id": "eurolite/led-tha-100f/1ch",
+  "name": "LED THA-100F (1ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

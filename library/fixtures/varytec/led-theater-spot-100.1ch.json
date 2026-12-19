@@ -1,0 +1,10 @@
+{
+  "id": "varytec/led-theater-spot-100/1ch",
+  "name": "LED Theater Spot 100 (1ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

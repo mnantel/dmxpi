@@ -1,0 +1,14 @@
+{
+  "id": "astera/ax3-lightdrop/3-rgbaw",
+  "name": "AX3 Lightdrop (3-rgbaw, 5 ch)",
+  "maker": "Astera",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    0,
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

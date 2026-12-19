@@ -1,0 +1,18 @@
+{
+  "id": "eurolite/led-ps-4-hcl/4ch",
+  "name": "LED PS-4 HCL (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    0,
+    "strobe",
+    0,
+    128
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

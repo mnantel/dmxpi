@@ -1,0 +1,16 @@
+{
+  "id": "eurolite/led-sls-6-uv-floor/2ch",
+  "name": "LED SLS-6 UV Floor (2ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "uv",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

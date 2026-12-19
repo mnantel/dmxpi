@@ -1,0 +1,13 @@
+{
+  "id": "briteq/beamspot1-dmx-fc/04ch-rgbw",
+  "name": "BEAMSPOT1-DMX FC (04CH RGBW)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

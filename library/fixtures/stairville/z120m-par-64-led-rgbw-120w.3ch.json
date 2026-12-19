@@ -1,0 +1,12 @@
+{
+  "id": "stairville/z120m-par-64-led-rgbw-120w/3ch",
+  "name": "Z120M Par 64 LED RGBW 120W (3ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

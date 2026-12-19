@@ -1,0 +1,13 @@
+{
+  "id": "varytec/giga-bar-hex-3/4ch",
+  "name": "Giga Bar HEX 3 (4ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

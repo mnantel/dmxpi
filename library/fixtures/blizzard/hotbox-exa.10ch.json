@@ -1,0 +1,24 @@
+{
+  "id": "blizzard/hotbox-exa/10ch",
+  "name": "HotBox EXA (10ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 15,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

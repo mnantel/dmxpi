@@ -1,0 +1,13 @@
+{
+  "id": "uking/b117-par-can-4in1-rgbw-18-leds/4ch",
+  "name": "B117 Par Can 4in1 RGBW 18 LEDs (4ch)",
+  "maker": "U`King",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

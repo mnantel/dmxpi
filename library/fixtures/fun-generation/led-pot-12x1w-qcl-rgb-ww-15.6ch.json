@@ -1,0 +1,20 @@
+{
+  "id": "fun-generation/led-pot-12x1w-qcl-rgb-ww-15/6ch",
+  "name": "LED Pot 12x1W QCL RGB WW 15\u00b0 (6ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

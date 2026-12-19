@@ -1,0 +1,17 @@
+{
+  "id": "cameo/flat-pro-flood-ip65-tri/3ch1",
+  "name": "Flat Pro Flood IP65 Tri (3ch1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

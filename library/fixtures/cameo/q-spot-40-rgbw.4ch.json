@@ -1,0 +1,13 @@
+{
+  "id": "cameo/q-spot-40-rgbw/4ch",
+  "name": "Q-Spot 40 RGBW (4ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

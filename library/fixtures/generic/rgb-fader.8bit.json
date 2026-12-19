@@ -1,0 +1,12 @@
+{
+  "id": "generic/rgb-fader/8bit",
+  "name": "RGB Fader (8bit, 3 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

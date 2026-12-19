@@ -1,0 +1,11 @@
+{
+  "id": "ignition/led-accu-par/2-2ch",
+  "name": "LED Accu PAR (2-2ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    0,
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

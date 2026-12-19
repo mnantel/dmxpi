@@ -1,0 +1,13 @@
+{
+  "id": "american-dj/mega-bar-50rgb-rc/4ch",
+  "name": "Mega Bar 50RGB RC (4ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

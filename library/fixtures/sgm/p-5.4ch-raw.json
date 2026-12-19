@@ -1,0 +1,13 @@
+{
+  "id": "sgm/p-5/4ch-raw",
+  "name": "P-5 (4ch-raw)",
+  "maker": "SGM",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

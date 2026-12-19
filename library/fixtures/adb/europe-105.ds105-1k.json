@@ -1,0 +1,10 @@
+{
+  "id": "adb/europe-105/ds105-1k",
+  "name": "Europe 105 (DS105-1k, 1 ch)",
+  "maker": "ADB",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

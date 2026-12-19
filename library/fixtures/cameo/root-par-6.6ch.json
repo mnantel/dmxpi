@@ -1,0 +1,15 @@
+{
+  "id": "cameo/root-par-6/6ch",
+  "name": "ROOT PAR 6 (6ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

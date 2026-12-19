@@ -1,0 +1,13 @@
+{
+  "id": "showpro/apollo/4ch",
+  "name": "Apollo (4ch)",
+  "maker": "ShowPRO",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

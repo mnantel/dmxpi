@@ -1,0 +1,13 @@
+{
+  "id": "fun-generation/led-pot-12-1w-rgbw/4ch",
+  "name": "LED Pot 12\u00d71W RGBW (4ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

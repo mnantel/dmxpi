@@ -1,0 +1,16 @@
+{
+  "id": "chauvet-dj/slimpar-pro-h-usb/7ch",
+  "name": "SlimPAR Pro H USB (7ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

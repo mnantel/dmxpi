@@ -1,0 +1,22 @@
+{
+  "id": "cameo/root-par-6/8ch",
+  "name": "ROOT PAR 6 (8ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

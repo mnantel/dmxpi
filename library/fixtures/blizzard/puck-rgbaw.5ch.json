@@ -1,0 +1,14 @@
+{
+  "id": "blizzard/puck-rgbaw/5ch",
+  "name": "Puck RGBAW (5ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

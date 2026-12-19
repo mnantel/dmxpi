@@ -1,0 +1,13 @@
+{
+  "id": "chauvet-professional/colordash-s-par-1/4ch",
+  "name": "COLORdash S-Par 1 (4ch)",
+  "maker": "Chauvet Professional",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

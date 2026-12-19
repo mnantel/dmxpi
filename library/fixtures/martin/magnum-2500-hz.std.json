@@ -1,0 +1,10 @@
+{
+  "id": "martin/magnum-2500-hz/std",
+  "name": "Magnum 2500 HZ (std, 1 ch)",
+  "maker": "Martin",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

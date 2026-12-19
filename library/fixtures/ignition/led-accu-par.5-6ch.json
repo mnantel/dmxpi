@@ -1,0 +1,20 @@
+{
+  "id": "ignition/led-accu-par/5-6ch",
+  "name": "LED Accu PAR (5-6ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

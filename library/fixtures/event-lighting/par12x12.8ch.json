@@ -1,0 +1,22 @@
+{
+  "id": "event-lighting/par12x12/8ch",
+  "name": "Par12x12 (8ch)",
+  "maker": "Event Lighting",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 20,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

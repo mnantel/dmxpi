@@ -1,0 +1,17 @@
+{
+  "id": "american-dj/saber-spot-rgbw/rgbw-fine",
+  "name": "Saber Spot RGBW (rgbw-fine, 8 ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0
+  ],
+  "source": "open-fixture-library"
+}

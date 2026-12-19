@@ -1,0 +1,11 @@
+{
+  "id": "cameo/q-spot-40-rgbw/2ch",
+  "name": "Q-Spot 40 RGBW (2ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

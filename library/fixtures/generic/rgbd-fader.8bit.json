@@ -1,0 +1,13 @@
+{
+  "id": "generic/rgbd-fader/8bit",
+  "name": "RGBD Fader (8bit, 4 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

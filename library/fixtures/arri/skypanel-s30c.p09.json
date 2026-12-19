@@ -1,0 +1,28 @@
+{
+  "id": "arri/skypanel-s30c/p09",
+  "name": "Skypanel S30C (P09, 14 ch)",
+  "maker": "ARRI",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0,
+    0,
+    0,
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 20,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

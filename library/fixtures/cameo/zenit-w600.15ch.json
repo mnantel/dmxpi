@@ -1,0 +1,29 @@
+{
+  "id": "cameo/zenit-w600/15ch",
+  "name": "Zenit W600 (15ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "strobe",
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

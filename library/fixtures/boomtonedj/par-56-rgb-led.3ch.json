@@ -1,0 +1,12 @@
+{
+  "id": "boomtonedj/par-56-rgb-led/3ch",
+  "name": "PAR-56-RGB-LED (3ch)",
+  "maker": "BoomToneDJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "blue",
+    "green"
+  ],
+  "source": "open-fixture-library"
+}

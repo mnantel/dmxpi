@@ -1,0 +1,21 @@
+{
+  "id": "american-dj/vbar-pak/7ch",
+  "name": "VBar Pak (7ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

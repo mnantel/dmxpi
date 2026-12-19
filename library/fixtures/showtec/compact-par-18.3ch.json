@@ -1,0 +1,12 @@
+{
+  "id": "showtec/compact-par-18/3ch",
+  "name": "Compact Par 18 (3ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

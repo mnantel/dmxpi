@@ -1,0 +1,14 @@
+{
+  "id": "generic/drgbw-fader/8bit",
+  "name": "DRGBW Fader (8bit, 5 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

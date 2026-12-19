@@ -1,0 +1,19 @@
+{
+  "id": "fiilex/p3-color/m65",
+  "name": "P3 Color (M65, 10 ch)",
+  "maker": "Fiilex",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0
+  ],
+  "source": "open-fixture-library"
+}

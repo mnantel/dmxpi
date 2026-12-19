@@ -1,0 +1,18 @@
+{
+  "id": "astera/ax3-lightdrop/8-rgbs",
+  "name": "AX3 Lightdrop (8-rgbs, 4 ch)",
+  "maker": "Astera",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 7,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

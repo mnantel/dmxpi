@@ -1,0 +1,12 @@
+{
+  "id": "boomtonedj/silentpar-5x3w-3in1/3ch",
+  "name": "SilentPAR 5x3W 3in1 (3ch)",
+  "maker": "BoomToneDJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

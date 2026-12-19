@@ -1,0 +1,14 @@
+{
+  "id": "fiilex/p3-color/m42",
+  "name": "P3 Color (M42, 5 ch)",
+  "maker": "Fiilex",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

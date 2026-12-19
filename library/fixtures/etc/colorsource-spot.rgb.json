@@ -1,0 +1,12 @@
+{
+  "id": "etc/colorsource-spot/rgb",
+  "name": "ColorSource Spot (rgb, 3 ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

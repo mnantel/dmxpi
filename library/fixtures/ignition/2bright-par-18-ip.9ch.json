@@ -1,0 +1,23 @@
+{
+  "id": "ignition/2bright-par-18-ip/9ch",
+  "name": "2bright Par 18 IP (9ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

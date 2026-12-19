@@ -1,0 +1,15 @@
+{
+  "id": "stairville/remus-hexspot-515/6ch",
+  "name": "Remus HexSpot 515 (6ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

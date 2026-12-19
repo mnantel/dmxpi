@@ -1,0 +1,23 @@
+{
+  "id": "cameo/flat-pro-flood-600-ip65/9ch",
+  "name": "Flat Pro Flood 600 IP65 (9ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

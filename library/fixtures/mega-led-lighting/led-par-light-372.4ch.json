@@ -1,0 +1,13 @@
+{
+  "id": "mega-led-lighting/led-par-light-372/4ch",
+  "name": "LED PAR Light-372 (4ch)",
+  "maker": "Mega LED Lighting",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

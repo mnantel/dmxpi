@@ -1,0 +1,13 @@
+{
+  "id": "elation/fuze-par-z60ip/4ch-rgbw",
+  "name": "FUZE PAR Z60IP (4ch RGBW)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

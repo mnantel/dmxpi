@@ -1,0 +1,13 @@
+{
+  "id": "wled/wled/drgb",
+  "name": "WLED (drgb, 4 ch)",
+  "maker": "WLED",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "varytec/led-theater-spot-100/2ch",
+  "name": "LED Theater Spot 100 (2ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

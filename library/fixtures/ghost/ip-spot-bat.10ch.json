@@ -1,0 +1,24 @@
+{
+  "id": "ghost/ip-spot-bat/10ch",
+  "name": "IP Spot Bat (10ch)",
+  "maker": "Ghost",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

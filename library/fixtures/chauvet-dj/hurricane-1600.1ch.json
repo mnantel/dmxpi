@@ -1,0 +1,10 @@
+{
+  "id": "chauvet-dj/hurricane-1600/1ch",
+  "name": "Hurricane 1600 (1ch)",
+  "maker": "Chauvet DJ",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

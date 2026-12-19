@@ -1,0 +1,17 @@
+{
+  "id": "cameo/q-spot-40-rgbw/3ch-1",
+  "name": "Q-Spot 40 RGBW (3ch 1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

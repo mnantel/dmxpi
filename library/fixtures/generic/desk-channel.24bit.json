@@ -1,0 +1,12 @@
+{
+  "id": "generic/desk-channel/24bit",
+  "name": "Desk Channel (24bit, 3 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

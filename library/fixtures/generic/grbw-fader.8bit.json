@@ -1,0 +1,13 @@
+{
+  "id": "generic/grbw-fader/8bit",
+  "name": "GRBW Fader (8bit, 4 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "green",
+    "red",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

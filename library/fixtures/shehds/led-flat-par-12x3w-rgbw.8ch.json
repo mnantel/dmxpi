@@ -1,0 +1,22 @@
+{
+  "id": "shehds/led-flat-par-12x3w-rgbw/8ch",
+  "name": "LED Flat Par 12x3W RGBW (8ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

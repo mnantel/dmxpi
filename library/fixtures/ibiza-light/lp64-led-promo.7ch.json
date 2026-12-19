@@ -1,0 +1,21 @@
+{
+  "id": "ibiza-light/lp64-led-promo/7ch",
+  "name": "LP64 LED-PROMO (7ch)",
+  "maker": "Ibiza light",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

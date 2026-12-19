@@ -1,0 +1,24 @@
+{
+  "id": "flash-professional/led-par-64-cob-300w-rgbwauv/10ch1",
+  "name": "LED PAR 64 COB 300W RGBWAUV (10ch1)",
+  "maker": "Flash Professional",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 12,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

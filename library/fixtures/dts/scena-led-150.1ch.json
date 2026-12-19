@@ -1,0 +1,10 @@
+{
+  "id": "dts/scena-led-150/1ch",
+  "name": "Scena LED 150 (1ch)",
+  "maker": "DTS",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

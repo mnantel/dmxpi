@@ -1,0 +1,11 @@
+{
+  "id": "stairville/remus-hexspot-515/2ch",
+  "name": "Remus HexSpot 515 (2ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

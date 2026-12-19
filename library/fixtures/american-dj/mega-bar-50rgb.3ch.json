@@ -1,0 +1,12 @@
+{
+  "id": "american-dj/mega-bar-50rgb/3ch",
+  "name": "Mega Bar 50RGB (3ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

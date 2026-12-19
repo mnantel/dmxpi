@@ -1,0 +1,19 @@
+{
+  "id": "eurolite/led-7c-7-silent-slim/5ch",
+  "name": "LED 7C-7 Silent Slim (5ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

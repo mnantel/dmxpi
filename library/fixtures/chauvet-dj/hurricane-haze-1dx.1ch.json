@@ -1,0 +1,10 @@
+{
+  "id": "chauvet-dj/hurricane-haze-1dx/1ch",
+  "name": "Hurricane Haze 1DX (1ch)",
+  "maker": "Chauvet DJ",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

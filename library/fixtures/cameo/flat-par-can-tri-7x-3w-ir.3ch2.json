@@ -1,0 +1,12 @@
+{
+  "id": "cameo/flat-par-can-tri-7x-3w-ir/3ch2",
+  "name": "Flat PAR Can Tri 7x 3W IR (3ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

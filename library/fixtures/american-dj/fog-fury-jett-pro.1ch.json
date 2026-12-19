@@ -1,0 +1,10 @@
+{
+  "id": "american-dj/fog-fury-jett-pro/1ch",
+  "name": "Fog Fury Jett Pro (1ch)",
+  "maker": "American DJ",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

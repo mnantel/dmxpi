@@ -1,0 +1,17 @@
+{
+  "id": "cameo/flat-par-can-tri-7x-3w-ir/3ch1",
+  "name": "Flat PAR Can Tri 7x 3W IR (3ch1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

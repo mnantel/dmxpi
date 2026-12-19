@@ -1,0 +1,24 @@
+{
+  "id": "stairville/cx60-hex/10ch",
+  "name": "CX60 Hex (10ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    0,
+    "strobe",
+    0,
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

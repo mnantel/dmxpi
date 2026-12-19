@@ -1,0 +1,15 @@
+{
+  "id": "showtec/club-par-12-6-rgbwauv/6ch",
+  "name": "Club Par 12/6 RGBWAUV (6ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

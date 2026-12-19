@@ -1,0 +1,13 @@
+{
+  "id": "fun-generation/led-pot-12x1w-qcl-rgb-ww-15/4ch",
+  "name": "LED Pot 12x1W QCL RGB WW 15\u00b0 (4ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

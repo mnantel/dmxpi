@@ -1,0 +1,24 @@
+{
+  "id": "stairville/z120m-par-64-led-rgbw-120w/10ch",
+  "name": "Z120M Par 64 LED RGBW 120W (10ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 23,
+    "slow": 106,
+    "fast": 165
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "clf/hera/6ch",
+  "name": "Hera (6ch)",
+  "maker": "CLF",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

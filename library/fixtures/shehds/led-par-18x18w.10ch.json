@@ -1,0 +1,24 @@
+{
+  "id": "shehds/led-par-18x18w/10ch",
+  "name": "LED Par 18x18W (10ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

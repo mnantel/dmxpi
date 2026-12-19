@@ -1,0 +1,20 @@
+{
+  "id": "varytec/led-hellball-3-rgb/default",
+  "name": "LED Hellball 3 RGB (default, 6 ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

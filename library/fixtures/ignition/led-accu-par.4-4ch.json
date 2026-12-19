@@ -1,0 +1,13 @@
+{
+  "id": "ignition/led-accu-par/4-4ch",
+  "name": "LED Accu PAR (4-4ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

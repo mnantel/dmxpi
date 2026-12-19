@@ -1,0 +1,11 @@
+{
+  "id": "american-dj/mega-bar-50rgb/2ch",
+  "name": "Mega Bar 50RGB (2ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    0,
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

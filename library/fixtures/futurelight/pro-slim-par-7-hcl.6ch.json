@@ -1,0 +1,15 @@
+{
+  "id": "futurelight/pro-slim-par-7-hcl/6ch",
+  "name": "PRO Slim PAR-7 HCL (6ch)",
+  "maker": "Futurelight",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

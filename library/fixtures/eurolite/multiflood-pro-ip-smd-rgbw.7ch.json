@@ -1,0 +1,21 @@
+{
+  "id": "eurolite/multiflood-pro-ip-smd-rgbw/7ch",
+  "name": "Multiflood Pro IP SMD RGBW (7ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "strobe",
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 5,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

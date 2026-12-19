@@ -1,0 +1,16 @@
+{
+  "id": "american-dj/mega-hex-par/7ch",
+  "name": "Mega Hex Par (7ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

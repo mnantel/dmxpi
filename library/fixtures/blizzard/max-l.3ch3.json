@@ -1,0 +1,12 @@
+{
+  "id": "blizzard/max-l/3ch3",
+  "name": "MAX L (3ch3)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

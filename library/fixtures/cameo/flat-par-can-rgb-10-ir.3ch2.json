@@ -1,0 +1,12 @@
+{
+  "id": "cameo/flat-par-can-rgb-10-ir/3ch2",
+  "name": "Flat PAR Can RGB 10 IR (3ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

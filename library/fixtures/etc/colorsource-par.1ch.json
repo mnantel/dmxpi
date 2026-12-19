@@ -1,0 +1,10 @@
+{
+  "id": "etc/colorsource-par/1ch",
+  "name": "ColorSource PAR (1ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

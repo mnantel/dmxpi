@@ -1,0 +1,13 @@
+{
+  "id": "litecraft/washx-21/4ch",
+  "name": "WashX.21 (4ch)",
+  "maker": "Litecraft",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

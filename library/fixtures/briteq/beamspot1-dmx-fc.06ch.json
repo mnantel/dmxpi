@@ -1,0 +1,20 @@
+{
+  "id": "briteq/beamspot1-dmx-fc/06ch",
+  "name": "BEAMSPOT1-DMX FC (06CH+)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 5,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "stairville/wild-wash-132-led-white-dmx/3ch2",
+  "name": "Wild Wash 132 LED White DMX (3ch2)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "eurolite/led-bar-3-hcl-bar/4ch",
+  "name": "LED Bar-3 HCL Bar (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

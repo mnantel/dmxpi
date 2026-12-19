@@ -1,0 +1,17 @@
+{
+  "id": "american-dj/vbar-pak/3ch",
+  "name": "VBar Pak (3ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    0,
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

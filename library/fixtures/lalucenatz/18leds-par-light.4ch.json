@@ -1,0 +1,13 @@
+{
+  "id": "lalucenatz/18leds-par-light/4ch",
+  "name": "18LEDs Par Light (4ch)",
+  "maker": "LaluceNatz",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

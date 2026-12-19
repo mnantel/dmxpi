@@ -1,0 +1,13 @@
+{
+  "id": "prolights/smartbat/4ch",
+  "name": "SMARTBAT (4ch)",
+  "maker": "Prolights",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

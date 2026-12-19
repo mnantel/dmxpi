@@ -1,0 +1,20 @@
+{
+  "id": "showpro/apollo/6ch",
+  "name": "Apollo (6ch)",
+  "maker": "ShowPRO",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

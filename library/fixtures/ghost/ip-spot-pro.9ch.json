@@ -1,0 +1,23 @@
+{
+  "id": "ghost/ip-spot-pro/9ch",
+  "name": "IP Spot Pro (9ch)",
+  "maker": "Ghost",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

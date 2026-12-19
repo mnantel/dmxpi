@@ -1,0 +1,17 @@
+{
+  "id": "tecshow/nebula-18/8ch",
+  "name": "Nebula 18 (8ch)",
+  "maker": "Tecshow",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    "green",
+    "blue",
+    "white",
+    "uv",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

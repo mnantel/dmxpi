@@ -1,0 +1,18 @@
+{
+  "id": "stairville/wild-wash-132-led-rgb-dmx/4ch",
+  "name": "Wild Wash 132 LED RGB DMX (4ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "american-dj/mod-hex100/8ch",
+  "name": "MOD HEX100 (8ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

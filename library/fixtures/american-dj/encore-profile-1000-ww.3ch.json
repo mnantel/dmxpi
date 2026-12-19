@@ -1,0 +1,17 @@
+{
+  "id": "american-dj/encore-profile-1000-ww/3ch",
+  "name": "Encore Profile 1000 WW (3ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "white",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 15,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

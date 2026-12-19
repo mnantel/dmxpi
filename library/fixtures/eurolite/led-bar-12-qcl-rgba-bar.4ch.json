@@ -1,0 +1,13 @@
+{
+  "id": "eurolite/led-bar-12-qcl-rgba-bar/4ch",
+  "name": "LED Bar-12 QCL RGBA Bar (4ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

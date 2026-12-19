@@ -1,0 +1,21 @@
+{
+  "id": "cameo/thunder-wash-600-rgbw/7ch1",
+  "name": "Thunder Wash 600 RGBW (7ch1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 128,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

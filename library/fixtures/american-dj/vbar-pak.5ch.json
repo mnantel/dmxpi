@@ -1,0 +1,14 @@
+{
+  "id": "american-dj/vbar-pak/5ch",
+  "name": "VBar Pak (5ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

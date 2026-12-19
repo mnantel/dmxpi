@@ -1,0 +1,13 @@
+{
+  "id": "varytec/bat-par-6-rgbuv/4ch",
+  "name": "BAT.PAR 6 RGBUV (4ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "showtec/horizon-8/arc1",
+  "name": "Horizon 8 (ARC1, 3 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

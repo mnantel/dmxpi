@@ -1,0 +1,24 @@
+{
+  "id": "prolights/smartbat/10ch",
+  "name": "SMARTBAT (10ch)",
+  "maker": "Prolights",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    0,
+    "strobe",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

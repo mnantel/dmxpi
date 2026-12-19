@@ -1,0 +1,10 @@
+{
+  "id": "aputure/ls-1200d-pro/p1",
+  "name": "LS 1200D Pro (P1, 1 ch)",
+  "maker": "Aputure",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

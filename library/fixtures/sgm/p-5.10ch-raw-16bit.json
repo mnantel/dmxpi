@@ -1,0 +1,19 @@
+{
+  "id": "sgm/p-5/10ch-raw-16bit",
+  "name": "P-5 (10ch-raw 16bit)",
+  "maker": "SGM",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0,
+    "white",
+    0
+  ],
+  "source": "open-fixture-library"
+}

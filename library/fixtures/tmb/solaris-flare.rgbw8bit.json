@@ -1,0 +1,13 @@
+{
+  "id": "tmb/solaris-flare/rgbw8bit",
+  "name": "Solaris Flare (RGBW8bit, 4 ch)",
+  "maker": "TMB",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

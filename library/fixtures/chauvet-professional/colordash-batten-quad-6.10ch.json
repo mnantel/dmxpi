@@ -1,0 +1,24 @@
+{
+  "id": "chauvet-professional/colordash-batten-quad-6/10ch",
+  "name": "COLORdash Batten-Quad 6 (10ch)",
+  "maker": "Chauvet Professional",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "strobe",
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

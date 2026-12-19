@@ -1,0 +1,26 @@
+{
+  "id": "american-dj/starburst/12ch",
+  "name": "Starbust (12ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe",
+    "dimmer",
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 11,
+    "slow": 16,
+    "fast": 131
+  },
+  "source": "open-fixture-library"
+}

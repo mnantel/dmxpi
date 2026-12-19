@@ -1,0 +1,13 @@
+{
+  "id": "showtec/archi-painter-24-8-q4/4ch",
+  "name": "Archi Painter 24/8 Q4 (4ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

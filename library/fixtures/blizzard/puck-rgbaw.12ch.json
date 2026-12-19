@@ -1,0 +1,26 @@
+{
+  "id": "blizzard/puck-rgbaw/12ch",
+  "name": "Puck RGBAW (12ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

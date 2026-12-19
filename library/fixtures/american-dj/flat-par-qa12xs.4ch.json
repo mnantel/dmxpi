@@ -1,0 +1,13 @@
+{
+  "id": "american-dj/flat-par-qa12xs/4ch",
+  "name": "Flat Par QA12XS (4ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

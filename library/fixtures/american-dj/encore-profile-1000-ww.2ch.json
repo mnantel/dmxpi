@@ -1,0 +1,11 @@
+{
+  "id": "american-dj/encore-profile-1000-ww/2ch",
+  "name": "Encore Profile 1000 WW (2ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "white",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

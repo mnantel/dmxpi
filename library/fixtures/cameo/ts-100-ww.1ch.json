@@ -1,0 +1,10 @@
+{
+  "id": "cameo/ts-100-ww/1ch",
+  "name": "TS 100 WW (1ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

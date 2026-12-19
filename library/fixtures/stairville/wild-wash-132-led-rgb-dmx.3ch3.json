@@ -1,0 +1,12 @@
+{
+  "id": "stairville/wild-wash-132-led-rgb-dmx/3ch3",
+  "name": "Wild Wash 132 LED RGB DMX (3ch3)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

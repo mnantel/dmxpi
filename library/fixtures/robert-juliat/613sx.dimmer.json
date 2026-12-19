@@ -1,0 +1,10 @@
+{
+  "id": "robert-juliat/613sx/dimmer",
+  "name": "613SX (Dimmer, 1 ch)",
+  "maker": "Robert Juliat",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "chauvet-dj/freedom-h1/6ch",
+  "name": "Freedom H1 (6ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

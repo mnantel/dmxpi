@@ -1,0 +1,16 @@
+{
+  "id": "american-dj/mod-hex100/7ch",
+  "name": "MOD HEX100 (7ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

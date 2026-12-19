@@ -1,0 +1,14 @@
+{
+  "id": "clf/hera/5ch",
+  "name": "Hera (5ch)",
+  "maker": "CLF",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

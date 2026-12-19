@@ -1,0 +1,22 @@
+{
+  "id": "eurolite/led-tl-3-rgb-uv/8ch",
+  "name": "LED TL-3 RGB+UV (8ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "uv",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "american-dj/saber-spot-rgbw/rgbw-strb",
+  "name": "Saber Spot RGBW (rgbw-strb, 6 ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

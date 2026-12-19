@@ -1,0 +1,10 @@
+{
+  "id": "showtec/performer-2500/uno",
+  "name": "Performer 2500 (UNO, 1 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

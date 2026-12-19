@@ -1,0 +1,13 @@
+{
+  "id": "showtec/compact-par-18/4ch",
+  "name": "Compact Par 18 (4ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

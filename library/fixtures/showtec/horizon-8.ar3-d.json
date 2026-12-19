@@ -1,0 +1,15 @@
+{
+  "id": "showtec/horizon-8/ar3-d",
+  "name": "Horizon 8 (AR3.D, 6 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

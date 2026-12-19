@@ -1,0 +1,21 @@
+{
+  "id": "shehds/led-flat-par-54x3w/7ch",
+  "name": "LED Flat Par 54x3W (7ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    0,
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

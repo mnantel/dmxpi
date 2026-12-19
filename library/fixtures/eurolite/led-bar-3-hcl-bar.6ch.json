@@ -1,0 +1,15 @@
+{
+  "id": "eurolite/led-bar-3-hcl-bar/6ch",
+  "name": "LED Bar-3 HCL Bar (6ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

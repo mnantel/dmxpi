@@ -1,0 +1,15 @@
+{
+  "id": "contest/irled64-18x12six/6ch",
+  "name": "irLED64 18x12SIX (6ch)",
+  "maker": "Contest",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

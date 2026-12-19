@@ -1,0 +1,12 @@
+{
+  "id": "etc/colorsource-par/rgb",
+  "name": "ColorSource PAR (rgb, 3 ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

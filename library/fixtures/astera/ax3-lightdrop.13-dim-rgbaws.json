@@ -1,0 +1,21 @@
+{
+  "id": "astera/ax3-lightdrop/13-dim-rgbaws",
+  "name": "AX3 Lightdrop (13-dim-rgbaws, 7 ch)",
+  "maker": "Astera",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    0,
+    "white",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 7,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

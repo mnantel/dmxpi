@@ -1,0 +1,23 @@
+{
+  "id": "ayra/tdc-triple-burst/9ch",
+  "name": "TDC Triple Burst (9ch)",
+  "maker": "Ayra",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "dimmer",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 8,
+    "fast": 247
+  },
+  "source": "open-fixture-library"
+}

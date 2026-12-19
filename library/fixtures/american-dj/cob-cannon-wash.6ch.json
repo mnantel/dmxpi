@@ -1,0 +1,20 @@
+{
+  "id": "american-dj/cob-cannon-wash/6ch",
+  "name": "COB Cannon Wash (6ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 47,
+    "slow": 64,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

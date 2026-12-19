@@ -1,0 +1,14 @@
+{
+  "id": "blizzard/hotbox-rgbw/5ch",
+  "name": "HotBox RGBW (5ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

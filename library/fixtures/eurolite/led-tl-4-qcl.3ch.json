@@ -1,0 +1,12 @@
+{
+  "id": "eurolite/led-tl-4-qcl/3ch",
+  "name": "LED TL-4 QCL (3ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

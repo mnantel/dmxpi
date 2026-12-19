@@ -1,0 +1,13 @@
+{
+  "id": "shehds/18x12w-rgbw-par/4ch",
+  "name": "18x12W RGBW Par (4ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

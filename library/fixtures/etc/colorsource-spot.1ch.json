@@ -1,0 +1,10 @@
+{
+  "id": "etc/colorsource-spot/1ch",
+  "name": "ColorSource Spot (1ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

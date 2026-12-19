@@ -1,0 +1,12 @@
+{
+  "id": "sgm/p-5/3ch-calibrated",
+  "name": "P-5 (3ch-calibrated)",
+  "maker": "SGM",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

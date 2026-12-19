@@ -1,0 +1,12 @@
+{
+  "id": "showtec/compact-par-7-tri/3ch",
+  "name": "Compact Par 7 Tri (3ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

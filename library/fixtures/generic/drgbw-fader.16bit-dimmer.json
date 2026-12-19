@@ -1,0 +1,15 @@
+{
+  "id": "generic/drgbw-fader/16bit-dimmer",
+  "name": "DRGBW Fader (16bit-dimmer, 6 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

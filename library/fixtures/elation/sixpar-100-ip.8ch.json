@@ -1,0 +1,22 @@
+{
+  "id": "elation/sixpar-100-ip/8ch",
+  "name": "SIXPAR 100IP (8ch)",
+  "maker": "Elation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white",
+    "uv",
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 111,
+    "slow": 32,
+    "fast": 95
+  },
+  "source": "open-fixture-library"
+}

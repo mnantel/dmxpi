@@ -1,0 +1,16 @@
+{
+  "id": "american-dj/7p-hex-ip/7ch",
+  "name": "7P HEX IP (7ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

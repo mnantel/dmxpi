@@ -1,0 +1,12 @@
+{
+  "id": "wled/wled/rgb",
+  "name": "WLED (rgb, 3 ch)",
+  "maker": "WLED",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "lightmaxx/vega-bat-1/6ch",
+  "name": "Vega BAT-1 (6ch)",
+  "maker": "lightmaXX",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

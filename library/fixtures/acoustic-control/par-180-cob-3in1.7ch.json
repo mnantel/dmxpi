@@ -1,0 +1,21 @@
+{
+  "id": "acoustic-control/par-180-cob-3in1/7ch",
+  "name": "PAR 180 COB 3in1 (7ch)",
+  "maker": "Acoustic Control",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0,
+    "red",
+    "green",
+    "blue"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

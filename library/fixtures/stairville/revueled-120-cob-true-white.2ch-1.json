@@ -1,0 +1,11 @@
+{
+  "id": "stairville/revueled-120-cob-true-white/2ch-1",
+  "name": "RevueLED 120 COB True White (2ch-1)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

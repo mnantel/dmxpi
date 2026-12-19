@@ -1,0 +1,12 @@
+{
+  "id": "briteq/cob-slim-100-rgb/rgb",
+  "name": "COB Slim 100-RGB (RGB, 3 ch)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

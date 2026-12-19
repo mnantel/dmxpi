@@ -1,0 +1,13 @@
+{
+  "id": "cameo/root-par-6/4ch2",
+  "name": "ROOT PAR 6 (4ch2)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

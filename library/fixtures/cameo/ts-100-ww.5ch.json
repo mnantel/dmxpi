@@ -1,0 +1,19 @@
+{
+  "id": "cameo/ts-100-ww/5ch",
+  "name": "TS 100 WW (5ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 6,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

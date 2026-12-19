@@ -1,0 +1,13 @@
+{
+  "id": "fractal-lights/par-led-7x10w/rgbw",
+  "name": "PAR LED 7x10W (RGBW, 4 ch)",
+  "maker": "Fractal Lights",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "cameo/thunder-wash-100-w/2ch",
+  "name": "Thunder Wash 100 W (2ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

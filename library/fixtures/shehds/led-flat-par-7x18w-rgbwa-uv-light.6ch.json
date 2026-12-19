@@ -1,0 +1,15 @@
+{
+  "id": "shehds/led-flat-par-7x18w-rgbwa-uv-light/6ch",
+  "name": "LED Flat Par 7x18W RGBWA+UV Light (6ch)",
+  "maker": "Shehds",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "eurolite/led-theatre-cob-200-rgb-ww/5ch",
+  "name": "LED Theatre COB 200 RGB+WW (5ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

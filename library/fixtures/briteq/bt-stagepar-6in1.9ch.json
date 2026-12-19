@@ -1,0 +1,23 @@
+{
+  "id": "briteq/bt-stagepar-6in1/9ch",
+  "name": "BT-STAGEPAR 6in1 (9ch)",
+  "maker": "Briteq",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

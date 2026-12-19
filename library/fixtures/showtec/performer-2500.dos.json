@@ -1,0 +1,11 @@
+{
+  "id": "showtec/performer-2500/dos",
+  "name": "Performer 2500 (DOS, 2 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

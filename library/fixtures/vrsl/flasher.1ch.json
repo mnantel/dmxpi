@@ -1,0 +1,10 @@
+{
+  "id": "vrsl/flasher/1ch",
+  "name": "Flasher (1ch)",
+  "maker": "VR Stage Lighting",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

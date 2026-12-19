@@ -1,0 +1,10 @@
+{
+  "id": "etc/colorsource-par-deep-blue/1ch",
+  "name": "ColorSource PAR Deep Blue (1ch)",
+  "maker": "ETC",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

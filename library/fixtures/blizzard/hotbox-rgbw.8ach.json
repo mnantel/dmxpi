@@ -1,0 +1,22 @@
+{
+  "id": "blizzard/hotbox-rgbw/8ach",
+  "name": "HotBox RGBW (8ACh)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 15,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

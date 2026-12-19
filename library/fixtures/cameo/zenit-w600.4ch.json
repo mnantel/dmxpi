@@ -1,0 +1,13 @@
+{
+  "id": "cameo/zenit-w600/4ch",
+  "name": "Zenit W600 (4ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

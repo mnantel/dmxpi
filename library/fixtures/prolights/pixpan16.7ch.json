@@ -1,0 +1,21 @@
+{
+  "id": "prolights/pixpan16/7ch",
+  "name": "PIXPAN16 (7ch)",
+  "maker": "Prolights",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "strobe",
+    0,
+    0,
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

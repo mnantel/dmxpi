@@ -1,0 +1,14 @@
+{
+  "id": "stairville/par-56/5ch",
+  "name": "PAR 56 (5ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    0,
+    "red",
+    "green",
+    "blue",
+    0
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "tmb/solaris-flare/rgb16bit",
+  "name": "Solaris Flare (RGB16bit, 6 ch)",
+  "maker": "TMB",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    "green",
+    0,
+    "blue",
+    0
+  ],
+  "source": "open-fixture-library"
+}

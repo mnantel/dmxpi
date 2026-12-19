@@ -1,0 +1,12 @@
+{
+  "id": "ayra/compar-20/3ch1",
+  "name": "Compar 20 (3ch1)",
+  "maker": "Ayra",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

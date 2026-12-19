@@ -1,0 +1,10 @@
+{
+  "id": "stairville/vf-1200-dmx-vertifog-co2-fx/1ch",
+  "name": "VF-1200 DMX VertiFog CO2 FX (1ch)",
+  "maker": "Stairville",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ape-labs/lightcan/4ch",
+  "name": "LightCan (4ch)",
+  "maker": "Ape Labs",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "chauvet-dj/slim-par-64-rgba/4ch",
+  "name": "SlimPAR 64 RGBA (4ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

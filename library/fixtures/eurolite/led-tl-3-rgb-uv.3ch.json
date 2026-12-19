@@ -1,0 +1,12 @@
+{
+  "id": "eurolite/led-tl-3-rgb-uv/3ch",
+  "name": "LED TL-3 RGB+UV (3ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

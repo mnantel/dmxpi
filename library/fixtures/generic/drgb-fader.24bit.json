@@ -1,0 +1,21 @@
+{
+  "id": "generic/drgb-fader/24bit",
+  "name": "DRGB Fader (24bit, 12 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    0,
+    "red",
+    0,
+    0,
+    "green",
+    0,
+    0,
+    "blue",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

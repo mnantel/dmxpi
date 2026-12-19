@@ -1,0 +1,13 @@
+{
+  "id": "fun-generation/separ-quad-led-rgbw/4ch",
+  "name": "SePar Quad LED RGBW (4ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

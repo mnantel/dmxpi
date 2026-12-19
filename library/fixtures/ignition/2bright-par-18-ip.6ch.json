@@ -1,0 +1,15 @@
+{
+  "id": "ignition/2bright-par-18-ip/6ch",
+  "name": "2bright Par 18 IP (6ch)",
+  "maker": "Ignition",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

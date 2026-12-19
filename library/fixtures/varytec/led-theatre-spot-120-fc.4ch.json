@@ -1,0 +1,13 @@
+{
+  "id": "varytec/led-theatre-spot-120-fc/4ch",
+  "name": "LED Theatre Spot 120 FC (4ch)",
+  "maker": "Varytec",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

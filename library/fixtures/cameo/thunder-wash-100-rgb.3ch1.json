@@ -1,0 +1,17 @@
+{
+  "id": "cameo/thunder-wash-100-rgb/3ch1",
+  "name": "Thunder Wash 100 RGB (3ch1)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 250
+  },
+  "source": "open-fixture-library"
+}

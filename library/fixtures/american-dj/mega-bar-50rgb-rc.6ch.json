@@ -1,0 +1,20 @@
+{
+  "id": "american-dj/mega-bar-50rgb-rc/6ch",
+  "name": "Mega Bar 50RGB RC (6ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    0,
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

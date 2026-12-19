@@ -1,0 +1,15 @@
+{
+  "id": "event-lighting/par12x12/6ch",
+  "name": "Par12x12 (6ch)",
+  "maker": "Event Lighting",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

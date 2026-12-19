@@ -1,0 +1,15 @@
+{
+  "id": "martin/atomic-3000/1ch",
+  "name": "Atomic 3000 (1ch)",
+  "maker": "Martin",
+  "kind": "light",
+  "channels": [
+    "strobe"
+  ],
+  "strobe": {
+    "off": 252,
+    "slow": 6,
+    "fast": 249
+  },
+  "source": "open-fixture-library"
+}

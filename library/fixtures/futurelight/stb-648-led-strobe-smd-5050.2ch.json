@@ -1,0 +1,16 @@
+{
+  "id": "futurelight/stb-648-led-strobe-smd-5050/2ch",
+  "name": "STB-648 LED Strobe SMD 5050 (2ch)",
+  "maker": "Futurelight",
+  "kind": "light",
+  "channels": [
+    "strobe",
+    "dimmer"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 1,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "fun-generation/separ-hex-led-rgbaw-uv/8ch",
+  "name": "SePar Hex LED RGBAW UV (8ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "generic/rgbd-fader/16bit-dimmer",
+  "name": "RGBD Fader (16bit-dimmer, 5 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

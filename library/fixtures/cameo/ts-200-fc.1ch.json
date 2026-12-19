@@ -1,0 +1,10 @@
+{
+  "id": "cameo/ts-200-fc/1ch",
+  "name": "TS 200 FC (1ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

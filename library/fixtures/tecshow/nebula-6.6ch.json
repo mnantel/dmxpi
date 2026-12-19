@@ -1,0 +1,15 @@
+{
+  "id": "tecshow/nebula-6/6ch",
+  "name": "Nebula 6 (6ch)",
+  "maker": "Tecshow",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "eurolite/led-sls-12-bcl/2ch",
+  "name": "LED SLS-12 BCL (2ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "white",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

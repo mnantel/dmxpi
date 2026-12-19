@@ -1,0 +1,12 @@
+{
+  "id": "venue/thintri64/3ch",
+  "name": "ThinTri64 (3ch)",
+  "maker": "Venue",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

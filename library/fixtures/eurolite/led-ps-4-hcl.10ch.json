@@ -1,0 +1,24 @@
+{
+  "id": "eurolite/led-ps-4-hcl/10ch",
+  "name": "LED PS-4 HCL (10ch)",
+  "maker": "Eurolite",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv",
+    "dimmer",
+    "strobe",
+    0,
+    128
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

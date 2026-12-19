@@ -1,0 +1,13 @@
+{
+  "id": "wled/wled/rgbw",
+  "name": "WLED (rgbw, 4 ch)",
+  "maker": "WLED",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

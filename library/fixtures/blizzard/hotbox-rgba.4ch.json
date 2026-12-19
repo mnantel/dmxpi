@@ -1,0 +1,13 @@
+{
+  "id": "blizzard/hotbox-rgba/4ch",
+  "name": "HotBox RGBA (4ch)",
+  "maker": "Blizzard",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ],
+  "source": "open-fixture-library"
+}

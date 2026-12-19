@@ -7,3 +7,17 @@ built-in copy. A file that fails the check stops the build.
 
 To add a fixture, copy its channel list from the manual, in order, using a role name for
 channels the controller should drive and a fixed number for the rest.
+
+## Where the entries come from
+
+Files marked `"source": "open-fixture-library"` were converted from
+[Open Fixture Library](https://open-fixture-library.org) by `tools/import_ofl.py`
+(commit 05a6364, 18 December 2026). That project is MIT licensed; its licence is in
+`OPEN-FIXTURE-LIBRARY-LICENSE`. Fix mistakes in those entries upstream where possible, or
+replace the file with a hand-written one (drop the `source` line and the importer will
+leave it alone).
+
+The converter only takes fixture modes it can translate without guessing: fixed lights and
+fog machines whose every channel is a colour, a dimmer, a strobe or a fog output, or can be
+parked at a value the fixture's data marks as doing nothing. The entries have not been
+tested on the real fixtures.

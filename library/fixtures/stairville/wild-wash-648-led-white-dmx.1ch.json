@@ -1,0 +1,15 @@
+{
+  "id": "stairville/wild-wash-648-led-white-dmx/1ch",
+  "name": "Wild Wash 648 LED White DMX (1ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "strobe"
+  ],
+  "strobe": {
+    "off": 11,
+    "slow": 12,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

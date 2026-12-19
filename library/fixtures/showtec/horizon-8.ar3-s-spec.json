@@ -1,0 +1,21 @@
+{
+  "id": "showtec/horizon-8/ar3-s-spec",
+  "name": "Horizon 8 (AR3.S-Spec, 7 ch)",
+  "maker": "Showtec",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 184,
+    "slow": 10,
+    "fast": 99
+  },
+  "source": "open-fixture-library"
+}

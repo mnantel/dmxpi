@@ -1,0 +1,17 @@
+{
+  "id": "chauvet-dj/geyser-rgb/8ch",
+  "name": "Geyser RGB (8ch)",
+  "maker": "Chauvet DJ",
+  "kind": "fog",
+  "channels": [
+    "fog",
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "chauvet-dj/slimpar-t12-usb/3ch",
+  "name": "SlimPAR T12 USB (3ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

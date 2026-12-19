@@ -1,0 +1,11 @@
+{
+  "id": "american-dj/flat-par-qa12/2ch",
+  "name": "Flat Par QA12 (2ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    0,
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

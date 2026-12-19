@@ -1,0 +1,20 @@
+{
+  "id": "flash-professional/led-par-64-slim-7x10w-rgbw-mk2/classic-6",
+  "name": "LED PAR 64 SLIM 7x10W RGBW Mk2 (Classic 6, 6 ch)",
+  "maker": "Flash Professional",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

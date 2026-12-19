@@ -1,0 +1,15 @@
+{
+  "id": "ghost/ip-spot-bat/6ch",
+  "name": "IP Spot Bat (6ch)",
+  "maker": "Ghost",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

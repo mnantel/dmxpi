@@ -1,0 +1,12 @@
+{
+  "id": "stairville/led-flood-panel-150/3ch",
+  "name": "LED Flood Panel 150 (3ch)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ],
+  "source": "open-fixture-library"
+}

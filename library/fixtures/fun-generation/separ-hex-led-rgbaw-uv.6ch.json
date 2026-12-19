@@ -1,0 +1,15 @@
+{
+  "id": "fun-generation/separ-hex-led-rgbaw-uv/6ch",
+  "name": "SePar Hex LED RGBAW UV (6ch)",
+  "maker": "Fun Generation",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ],
+  "source": "open-fixture-library"
+}

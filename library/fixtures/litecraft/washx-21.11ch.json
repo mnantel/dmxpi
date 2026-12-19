@@ -1,0 +1,25 @@
+{
+  "id": "litecraft/washx-21/11ch",
+  "name": "WashX.21 (11ch)",
+  "maker": "Litecraft",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "strobe",
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 31,
+    "fast": 100
+  },
+  "source": "open-fixture-library"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "generic/desk-channel/8bit",
+  "name": "Desk Channel (8bit, 1 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ],
+  "source": "open-fixture-library"
+}

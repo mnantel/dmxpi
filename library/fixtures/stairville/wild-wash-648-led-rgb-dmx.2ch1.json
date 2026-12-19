@@ -1,0 +1,11 @@
+{
+  "id": "stairville/wild-wash-648-led-rgb-dmx/2ch1",
+  "name": "Wild Wash 648 LED RGB DMX (2ch1)",
+  "maker": "Stairville",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0
+  ],
+  "source": "open-fixture-library"
+}

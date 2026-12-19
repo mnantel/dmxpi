@@ -1,0 +1,18 @@
+{
+  "id": "generic/rgb-fader/24bit",
+  "name": "RGB Fader (24bit, 9 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    0,
+    0,
+    "green",
+    0,
+    0,
+    "blue",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

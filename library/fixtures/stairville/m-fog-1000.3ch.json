@@ -1,0 +1,12 @@
+{
+  "id": "stairville/m-fog-1000/3ch",
+  "name": "M-Fog 1000 (3ch)",
+  "maker": "Stairville",
+  "kind": "fog",
+  "channels": [
+    "fog",
+    0,
+    0
+  ],
+  "source": "open-fixture-library"
+}

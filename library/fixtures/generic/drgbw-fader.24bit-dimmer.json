@@ -1,0 +1,16 @@
+{
+  "id": "generic/drgbw-fader/24bit-dimmer",
+  "name": "DRGBW Fader (24bit-dimmer, 7 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    0,
+    0,
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}

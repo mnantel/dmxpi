@@ -1,0 +1,20 @@
+{
+  "id": "chauvet-professional/colordash-s-par-1/6ch",
+  "name": "COLORdash S-Par 1 (6ch)",
+  "maker": "Chauvet Professional",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "strobe"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 11,
+    "fast": 255
+  },
+  "source": "open-fixture-library"
+}

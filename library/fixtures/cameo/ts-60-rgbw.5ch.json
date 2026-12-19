@@ -1,0 +1,14 @@
+{
+  "id": "cameo/ts-60-rgbw/5ch",
+  "name": "TS 60 RGBW (5ch)",
+  "maker": "cameo",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ],
+  "source": "open-fixture-library"
+}
