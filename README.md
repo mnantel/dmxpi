@@ -124,6 +124,14 @@ and pulse the brightness; in silence the lights carry on as normal. Nothing need
 configuring, and the microphone can be plugged in or pulled out at any time. Try it without
 hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
 
+## Demo mode and the icon
+
+With no controller connected, the app offers "Try it without a controller". That runs a
+pretend controller inside the page: it answers the same commands, and plays back a few
+seconds of every scene recorded from the real scene code by `tools/build.py`
+(`ios/DMXPi/Resources/demo.json`). It exists so the app can be tried, and reviewed for the
+App Store, with no Pi in reach. The app icon is drawn by `tools/make_icon.py`.
+
 ## Updates
 
 The app (or `tools/push.sh host`) sends a `.tgz` of `pi/dmxpi/` signed with

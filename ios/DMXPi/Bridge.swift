@@ -34,7 +34,11 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
            let meta = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             bundleMeta = meta
         }
-        let info: [String: Any] = ["bundle": ["version": bundleMeta["version"] as? String ?? "0"]]
+        var info: [String: Any] = ["bundle": ["version": bundleMeta["version"] as? String ?? "0"]]
+        if let url = Bundle.main.url(forResource: "demo", withExtension: "json"), let data = try? Data(contentsOf: url),
+           let demo = try? JSONSerialization.jsonObject(with: data) {
+            info["demo"] = demo   // lets the page run without a controller (see "demo" in index.html)
+        }
         let infoJSON = (try? JSONSerialization.data(withJSONObject: info)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         config.userContentController.addUserScript(
             WKUserScript(source: "window.DMXPI_NATIVE = \(infoJSON);", injectionTime: .atDocumentStart, forMainFrameOnly: true))

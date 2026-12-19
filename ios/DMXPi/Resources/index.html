@@ -157,6 +157,8 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 </div>
 
 <main>
+  <div class="card" id="demo-card" style="display:none"><div style="display:flex;align-items:center;gap:12px"><span style="flex:1;min-width:0;font-size:14px;color:var(--dim)">Demo: no controller is connected, and nothing here reaches real lights.</span>
+    <button class="btn small" id="demo-exit" style="flex:none;width:auto;margin:0">Exit</button></div></div>
   <div class="card" id="fog-card" style="display:none"><h2>Fog</h2>
     <button class="btn primary" id="fog-now" style="margin-top:0">Fog now</button>
     <div class="slide"><label>Output</label><input id="fog-level" type="range" min="0" max="100" step="1"><output id="fog-level-out"></output></div>
@@ -243,6 +245,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 const $ = (s, el = document) => el.querySelector(s);
 const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dmxpi) || null;
 const BUNDLE = (window.DMXPI_NATIVE || {}).bundle || null;   // controller build shipped inside the iOS app
+const DEMO = (window.DMXPI_NATIVE || {}).demo || null;       // a recorded controller, for trying the app without one
 const CHANNELS = [['Red', '#ff3b30'], ['Green', '#30d158'], ['Blue', '#0a84ff'], ['Lime', '#b6f23c'], ['Amber', '#ff9f0a'], ['UV', '#8e5cff']];
 const SWATCHES = [
   ['Warm', [1, .55, .15, .2, 1, 0]], ['White', [1, 1, 1, 1, 1, 0]], ['Red', [1, 0, 0, 0, 0, 0]], ['Orange', [1, .22, 0, 0, 1, 0]],
@@ -405,12 +408,92 @@ async function unlock(r) {
   return r;
 }
 
+// ---------------------------------------------------------------- demo
+// A pretend controller that lives in the page, so the app can be tried with no Pi in reach.
+// It answers the same commands, and plays back scenes recorded from the real controller code.
+let demo = null;
+function startDemo() {
+  demo = { hello: JSON.parse(JSON.stringify(DEMO.hello)), t0: Date.now(), fogUntil: 0 };
+  $('#demo-card').style.display = '';
+  setLink('connected', 'Demo');
+  hello().catch(fail);
+}
+function stopDemo() {
+  demo = null;
+  $('#demo-card').style.display = 'none';
+  closeSheet();
+  show('color');
+  setLink('scanning', '');
+  NATIVE.postMessage({ t: 'ready' });   // ask the app where the real link stands
+}
+function demoReply(b) {
+  const H = demo.hello, st = H.state, ok = extra => Object.assign({ ok: true }, extra), no = err => ({ ok: false, err });
+  const changed = () => { st.rev++; };
+  switch (b.op) {
+    case 'hello': return ok(Object.assign({}, H, { state: st }));
+    case 'get': return ok({ state: st });
+    case 'set':
+      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues']) if (k in b) st[k] = b[k];
+      if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); }
+      if ('colors' in b) { st.colors = b.colors; st.mode = 'color'; }
+      if ('strobe' in b && !('mode' in b)) st.mode = 'color';
+      if ('mode' in b) st.mode = b.mode;
+      changed();
+      return ok();
+    case 'preview': return ok({ px: demoPixels(), fog: Date.now() < demo.fogUntil });
+    case 'identify': return ok();
+    case 'fixtures.set':
+      st.fixtures = b.addrs.slice();
+      st.profiles = (b.types || st.profiles).slice(0, st.fixtures.length);
+      while (st.profiles.length < st.fixtures.length) st.profiles.push(st.profiles[st.profiles.length - 1]);
+      st.fog = (b.fog || st.fog).map(f => Object.assign({}, f));
+      st.colors = st.fixtures.map((_, i) => st.colors[i] || st.colors[st.colors.length - 1]);
+      changed();
+      return ok();
+    case 'name.set': st.name = String(b.name || '').trim().slice(0, 20) || st.name; changed(); return ok();
+    case 'fog.burst': demo.fogUntil = Date.now() + 1000 * (b.seconds || 0); return ok();
+    case 'type.put': {
+      const f = b.type;
+      if (!H.types.some(t => t.id === f.id)) H.types.push({ id: f.id, name: f.name, maker: f.maker, kind: f.kind, channels: f.channels.length, custom: true });
+      return ok({ types: H.types });
+    }
+    case 'scene.put': {
+      const d = b.scene, key = LIBKEY + d.id;
+      if (!H.scenes.some(s => s.key === key)) H.scenes.push({ key, name: d.name, group: d.group, desc: d.desc, shuffle: true, custom: true });
+      return ok({ scenes: H.scenes });
+    }
+    case 'scene.remove':
+      H.scenes = H.scenes.filter(s => s.key !== LIBKEY + b.id);
+      if (st.scene === LIBKEY + b.id) st.scene = H.scenes[0].key;
+      return ok({ scenes: H.scenes });
+    case 'wifi.scan': return ok({ networks: [{ ssid: 'Demo Wi-Fi', signal: 82, secure: true, active: true }, { ssid: 'Venue Guest', signal: 55, secure: false, active: false }] });
+    case 'wifi.saved': return ok({ saved: ['Demo Wi-Fi'] });
+    case 'wifi.country': st.country = b.country; changed(); return ok();
+    case 'wifi.connect': st.net = Object.assign({}, st.net, { wifi: { ssid: b.ssid, signal: 70 } }); changed(); return ok();
+    case 'wifi.forget': return ok();
+    case 'sys.logs': return ok({ log: 'This is the demo. A real controller shows its log here.' });
+    default: return no('Not available in the demo');
+  }
+}
+function demoPixels() {
+  const st = demo.hello.state, level = st.on ? st.master : 0;
+  if (st.mode !== 'scene') return st.colors.map(c => rgbOf(c).map(v => Math.round(255 * v * level)).concat(st.strobe > 0 ? 1 : 0));
+  const rec = DEMO.frames[st.scene] || DEMO.frames[demo.hello.scenes[0].key], per = DEMO.lights * 6, count = rec.length / per;
+  const at = Math.floor((Date.now() - demo.t0) / 1000 * DEMO.fps * (.4 + 1.2 * st.speed)) % count;
+  return st.fixtures.map((_, i) => {
+    const o = at * per + (i % DEMO.lights) * 6;
+    return [0, 2, 4].map(k => Math.round(parseInt(rec.substr(o + k, 2), 16) * level)).concat(0);
+  });
+}
+$('#demo-exit').addEventListener('click', stopDemo);
+
 // ---------------------------------------------------------------- transport
 const pending = new Map();
 let seq = 0, misses = 0;   // misses: commands in a row that got no reply
 const updating = () => !!upd && (upd.phase === 'sending' || upd.phase === 'installing');
 const cid = Math.random().toString(36).slice(2, 6);
 function raw(body, timeout) {
+  if (demo) return Promise.resolve(demoReply(body));
   if (NATIVE) {
     return new Promise((res, rej) => {
       if (link !== 'connected') return rej(new Error('Not connected'));
@@ -508,6 +591,7 @@ function setLink(state, name) {
 
 if (NATIVE) {
   window.dmxpiNative = m => {
+    if (demo && (m.t === 'msg' || m.t === 'link' || m.t === 'update')) return;   // the demo is not the real link
     if (m.t === 'msg') {
       const b = m.body || {};
       const p = b.id !== undefined && pending.get(b.id);
@@ -599,6 +683,9 @@ function renderLink() {
     kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Looking for controllers…'),
       h('p', null, 'Power the Pi and stay within a few metres.'),
       h('div', { class: 'list' }, devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) }, d.name || 'Controller'))));
+  }
+  if (NATIVE && DEMO && !lock && link !== 'connecting') {
+    kids.push(h('button', { class: 'btn', style: 'max-width:240px;margin-top:26px', onclick: startDemo }, 'Try it without a controller'));
   }
   cover.replaceChildren(...kids.filter(Boolean));
   cover.classList.add('show');
@@ -932,7 +1019,7 @@ $('#sys-reboot').addEventListener('click', () => confirmSheet('Reboot the Pi?', 
   () => send({ op: 'sys.reboot' }).then(() => toast('Rebooting…'), fail)));
 $('#sys-off').addEventListener('click', () => confirmSheet('Shut down the Pi?', 'To start it again, unplug it and plug it back in.', 'Shut down',
   () => send({ op: 'sys.shutdown' }).then(() => toast('Shutting down…'), fail), true));
-$('#sys-switch').addEventListener('click', () => NATIVE.postMessage({ t: 'forget' }));
+$('#sys-switch').addEventListener('click', () => demo ? stopDemo() : NATIVE.postMessage({ t: 'forget' }));
 
 // ---- Wi-Fi
 const bars = s => s >= 67 ? 'Strong' : s >= 34 ? 'Good' : 'Weak';

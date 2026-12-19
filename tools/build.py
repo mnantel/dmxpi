@@ -5,6 +5,7 @@
   ios/DMXPi/Resources/controller.tgz/.json  what the app pushes to an out-of-date Pi
   ios/DMXPi/Resources/index.html            the UI the app shows (same page the Pi serves)
   ios/DMXPi/Resources/library.json          the fixture library the app starts with
+  ios/DMXPi/Resources/demo.json             a recorded controller for the app's demo mode
   site/dmxpi/fixtures-v1.json               the fixture library the app downloads
 
 The signing key lives in keys/update.key and is created on first run. Its public half
@@ -108,6 +109,35 @@ def make_scenes(secret):
                   scenedata.FORMAT, ROOT / "library" / "serial-scenes.json")
 
 
+def make_demo(version, scene_library):
+    """What the app's demo mode plays back: a controller's greeting, and a few seconds of every
+    scene recorded as on-screen colours. Lets people (and app reviewers) try the app with no Pi."""
+    import random
+    import tempfile
+    from dmxpi import engine, scenes as SC
+    from dmxpi.controller import Controller
+    with tempfile.TemporaryDirectory() as tmp:
+        hello = Controller(tmp, dev=True).handle({"op": "hello"})
+    hello.update(name="Demo rig", id="demo", version=version, ssh=None)
+    hello.pop("ok", None)
+    hello["state"].update(rev=1, name="Demo rig", version=version, dmx="ok", mic="ok", mic_name="Demo microphone",
+                          fog=[{"addr": 100, "profile": profiles.DEFAULT_FOG}],
+                          net={"wifi": {"ssid": "Demo Wi-Fi", "signal": 82}, "ips": [], "host": "dmxpi"})
+    lights, fps, seconds = 4, 4, 12
+    frames = {}
+    for key in [s.key for s in SC.SCENES] + [scenedata.PREFIX + d["id"] for d in scene_library]:
+        lib = {d["id"]: d for d in scene_library}
+        scene = scenedata.make(key, lights, random.Random(7), lib)
+        out = bytearray()
+        for k in range(seconds * 30):                    # run at the real frame rate, keep every few frames
+            frame = scene.frame(k / 30, .5)
+            if k % (30 // fps) == 0:
+                for col, _ in frame:
+                    out += bytes(round(255 * min(max(v, 0.0), 1.0)) for v in engine.display_rgb(col))
+        frames[key] = out.hex()
+    return (json.dumps({"hello": hello, "fps": fps, "lights": lights, "frames": frames}, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
 def write_if_changed(path, data):
     if not path.exists() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,6 +168,7 @@ def main():
     write_if_changed(res / "controller.json", app_meta)
     write_if_changed(res / "library.json", library)
     write_if_changed(res / "scenes.json", scenes)
+    write_if_changed(res / "demo.json", make_demo(version, collect("scenes", scenedata.check)))
     write_if_changed(ROOT / "site" / "dmxpi" / ("scenes-v%d.json" % scenedata.FORMAT), scenes)
     write_if_changed(ROOT / "site" / "dmxpi" / ("fixtures-v%d.json" % profiles.FORMAT), library)
     write_if_changed(res / "index.html", (ROOT / "pi" / "dmxpi" / "web" / "index.html").read_bytes())
