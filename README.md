@@ -88,9 +88,14 @@ single dimmer). Scenes and colours are worked out once and translated for each t
 light without amber gets amber mixed from red and green, a light without a dimmer channel
 is dimmed through its colours, and a light without a strobe channel blinks.
 
-Types that are not built in can be stored on a controller with the `type.put` command
-(up to 64). That is the hook for a shared fixture library served to the app; the library
-itself does not exist yet.
+More types come from the fixture library in `library/` (one small JSON file per fixture
+mode). `tools/build.py` checks and signs it; `tools/publish_site.sh` puts it on the website.
+The app ships with a copy, downloads a newer one when it can, checks the signature, and
+shows the lot in a searchable list. Picking a fixture the controller has not seen sends
+that one definition to it (`type.put`, up to 64 per controller). So adding a fixture means
+adding a file and publishing: no app or controller release. The format carries a version
+(`fixtures-v1.json`); a future format gets its own file so older apps keep working.
+The Pi's own web page only lists the types the controller already holds.
 
 Fog machines are added on the same screen (up to 4). With one set up, a Fog card appears
 with a "Fog now" button, an output level, and a timer (a puff of 2 to 20 seconds every 1 to

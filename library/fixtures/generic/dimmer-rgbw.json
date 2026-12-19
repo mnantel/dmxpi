@@ -1,0 +1,13 @@
+{
+  "id": "generic/dimmer-rgbw",
+  "name": "Dimmer + RGBW (5 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue",
+    "white"
+  ]
+}

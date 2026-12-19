@@ -1,0 +1,12 @@
+{
+  "id": "generic/dimmer-rgb",
+  "name": "Dimmer + RGB (4 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer",
+    "red",
+    "green",
+    "blue"
+  ]
+}

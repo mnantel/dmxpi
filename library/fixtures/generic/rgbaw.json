@@ -1,0 +1,13 @@
+{
+  "id": "generic/rgbaw",
+  "name": "RGBAW (5 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber",
+    "white"
+  ]
+}

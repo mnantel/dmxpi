@@ -1,0 +1,12 @@
+{
+  "id": "generic/rgba",
+  "name": "RGBA (4 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "amber"
+  ]
+}

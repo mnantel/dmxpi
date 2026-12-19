@@ -1,0 +1,11 @@
+{
+  "id": "generic/rgb",
+  "name": "RGB (3 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue"
+  ]
+}

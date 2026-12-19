@@ -1,0 +1,9 @@
+{
+  "id": "generic/fog-1ch",
+  "name": "Fog machine (1 ch)",
+  "maker": "Generic",
+  "kind": "fog",
+  "channels": [
+    "fog"
+  ]
+}

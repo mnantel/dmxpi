@@ -99,7 +99,9 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6p
 .fx span { flex: 1; font-size: 15px; }
 .fx input { width: 76px; padding: 9px; text-align: center; margin: 0; }
 .fx { flex-wrap: wrap; padding-top: 6px; }
-.fx select { flex: 1 1 calc(100% - 110px); min-width: 0; margin: 0 0 10px; padding: 9px; }
+.fx .pick { flex: 1 1 calc(100% - 110px); min-width: 0; margin: 0 0 10px; padding: 9px 30px 9px 9px; text-align: left; color: var(--text); font: inherit; font-size: 14px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  background: #0f0f14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239494a0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center / 11px; }
 .fx small { width: 92px; margin-bottom: 10px; text-align: right; font-size: 12px; color: var(--dim); white-space: nowrap; }
 select.field { -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 14px; padding-right: 30px; text-overflow: ellipsis;
   background: #0f0f14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239494a0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center / 11px; }
@@ -517,6 +519,8 @@ if (NATIVE) {
     } else if (m.t === 'devices') {
       devices = m.list || [];
       renderLink();
+    } else if (m.t === 'library') {
+      window.dmxpiLibrary(m);
     } else if (m.t === 'update') {
       upd = m;
       if (m.phase === 'error') toast('Update failed: ' + m.err);
@@ -759,13 +763,41 @@ function nextFree(d) {   // first channel after everything already set up
   d.fog.forEach(f => { end = Math.max(end, f.addr + typeOf(f.profile).channels); });
   return Math.min(end, 512);
 }
+let LIB = [];            // the fixture library: full definitions, from the app
+window.dmxpiLibrary = m => { LIB = Array.isArray(m.fixtures) ? m.fixtures : []; if (S && view === 'setup' && !fxDraft) drawFixtures(); };
+const typeLabel = t => (t.maker && t.maker !== 'Generic' ? t.maker + ' ' : '') + t.name;
 function typePicker(kind, value, on) {
-  const list = allTypes().filter(t => t.kind === kind);
-  if (!list.length) return null;   // a controller too old to know about fixture types
-  const el = h('select', { class: 'field' }, list.map(t => h('option', { value: t.id, selected: t.id === value },
-    (t.maker && t.maker !== 'Generic' ? t.maker + ' ' : '') + t.name)));
-  el.addEventListener('change', () => { on(el.value); drawFixtures(); });
-  return el;
+  if (!allTypes().length) return null;   // a controller too old to know about fixture types
+  return h('button', { class: 'field pick', onclick: () => chooseType(kind, value, on) }, typeLabel(typeOf(value)));
+}
+function chooseType(kind, current, on) {
+  const have = new Set(allTypes().map(t => t.id));
+  const items = allTypes().filter(t => t.kind === kind).concat(
+    LIB.filter(f => f.kind === kind && !have.has(f.id)).map(f => ({ id: f.id, name: f.name, maker: f.maker, channels: f.channels.length, def: f })));
+  items.sort((a, b) => typeLabel(a).localeCompare(typeLabel(b)));
+  const q = h('input', { class: 'field', placeholder: 'Search make or model', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const list = h('div'), msg = h('p');
+  const pick = async t => {
+    try {
+      if (t.def) INFO.types = (await send({ op: 'type.put', type: t.def })).types;   // teach the controller this fixture
+      on(t.id);
+      closeSheet();
+      $('#fx-save').disabled = false;
+      drawFixtures();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  const draw = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = items.filter(t => { const text = ((t.maker || '') + ' ' + t.name).toLowerCase(); return words.every(w => text.includes(w)); });
+    list.replaceChildren(...[...hits.slice(0, 80).map(t => h('button', { class: 'net', onclick: () => pick(t) },
+      h('span', null, typeLabel(t)), h('small', null, (t.id === current ? 'In use · ' : '') + t.channels + ' ch'))),
+      hits.length > 80 && h('p', null, (hits.length - 80) + ' more. Type to narrow it down.'),
+      !hits.length && h('p', null, 'Nothing matches. Pick the generic type with the same channel order as your fixture.')].filter(Boolean));
+  };
+  q.addEventListener('input', draw);
+  draw();
+  openSheet(h('h3', null, kind === 'fog' ? 'Fog machine type' : 'Light type'), items.length > 8 && q, msg, list,
+    h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
 }
 function drawFixtures() {
   const dirty = !!fxDraft, d = fxDraft || { addrs: S.fixtures, types: S.profiles, fog: S.fog };

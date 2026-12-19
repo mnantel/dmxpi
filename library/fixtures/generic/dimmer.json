@@ -1,0 +1,9 @@
+{
+  "id": "generic/dimmer",
+  "name": "Single dimmer (1 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "dimmer"
+  ]
+}

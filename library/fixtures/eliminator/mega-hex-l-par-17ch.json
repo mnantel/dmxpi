@@ -1,0 +1,30 @@
+{
+  "id": "eliminator/mega-hex-l-par/17ch",
+  "name": "Mega Hex L Par (17 ch)",
+  "maker": "Eliminator",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "lime",
+    "amber",
+    "uv",
+    0,
+    0,
+    0,
+    "strobe",
+    "dimmer",
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 40,
+    "slow": 64,
+    "fast": 95
+  }
+}

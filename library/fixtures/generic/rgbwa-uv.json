@@ -1,0 +1,14 @@
+{
+  "id": "generic/rgbwa-uv",
+  "name": "RGBWA+UV (6 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white",
+    "amber",
+    "uv"
+  ]
+}

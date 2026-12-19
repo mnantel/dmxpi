@@ -1,0 +1,12 @@
+{
+  "id": "generic/rgbw",
+  "name": "RGBW (4 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "red",
+    "green",
+    "blue",
+    "white"
+  ]
+}

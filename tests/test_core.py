@@ -369,6 +369,26 @@ class FixtureTest(unittest.TestCase):
                 P(dict(ok, **bad))
         self.assertEqual(len({p["id"] for p in profiles.BUILTIN}), len(profiles.BUILTIN))
 
+    def test_library_files_build_into_a_signed_collection(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import build
+        secret = bytes(range(32))
+        stamp = ROOT / "library" / "serial.json"
+        before = stamp.read_bytes()
+        try:
+            blob, serial, count = build.make_library(secret)
+        finally:
+            stamp.write_bytes(before)
+        env = json.loads(blob)
+        self.assertTrue(ed25519.verify(ed25519.public_key(secret), build.LIBRARY_MAGIC + hashlib.sha256(env["body"].encode()).digest(), bytes.fromhex(env["sig"])))
+        body = json.loads(env["body"])
+        self.assertEqual((body["format"], body["serial"], len(body["fixtures"])), (profiles.FORMAT, serial, count))
+        by_id = {f["id"]: f for f in body["fixtures"]}
+        for p in profiles.BUILTIN:   # what the controller has built in must agree with the library
+            self.assertEqual(by_id[p["id"]], profiles.BUILTIN_BY_ID[p["id"]].data)
+        for f in body["fixtures"]:   # and a controller must accept every entry
+            self.assertEqual(profiles.Profile(f).data, f)
+
     def test_a_look_is_translated_for_each_kind_of_light(self):
         by = profiles.BUILTIN_BY_ID
         amber = (0, 0, 0, 0, 1, 0)
