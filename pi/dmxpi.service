@@ -1,0 +1,19 @@
+[Unit]
+Description=dmxpi DMX light controller
+After=bluetooth.target network.target NetworkManager.service
+Wants=bluetooth.target
+
+[Service]
+# a freshly flashed Pi keeps its radios blocked until told otherwise
+ExecStartPre=-/usr/sbin/rfkill unblock all
+ExecStart=/opt/dmxpi/launch.sh
+Restart=always
+RestartSec=2
+User=root
+Nice=-5
+Environment=PYTHONDONTWRITEBYTECODE=1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

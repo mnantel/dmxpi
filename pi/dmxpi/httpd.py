@@ -1,0 +1,95 @@
+"""Web UI and JSON API.
+
+  GET  /                 the web UI (one self-contained page)
+  GET  /api/state?rev=N  long-poll: answers when the state differs from revision N
+  POST /api/cmd          one JSON command, same protocol as Bluetooth
+  POST /api/update       a signed bundle (.tgz) as the body, signature in X-Dmxpi-Sig
+"""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .updater import MAX_BUNDLE, UpdateError
+
+WEB = Path(__file__).parent / "web"
+
+
+def make_server(controller, port):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "dmxpi"
+
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, obj, code=200):
+            self._send(code, json.dumps(obj, separators=(",", ":")).encode(), "application/json")
+
+        def _body(self, limit):
+            try:
+                n = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                n = -1
+            if not 0 <= n <= limit:
+                self.close_connection = True
+                self._json({"ok": False, "err": "bad request size"}, 413)
+                return None
+            return self.rfile.read(n)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            if u.path in ("/", "/index.html"):
+                self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif u.path == "/api/state":
+                try:
+                    rev = int(parse_qs(u.query).get("rev", ["-1"])[0])
+                except ValueError:
+                    rev = -1
+                self._json(controller.wait_state(rev, 25))
+            else:
+                self._json({"ok": False, "err": "not found"}, 404)
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            # Requiring a non-form content type means another website open in a browser on
+            # this network can't drive the controller with a cross-site form post.
+            ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            if u.path == "/api/cmd":
+                body = self._body(65536)
+                if body is None:
+                    return
+                if ctype != "application/json":
+                    return self._json({"ok": False, "err": "send application/json"}, 415)
+                try:
+                    msg = json.loads(body)
+                except ValueError:
+                    return self._json({"ok": False, "err": "bad JSON"}, 400)
+                self._json(controller.handle(msg))
+            elif u.path == "/api/update":
+                body = self._body(MAX_BUNDLE)
+                if body is None:
+                    return
+                if ctype != "application/octet-stream":
+                    return self._json({"ok": False, "err": "send application/octet-stream"}, 415)
+                try:
+                    res = controller.updater.install_blob(body, self.headers.get("X-Dmxpi-Sig", ""))
+                    self._json(dict(controller.finish_update(res), ok=True))
+                except UpdateError as e:
+                    self._json({"ok": False, "err": str(e)}, 400)
+            else:
+                self._json({"ok": False, "err": "not found"}, 404)
+
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    return Server(("", port), Handler)

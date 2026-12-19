@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DMXPi</title>
+<style>
+:root {
+  --bg: #0c0c10; --card: #17171d; --raised: #21212a; --line: #2b2b35;
+  --text: #f3f3f6; --dim: #9494a0; --accent: #ffb454; --ok: #34c759; --bad: #ff5a4f;
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overscroll-behavior: none; }
+body {
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  display: flex; flex-direction: column; max-width: 560px; margin: 0 auto;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+
+/* ---- top: name, power, stage, master */
+#top { padding: calc(var(--top) + 10px) 16px 6px; flex: none; }
+.bar { display: flex; align-items: center; gap: 12px; }
+.bar h1 { font-size: 20px; margin: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 6px; min-height: 18px; }
+#status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+#status.ok i { background: var(--ok); } #status.bad i { background: var(--bad); }
+#power {
+  margin-left: auto; width: 52px; height: 52px; border-radius: 50%; flex: none;
+  background: var(--raised); display: grid; place-items: center; color: var(--dim); transition: .2s;
+}
+#power.on { background: var(--accent); color: #2a1a00; box-shadow: 0 0 24px rgba(255, 180, 84, .35); }
+#power svg { width: 24px; height: 24px; }
+#stage { display: flex; justify-content: center; gap: 14px; padding: 16px 0 8px; flex-wrap: wrap; }
+.par {
+  width: 54px; height: 54px; border-radius: 50%; background: #15151a; position: relative;
+  border: 2px solid #2a2a33; transition: border-color .15s, transform .15s; flex: none;
+}
+.par b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 600;
+  color: rgba(255, 255, 255, .85); text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.par.sel { border-color: #fff; transform: scale(1.08); }
+.par.strobe { animation: blink .14s steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: .15; } }
+.off #stage { opacity: .45; }
+.slide { display: flex; align-items: center; gap: 12px; }
+.slide label { font-size: 13px; color: var(--dim); width: 52px; flex: none; }
+.slide output { font-size: 13px; color: var(--dim); width: 40px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 40px; background: transparent; margin: 0; }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--track, #30303a); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .6); }
+input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--track, #30303a); }
+input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
+#master { --track: linear-gradient(90deg, #26262e, #fff3d6); }
+
+/* ---- views */
+main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 16px 24px; }
+.view { display: none; } .view.show { display: block; }
+.card { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-top: 12px; }
+.card h2 { font-size: 13px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px; }
+.hint { font-size: 13px; color: var(--dim); margin: 6px 0 0; }
+.targets { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--dim); }
+.pill { padding: 7px 14px; border-radius: 99px; background: var(--raised); font-size: 14px; color: var(--text); }
+.pill.on { background: var(--text); color: #000; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.swatches button { aspect-ratio: 1; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .08); position: relative; }
+.swatches button span { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 10px; text-align: center;
+  color: rgba(0, 0, 0, .7); font-weight: 600; }
+.swatches button.dark span { color: rgba(255, 255, 255, .8); }
+.scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scene { text-align: left; background: var(--raised); border-radius: 14px; padding: 12px; border: 2px solid transparent; min-height: 74px; }
+.scene strong { display: block; font-size: 15px; font-weight: 600; }
+.scene small { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; line-height: 1.25; }
+.scene.on { border-color: var(--accent); background: #2b2416; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row > span:first-child { color: var(--dim); font-size: 14px; flex: none; }
+.row > .val { margin-left: auto; text-align: right; font-size: 14px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.val.bad { color: var(--bad); } .val a { color: var(--accent); text-decoration: none; }
+.switch { margin-left: auto; width: 52px; height: 32px; border-radius: 16px; background: var(--raised); position: relative; transition: .2s; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: .2s; }
+.switch.on { background: var(--ok); } .switch.on::after { left: 23px; }
+.btn { display: block; width: 100%; padding: 13px; border-radius: 12px; background: var(--raised); font-weight: 600; text-align: center; margin-top: 10px; }
+.btn.primary { background: var(--accent); color: #2a1a00; }
+.btn.danger { color: var(--bad); }
+.btn.small { display: inline-block; width: auto; padding: 8px 14px; margin: 0; font-size: 14px; }
+.btn:disabled { opacity: .4; }
+.btns { display: flex; gap: 10px; } .btns .btn { flex: 1; }
+.field { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #0f0f14; margin-top: 10px;
+  -webkit-user-select: text; user-select: text; outline: none; }
+.field:focus { border-color: var(--accent); }
+.fx { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--line); }
+.fx:first-of-type { border-top: 0; }
+.fx span { flex: 1; font-size: 15px; }
+.fx input { width: 76px; padding: 9px; text-align: center; margin: 0; }
+progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
+
+/* ---- tab bar */
+nav { flex: none; display: flex; background: rgba(18, 18, 23, .96); border-top: 1px solid var(--line); padding-bottom: var(--bottom); }
+nav button { flex: 1; padding: 9px 0 8px; color: var(--dim); font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; }
+nav button svg { width: 24px; height: 24px; }
+nav button.on { color: var(--accent); }
+nav button.dot::after { content: ""; position: absolute; top: 7px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+/* ---- overlays */
+#banner { display: none; position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); z-index: 5;
+  background: #3a2a10; color: var(--accent); font-size: 13px; padding: 6px 14px; border-radius: 99px; }
+#banner.show { display: block; }
+#cover { display: none; position: fixed; inset: 0; z-index: 20; background: var(--bg); padding: calc(var(--top) + 60px) 28px 28px;
+  flex-direction: column; align-items: center; text-align: center; overflow-y: auto; }
+#cover.show { display: flex; }
+#cover h2 { font-size: 22px; margin: 22px 0 6px; } #cover p { color: var(--dim); margin: 0 0 18px; max-width: 320px; }
+#cover .list { width: 100%; max-width: 360px; }
+.spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
+.spinner.small { width: 22px; height: 22px; border-width: 3px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#shade { display: none; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .6); align-items: flex-end; justify-content: center; }
+#shade.show { display: flex; }
+#sheet { width: 100%; max-width: 560px; max-height: 86%; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0;
+  padding: 18px 18px calc(var(--bottom) + 18px); }
+#sheet h3 { margin: 0 0 4px; font-size: 18px; } #sheet p { color: var(--dim); font-size: 14px; margin: 6px 0; }
+#sheet .err { color: var(--bad); }
+.net { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; border-top: 1px solid var(--line); text-align: left; }
+.net span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net small { color: var(--dim); font-size: 12px; flex: none; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 84px); transform: translateX(-50%); z-index: 40; background: #33333d;
+  padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 86%; text-align: center; }
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="bar">
+    <div style="min-width:0">
+      <h1 id="name">DMXPi</h1>
+      <div id="status"><i></i><span>Connecting…</span></div>
+    </div>
+    <button id="power" aria-label="Power">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+  </div>
+  <div id="stage"></div>
+  <div class="slide"><label>Brightness</label><input id="master" type="range" min="0" max="100" step="1"><output id="master-out"></output></div>
+</div>
+
+<main>
+  <section class="view" id="v-color">
+    <div class="card">
+      <div class="targets"><span id="target-text">All lights</span><button class="pill" id="all" style="margin-left:auto">Select all</button></div>
+      <p class="hint">Tap the lights above to colour them individually.</p>
+    </div>
+    <div class="card"><h2>Colours</h2><div class="swatches" id="swatches"></div></div>
+    <div class="card"><h2>Mix</h2><div id="mix"></div></div>
+    <div class="card"><h2>Strobe</h2>
+      <div class="slide"><label>Rate</label><input id="strobe" type="range" min="0" max="100" step="1"><output id="strobe-out"></output></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-scenes">
+    <div class="card">
+      <div class="slide"><label>Energy</label><input id="speed" type="range" min="0" max="100" step="1"><output id="speed-out"></output></div>
+      <div class="row" style="border-top:0"><span>Shuffle scenes in this group</span><button class="switch" id="shuffle" aria-label="Shuffle"></button></div>
+    </div>
+    <div id="scene-groups"></div>
+  </section>
+
+  <section class="view" id="v-setup">
+    <div class="card" id="update-card" style="display:none"></div>
+    <div class="card"><h2>Controller</h2>
+      <div class="row"><span>DMX adapter</span><span class="val" id="s-dmx"></span></div>
+      <div class="row"><span>Wi-Fi</span><span class="val" id="s-wifi"></span></div>
+      <div class="row"><span>Address</span><span class="val" id="s-ip"></span></div>
+      <div class="row"><span>Version</span><span class="val" id="s-ver"></span></div>
+      <div class="row" id="s-ssh-row" style="display:none"><span>Debug</span><span class="val" id="s-ssh"></span></div>
+      <button class="btn" id="wifi-btn">Wi-Fi settings…</button>
+    </div>
+    <div class="card"><h2>Lights</h2>
+      <div id="fx"></div>
+      <p class="hint">Mega Hex L Par in 17-channel mode. Set the same start address in each fixture's menu; addresses must be at least 17 apart.</p>
+      <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-del">Remove last</button></div>
+      <button class="btn primary" id="fx-save" disabled>Save addresses</button>
+    </div>
+    <div class="card"><h2>Name</h2>
+      <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
+      <button class="btn" id="name-save">Rename</button>
+    </div>
+    <div class="card"><h2>System</h2>
+      <button class="btn" id="sys-switch" style="display:none;margin-top:0">Switch controller…</button>
+      <button class="btn" id="sys-logs">View log</button>
+      <button class="btn" id="sys-restart">Restart controller software</button>
+      <button class="btn" id="sys-reboot">Reboot the Pi</button>
+      <button class="btn danger" id="sys-off">Shut down the Pi</button>
+      <p class="hint">Shut down before unplugging the Pi if you can; it protects the SD card.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-view="color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.4" fill="currentColor"/><circle cx="7.8" cy="13.5" r="1.4" fill="currentColor"/><circle cx="16.2" cy="13.5" r="1.4" fill="currentColor"/></svg>Colour<em></em></button>
+  <button data-view="scenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9L17 19l-5-3.1L7 19l1.4-5.8L4 9.3l5.8-.7z"/></svg>Scenes<em></em></button>
+  <button data-view="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>Setup</button>
+</nav>
+
+<div id="banner">Reconnecting…</div>
+<div id="cover"></div>
+<div id="shade"><div id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dmxpi) || null;
+const BUNDLE = (window.DMXPI_NATIVE || {}).bundle || null;   // controller build shipped inside the iOS app
+const CHANNELS = [['Red', '#ff3b30'], ['Green', '#30d158'], ['Blue', '#0a84ff'], ['Lime', '#b6f23c'], ['Amber', '#ff9f0a'], ['UV', '#8e5cff']];
+const SWATCHES = [
+  ['Warm', [1, .55, .15, .2, 1, 0]], ['White', [1, 1, 1, 1, 1, 0]], ['Red', [1, 0, 0, 0, 0, 0]], ['Orange', [1, .22, 0, 0, 1, 0]],
+  ['Amber', [.6, 0, 0, 0, 1, 0]], ['Yellow', [1, .75, 0, .6, .5, 0]], ['Lime', [0, .4, 0, 1, 0, 0]], ['Green', [0, 1, 0, 0, 0, 0]],
+  ['Teal', [0, 1, .6, 0, 0, 0]], ['Cyan', [0, 1, 1, 0, 0, 0]], ['Blue', [0, 0, 1, 0, 0, 0]], ['Purple', [.5, 0, 1, 0, 0, .6]],
+  ['Magenta', [1, 0, 1, 0, 0, 0]], ['Pink', [1, .15, .45, 0, 0, 0]], ['UV', [0, 0, 0, 0, 0, 1]],
+];
+
+let S = null;            // controller state
+let INFO = null;         // hello reply: scenes, version...
+let link = NATIVE ? 'scanning' : 'connecting';
+let linkName = '';
+let devices = [];
+let view = 'color';
+let sel = new Set();     // selected fixture indexes; empty = all
+let fxDraft = null;      // edited addresses, while unsaved
+let upd = null;          // update progress from the app
+
+// ---------------------------------------------------------------- helpers
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pct = v => Math.round(v * 100);
+function rgbOf(c) {   // rough screen colour of a red/green/blue/lime/amber/uv mix
+  let r = c[0] + .9 * c[4] + .55 * c[3] + .3 * c[5], g = c[1] + .5 * c[4] + c[3], b = c[2] + .8 * c[5];
+  const m = Math.max(1, r, g, b);
+  return [r / m, g / m, b / m];
+}
+const lift = v => Math.round(255 * Math.pow(Math.min(Math.max(v, 0), 1), .55));  // keep dim levels visible on screen
+const css = rgb => `rgb(${lift(rgb[0])},${lift(rgb[1])},${lift(rgb[2])})`;
+function cmpVer(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function openSheet(...kids) {
+  const s = $('#sheet');
+  s.replaceChildren(...kids.flat().filter(Boolean));
+  $('#shade').classList.add('show');
+  return s;
+}
+function closeSheet() { $('#shade').classList.remove('show'); document.activeElement && document.activeElement.blur(); }
+$('#shade').addEventListener('click', e => { if (e.target.id === 'shade') closeSheet(); });
+function confirmSheet(title, text, label, fn, danger) {
+  openSheet(h('h3', null, title), h('p', null, text),
+    h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => { closeSheet(); fn(); } }, label),
+    h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+}
+
+// ---------------------------------------------------------------- transport
+const pending = new Map();
+let seq = 0, misses = 0;   // misses: commands in a row that got no reply
+const cid = Math.random().toString(36).slice(2, 6);
+function raw(body, timeout) {
+  if (NATIVE) {
+    return new Promise((res, rej) => {
+      if (link !== 'connected') return rej(new Error('Not connected'));
+      const id = cid + (++seq);
+      const t = setTimeout(() => {
+        pending.delete(id);
+        if (++misses >= 2) { misses = 0; NATIVE.postMessage({ t: 'reconnect' }); }   // link is up but dead: start over
+        rej(new Error('No reply from the controller'));
+      }, timeout);
+      pending.set(id, { res, t });
+      NATIVE.postMessage({ t: 'cmd', body: Object.assign({ id }, body) });
+    });
+  }
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), timeout);
+  return fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal })
+    .then(r => r.json(), () => { throw new Error('Controller not reachable'); })
+    .finally(() => clearTimeout(t));
+}
+async function send(body, timeout = 8000) {
+  const r = await raw(body, timeout);
+  if (!r.ok) throw new Error(r.err || 'Failed');
+  return r;
+}
+const fail = e => toast(e.message || String(e));
+
+// Slider drags produce a stream of changes: merge them and keep one request in flight.
+let patch = null, inflight = false, settle;
+const touched = {};      // setting -> time until which the user's own value wins over echoes
+function set(p) {
+  if (!S) return;
+  for (const k in p) touched[k] = Date.now() + 1200;
+  Object.assign(S, p);
+  patch = Object.assign(patch || {}, p);
+  flush();
+  render();
+  clearTimeout(settle);   // once things go quiet, take the controller's word for it
+  settle = setTimeout(() => send({ op: 'get' }).then(r => applyState(r.state), () => {}), 1500);
+}
+function flush() {
+  if (inflight || !patch) return;
+  const p = patch;
+  patch = null;
+  inflight = true;
+  send(Object.assign({ op: 'set' }, p)).catch(fail).finally(() => { inflight = false; flush(); });
+}
+
+function applyState(st) {
+  if (!st) return;
+  const now = Date.now();
+  for (const k in touched) {     // don't let an older echo undo what the user is doing right now
+    if (S && touched[k] > now) st[k] = S[k]; else delete touched[k];
+  }
+  S = st;
+  if (S.colors.length !== S.fixtures.length) S.colors = S.fixtures.map((_, i) => S.colors[i] || [0, 0, 0, 0, 0, 0]);
+  if (sel.size && [...sel].some(i => i >= S.fixtures.length)) sel = new Set();
+  render();
+}
+
+async function hello() {
+  const r = await send({ op: 'hello' });
+  INFO = r;
+  buildScenes();
+  applyState(r.state);
+}
+
+function setLink(state, name) {
+  const was = link;
+  link = state;
+  if (name !== undefined) linkName = name || '';
+  if (was === 'connected' && state !== 'connected') {
+    for (const p of pending.values()) { clearTimeout(p.t); p.res({ ok: false, err: 'Connection lost' }); }
+    pending.clear();
+    inflight = false; patch = null;
+  }
+  renderLink();
+}
+
+if (NATIVE) {
+  window.dmxpiNative = m => {
+    if (m.t === 'msg') {
+      const b = m.body || {};
+      const p = b.id !== undefined && pending.get(b.id);
+      misses = 0;
+      if (p) { pending.delete(b.id); clearTimeout(p.t); p.res(b); }
+      else if (b.ev === 'state') applyState(b.state);
+    } else if (m.t === 'link') {
+      setLink(m.state, m.name);
+      if (m.state === 'connected') (async () => {
+        for (let i = 0; i < 4 && link === 'connected'; i++) {
+          try { await hello(); return; } catch (e) { await sleep(600); }
+        }
+      })();
+    } else if (m.t === 'devices') {
+      devices = m.list || [];
+      renderLink();
+    } else if (m.t === 'update') {
+      upd = m;
+      if (m.phase === 'error') toast('Update failed: ' + m.err);
+      renderSetup();
+    }
+  };
+  NATIVE.postMessage({ t: 'ready' });
+} else {
+  (async () => {
+    for (;;) {
+      try {
+        if (link !== 'connected') { await hello(); setLink('connected'); }
+        const ac = new AbortController();
+        const t = setTimeout(() => ac.abort(), 40000);
+        const r = await fetch('/api/state?rev=' + S.rev, { signal: ac.signal }).finally(() => clearTimeout(t));
+        if (!r.ok) throw new Error('bad reply');
+        const st = await r.json();
+        if (st.version !== INFO.version) { location.reload(); return; }   // the controller was updated: load its new UI
+        applyState(st);
+      } catch (e) {
+        setLink('connecting');
+        await sleep(1500);
+      }
+    }
+  })();
+}
+
+// live picture of what the lights are doing
+let previewBusy = false;
+setInterval(async () => {
+  if (previewBusy || link !== 'connected' || !S || document.hidden) return;
+  previewBusy = true;
+  try { paintStage((await send({ op: 'preview' }, 2500)).px); } catch (e) { /* next tick */ }
+  previewBusy = false;
+}, NATIVE ? 330 : 220);
+
+// ---------------------------------------------------------------- render
+function renderLink() {
+  const cover = $('#cover');
+  $('#banner').classList.toggle('show', !NATIVE && link !== 'connected' && !!S);
+  if (link === 'connected' || (!NATIVE && S)) { cover.classList.remove('show'); return; }
+  const kids = [];
+  if (!NATIVE) kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Connecting…'), h('p', null, 'Reaching the controller.'));
+  else if (link === 'off') kids.push(h('h2', null, 'Bluetooth is off'), h('p', null, 'Turn on Bluetooth to reach your controller.'));
+  else if (link === 'unauthorized') kids.push(h('h2', null, 'Bluetooth not allowed'), h('p', null, 'Allow Bluetooth for DMXPi in the Settings app.'));
+  else if (link === 'unsupported') kids.push(h('h2', null, 'No Bluetooth'), h('p', null, 'This device has no Bluetooth LE.'));
+  else if (link === 'connecting') {
+    kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Connecting…'), h('p', null, linkName || 'Controller'),
+      h('button', { class: 'btn', style: 'max-width:240px', onclick: () => NATIVE.postMessage({ t: 'forget' }) }, 'Choose another'));
+  } else {
+    kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Looking for controllers…'),
+      h('p', null, 'Power the Pi and stay within a few metres.'),
+      h('div', { class: 'list' }, devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) }, d.name || 'Controller'))));
+  }
+  cover.replaceChildren(...kids);
+  cover.classList.add('show');
+}
+
+function slider(id, value, text) {
+  const el = $('#' + id);
+  if (Date.now() > (el._hold || 0)) el.value = value;
+  const out = $('#' + id + '-out');
+  if (out) out.textContent = text;
+}
+function bind(id, fn) {
+  const el = $('#' + id);
+  el.addEventListener('input', () => { el._hold = Date.now() + 900; fn(el.value / 100); });
+}
+
+function paintStage(px) {
+  const pars = $('#stage').children;
+  for (let i = 0; i < pars.length && i < px.length; i++) {
+    const [r, g, b, strobe] = px[i], rgb = [r / 255, g / 255, b / 255], lum = Math.max(...rgb);
+    const c = css(rgb);
+    pars[i].style.background = lum < .004 ? '#15151a' : `radial-gradient(circle at 35% 30%, #fff ${Math.round(lum * 12)}%, ${c} 60%)`;
+    pars[i].style.boxShadow = lum < .004 ? 'none' : `0 0 ${Math.round(8 + 22 * Math.sqrt(lum))}px ${c}`;
+    pars[i].classList.toggle('strobe', !!strobe);
+  }
+}
+
+function render() {
+  if (!S) return;
+  document.body.classList.toggle('off', !S.on);
+  $('#name').textContent = S.name;
+  document.title = S.name;
+  const st = $('#status');
+  const dmxOk = S.dmx === 'ok';
+  st.className = dmxOk ? 'ok' : 'bad';
+  st.lastElementChild.textContent = dmxOk ? (S.on ? (S.mode === 'scene' ? sceneName(S.scene) : 'Colour') : 'Off')
+    : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
+  $('#power').classList.toggle('on', S.on);
+  slider('master', pct(S.master), pct(S.master) + '%');
+
+  const stage = $('#stage'), n = S.fixtures.length;
+  if (stage.children.length !== n) {
+    stage.replaceChildren(...S.fixtures.map((_, i) => h('button', { class: 'par', onclick: () => togglePar(i) }, h('b', null, String(i + 1)))));
+  }
+  [...stage.children].forEach((p, i) => p.classList.toggle('sel', view === 'color' && sel.has(i)));
+
+  // colour view
+  const first = sel.size ? Math.min(...sel) : 0;
+  const cur = S.colors[first] || [0, 0, 0, 0, 0, 0];
+  CHANNELS.forEach((_, k) => slider('ch' + k, pct(cur[k]), pct(cur[k]) + '%'));
+  slider('strobe', pct(S.strobe), S.strobe > 0 ? pct(S.strobe) + '%' : 'Off');
+  $('#target-text').textContent = sel.size ? 'Light ' + [...sel].sort((a, b) => a - b).map(i => i + 1).join(', ') : 'All lights';
+  $('#all').classList.toggle('on', !sel.size);
+
+  // scenes view
+  slider('speed', pct(S.speed), pct(S.speed) + '%');
+  $('#shuffle').classList.toggle('on', S.shuffle);
+  for (const el of document.querySelectorAll('.scene')) el.classList.toggle('on', S.mode === 'scene' && el.dataset.key === S.scene);
+
+  for (const b of document.querySelectorAll('nav button')) {
+    b.classList.toggle('on', b.dataset.view === view);
+    b.classList.toggle('live', S.on && ((b.dataset.view === 'color' && S.mode === 'color') || (b.dataset.view === 'scenes' && S.mode === 'scene')));
+    if (b.dataset.view === 'setup') b.classList.toggle('dot', updateAvailable() || !dmxOk);
+  }
+  renderSetup();
+}
+const sceneName = key => ((INFO && INFO.scenes.find(s => s.key === key)) || { name: key }).name;
+const updateAvailable = () => !!(NATIVE && BUNDLE && S && cmpVer(BUNDLE.version, S.version) > 0);
+
+function buildScenes() {
+  $('#scene-groups').replaceChildren(...INFO.groups.map(g => h('div', { class: 'card' }, h('h2', null, g.name),
+    h('div', { class: 'scenes' }, INFO.scenes.filter(s => s.group === g.key).map(s =>
+      h('button', { class: 'scene', 'data-key': s.key, onclick: () => set({ scene: s.key, mode: 'scene', on: true }) },
+        h('strong', null, s.name), h('small', null, s.desc)))))));
+}
+
+function renderSetup() {
+  if (!S) return;
+  const dmx = $('#s-dmx');
+  dmx.textContent = S.dmx === 'ok' ? 'Connected' : S.dmx === 'connecting' ? 'Searching…' : S.dmx;
+  dmx.className = 'val' + (S.dmx === 'ok' ? '' : ' bad');
+  const net = S.net || {};
+  $('#s-wifi').textContent = net.wifi ? `${net.wifi.ssid} (${net.wifi.signal}%)` : 'Not connected';
+  const ips = (net.ips || []).map(x => x.ip);
+  $('#s-ip').replaceChildren(...(ips.length ? ips.map(ip => {
+    const url = 'http://' + ip + '/';
+    return h('div', null, NATIVE ? h('a', { href: '#', onclick: e => { e.preventDefault(); NATIVE.postMessage({ t: 'open', url }); } }, ip) : ip);
+  }) : ['—']));
+  $('#s-ver').textContent = S.version;
+  const ssh = INFO && INFO.ssh;
+  $('#s-ssh-row').style.display = ssh ? '' : 'none';
+  if (ssh) $('#s-ssh').textContent = 'ssh ' + ssh + '@' + (ips[0] || net.host || 'the Pi');
+  $('#sys-switch').style.display = NATIVE ? '' : 'none';
+
+  const name = $('#name-in');
+  if (document.activeElement !== name) name.value = S.name;
+
+  if (!fxDraft) drawFixtures(S.fixtures, false);
+
+  const card = $('#update-card');
+  const busy = upd && (upd.phase === 'sending' || upd.phase === 'installing');
+  if (busy || (upd && upd.phase === 'done' && updateAvailable())) {
+    card.style.display = '';
+    const sending = upd.phase === 'sending';
+    card.replaceChildren(h('h2', null, 'Updating controller'),
+      h('div', null, sending ? `Sending update… ${Math.round(100 * upd.sent / Math.max(upd.total, 1))}%` : upd.phase === 'installing' ? 'Installing…' : 'Installed. The controller is restarting…'),
+      h('progress', sending ? { max: upd.total, value: upd.sent } : {}),
+      h('p', { class: 'hint' }, 'Keep the phone near the controller.'));
+  } else if (updateAvailable()) {
+    card.style.display = '';
+    card.replaceChildren(h('h2', null, 'Update available'),
+      h('div', null, `Controller software ${BUNDLE.version} is ready to install (this controller runs ${S.version}).`),
+      h('button', { class: 'btn primary', onclick: () => { upd = { phase: 'sending', sent: 0, total: 1 }; renderSetup(); NATIVE.postMessage({ t: 'update' }); } }, 'Update controller'));
+  } else card.style.display = 'none';
+}
+
+// ---------------------------------------------------------------- colour
+function targets() { return sel.size ? [...sel] : S.fixtures.map((_, i) => i); }
+function paint(fn) {   // apply fn(colour) to the selected lights
+  const colors = S.colors.map(c => c.slice());
+  for (const i of targets()) colors[i] = fn(colors[i]);
+  set({ colors, mode: 'color', on: true });
+}
+function togglePar(i) {
+  if (view !== 'color') return show('color');
+  sel.has(i) ? sel.delete(i) : sel.add(i);
+  if (sel.size === S.fixtures.length) sel = new Set();
+  render();
+}
+$('#all').addEventListener('click', () => { sel = new Set(); render(); });
+$('#swatches').replaceChildren(...SWATCHES.map(([name, c]) => {
+  const rgb = rgbOf(c);
+  return h('button', { style: 'background:' + css(rgb), class: rgb[0] + rgb[1] + rgb[2] < 1.3 ? 'dark' : '', onclick: () => paint(() => c.slice()) }, h('span', null, name));
+}));
+$('#mix').replaceChildren(...CHANNELS.map(([name, color], k) => h('div', { class: 'slide' }, h('label', null, name),
+  h('input', { id: 'ch' + k, type: 'range', min: 0, max: 100, step: 1, style: `--track:linear-gradient(90deg,#26262e,${color})` }), h('output', { id: 'ch' + k + '-out' }))));
+CHANNELS.forEach((_, k) => bind('ch' + k, v => paint(c => { c[k] = v; return c; })));
+bind('strobe', v => set({ strobe: v, mode: 'color' }));
+bind('master', v => set({ master: v }));
+bind('speed', v => set({ speed: v }));
+$('#power').addEventListener('click', () => S && set({ on: !S.on }));
+$('#shuffle').addEventListener('click', () => S && set({ shuffle: !S.shuffle }));
+
+// ---------------------------------------------------------------- setup
+function drawFixtures(addrs, dirty) {
+  $('#fx').replaceChildren(...addrs.map((a, i) => h('div', { class: 'fx' }, h('span', null, 'Light ' + (i + 1)),
+    h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 496, value: a,
+      oninput: e => { fxDraft = fxDraft || S.fixtures.slice(); fxDraft[i] = parseInt(e.target.value, 10) || 0; $('#fx-save').disabled = false; } }),
+    h('button', { class: 'btn small', disabled: dirty || i >= S.fixtures.length, onclick: () => send({ op: 'identify', index: i }).catch(fail) }, 'Flash'))));
+  $('#fx-save').disabled = !dirty;
+  $('#fx-del').disabled = addrs.length <= 1;
+  $('#fx-add').disabled = INFO ? addrs.length >= INFO.max_fixtures : false;
+}
+$('#fx-add').addEventListener('click', () => {
+  fxDraft = fxDraft || S.fixtures.slice();
+  fxDraft.push(Math.min(496, Math.max(...fxDraft) + 20));
+  drawFixtures(fxDraft, true);
+});
+$('#fx-del').addEventListener('click', () => {
+  fxDraft = fxDraft || S.fixtures.slice();
+  fxDraft.pop();
+  drawFixtures(fxDraft, true);
+});
+$('#fx-save').addEventListener('click', async () => {
+  try {
+    await send({ op: 'fixtures.set', addrs: fxDraft });
+    fxDraft = null; sel = new Set();
+    toast('Addresses saved');
+    applyState((await send({ op: 'get' })).state);
+  } catch (e) { fail(e); }
+});
+$('#name-save').addEventListener('click', async () => {
+  const name = $('#name-in').value.trim();
+  $('#name-in').blur();
+  try { await send({ op: 'name.set', name }); toast('Renamed'); } catch (e) { fail(e); }
+});
+async function logSheet() {
+  const pre = h('pre', { style: 'font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;color:var(--dim);margin:10px 0' }, 'Loading…');
+  const load = async () => {
+    try { pre.textContent = (await send({ op: 'sys.logs' }, 30000)).log || '(empty)'; }
+    catch (e) { pre.textContent = e.message; }
+    pre.scrollIntoView({ block: 'end' });
+  };
+  openSheet(h('h3', null, 'Controller log'), pre,
+    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: load }, 'Refresh'), h('button', { class: 'btn', onclick: closeSheet }, 'Close')));
+  load();
+}
+$('#sys-logs').addEventListener('click', logSheet);
+$('#sys-restart').addEventListener('click', () => confirmSheet('Restart the controller software?', 'The lights go dark for a few seconds.', 'Restart',
+  () => send({ op: 'sys.restart' }).then(() => toast('Restarting…'), fail)));
+$('#sys-reboot').addEventListener('click', () => confirmSheet('Reboot the Pi?', 'It will be back in about a minute.', 'Reboot',
+  () => send({ op: 'sys.reboot' }).then(() => toast('Rebooting…'), fail)));
+$('#sys-off').addEventListener('click', () => confirmSheet('Shut down the Pi?', 'To start it again, unplug it and plug it back in.', 'Shut down',
+  () => send({ op: 'sys.shutdown' }).then(() => toast('Shutting down…'), fail), true));
+$('#sys-switch').addEventListener('click', () => NATIVE.postMessage({ t: 'forget' }));
+
+// ---- Wi-Fi
+const bars = s => s >= 67 ? 'Strong' : s >= 34 ? 'Good' : 'Weak';
+async function wifiSheet() {
+  const list = h('div', null, h('p', null, h('span', { class: 'spinner small' }), 'Scanning…'));
+  const saved = h('div');
+  openSheet(h('h3', null, 'Wi-Fi'), h('p', null, 'Choose the network the controller should join.'), list,
+    h('button', { class: 'net', onclick: () => joinSheet('', true, true) }, h('span', null, 'Other network…')),
+    saved, h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
+  try {
+    const nets = (await send({ op: 'wifi.scan' }, 45000)).networks;
+    list.replaceChildren(...(nets.length ? nets.map(n => h('button', { class: 'net', onclick: () => joinSheet(n.ssid, n.secure, false) },
+      h('span', null, n.ssid), h('small', null, (n.active ? 'Connected · ' : '') + (n.secure ? '' : 'Open · ') + bars(n.signal)))) : [h('p', null, 'No networks found.')]));
+  } catch (e) { list.replaceChildren(h('p', { class: 'err' }, e.message)); }
+  try {
+    const names = (await send({ op: 'wifi.saved' }, 15000)).saved;
+    if (names.length) saved.replaceChildren(h('p', { style: 'margin-top:16px' }, 'Remembered networks'),
+      ...names.map(name => h('div', { class: 'net' }, h('span', null, name),
+        h('button', { class: 'btn small', onclick: e => { e.target.disabled = true; send({ op: 'wifi.forget', name }, 20000).then(() => e.target.closest('.net').remove(), fail); } }, 'Forget'))));
+  } catch (e) { /* optional */ }
+}
+function joinSheet(ssid, secure, manual) {
+  const name = h('input', { class: 'field', placeholder: 'Network name', maxlength: 32, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const pass = h('input', { class: 'field', type: 'password', placeholder: manual ? 'Password (leave empty if open)' : 'Password', maxlength: 63, autocomplete: 'off', autocapitalize: 'none' });
+  const msg = h('p');
+  const go = h('button', { class: 'btn primary' }, 'Join');
+  go.addEventListener('click', async () => {
+    const target = manual ? name.value.trim() : ssid;
+    if (!target) return;
+    go.disabled = true;
+    msg.className = '';
+    msg.replaceChildren(h('span', { class: 'spinner small' }), 'Connecting… this can take half a minute.');
+    try {
+      await send({ op: 'wifi.connect', ssid: target, psk: secure ? pass.value : '', hidden: manual }, 75000);
+      closeSheet();
+      toast('Connected to ' + target);
+    } catch (e) {
+      go.disabled = false;
+      msg.className = 'err';
+      msg.textContent = e.message;
+    }
+  });
+  openSheet(h('h3', null, manual ? 'Join another network' : 'Join “' + ssid + '”'), manual && name, secure && pass,
+    !NATIVE && h('p', null, 'If the controller moves to a different network, this page stops responding. Open it again on that network.'),
+    msg, go, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+  (manual ? name : pass).focus();
+}
+$('#wifi-btn').addEventListener('click', wifiSheet);
+
+// ---------------------------------------------------------------- navigation
+function show(v) {
+  view = v;
+  for (const s of document.querySelectorAll('.view')) s.classList.toggle('show', s.id === 'v-' + v);
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === v);
+  if (v !== 'setup') fxDraft = null;
+  render();
+}
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => show(b.dataset.view));
+show('color');
+renderLink();
+})();
+</script>
+</body>
+</html>

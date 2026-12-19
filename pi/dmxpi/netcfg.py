@@ -1,0 +1,180 @@
+"""Network status and Wi-Fi setup through NetworkManager (nmcli)."""
+import shutil
+import socket
+import subprocess
+import time
+
+
+class NetError(Exception):
+    pass
+
+
+def split_terse(line):
+    """Split one line of `nmcli -t` output; ':' and '\\' inside values are backslash-escaped."""
+    out, cur, i = [], [], 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            cur.append(line[i + 1])
+            i += 2
+            continue
+        if ch == ":":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return out
+
+
+def _run(args, timeout=20):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise NetError("timed out")
+    except OSError as e:
+        raise NetError(str(e))
+    return r.returncode, r.stdout, r.stderr
+
+
+def _host():
+    return socket.gethostname().split(".")[0] + ".local"
+
+
+class Net:
+    """Real implementation for Raspberry Pi OS (Bookworm or later)."""
+
+    available = True
+
+    def status(self):
+        ips = []
+        try:
+            _, out, _ = _run(["ip", "-4", "-o", "addr", "show", "scope", "global"], 5)
+            for line in out.splitlines():
+                f = line.split()
+                if len(f) >= 4 and f[2] == "inet":
+                    ips.append({"dev": f[1], "ip": f[3].split("/")[0]})
+        except NetError:
+            pass
+        wifi = None
+        try:
+            _, out, _ = _run(["nmcli", "-t", "-f", "ACTIVE,SIGNAL,SSID", "device", "wifi", "list", "--rescan", "no"], 8)
+            for line in out.splitlines():
+                f = split_terse(line)
+                if len(f) >= 3 and f[0] == "yes":
+                    wifi = {"ssid": f[2], "signal": int(f[1] or 0)}
+                    break
+        except (NetError, ValueError):
+            pass
+        return {"wifi": wifi, "ips": ips, "host": _host()}
+
+    def _radio_on(self):
+        try:  # on a Pi that has never been on Wi-Fi the radio can still be switched off
+            _run(["rfkill", "unblock", "wlan"], 5)
+            _run(["nmcli", "radio", "wifi", "on"], 5)
+        except NetError:
+            pass
+
+    def scan(self):
+        self._radio_on()
+        rc, out, err = _run(["nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "device", "wifi", "list",
+                             "--rescan", "yes"], 30)
+        if rc != 0:
+            raise NetError(_clean(err) or "scan failed")
+        best = {}
+        for line in out.splitlines():
+            f = split_terse(line)
+            if len(f) < 4 or not f[3]:
+                continue
+            try:
+                sig = int(f[1] or 0)
+            except ValueError:
+                sig = 0
+            n = {"ssid": f[3], "signal": sig, "secure": f[2] not in ("", "--"), "active": f[0].strip() == "*"}
+            old = best.get(n["ssid"])
+            if not old or n["active"] or (sig > old["signal"] and not old["active"]):
+                best[n["ssid"]] = n
+        return sorted(best.values(), key=lambda n: (not n["active"], -n["signal"]))
+
+    def saved(self):
+        _, out, _ = _run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], 10)
+        return [f[0] for f in map(split_terse, out.splitlines()) if len(f) >= 2 and f[1] == "802-11-wireless"]
+
+    def connect(self, ssid, psk="", hidden=False):
+        self._radio_on()
+        before = set(self.saved())
+        args = ["nmcli", "--wait", "35", "device", "wifi", "connect", ssid]
+        if psk:
+            args += ["password", psk]
+        if hidden:
+            args += ["hidden", "yes"]
+        rc, out, err = _run(args, 50)
+        if rc != 0:
+            for name in set(self.saved()) - before:  # don't keep a profile that never worked
+                _run(["nmcli", "connection", "delete", "id", name], 10)
+            msg = _clean(err) or _clean(out) or "could not connect"
+            if "Secrets were required" in msg or "802-11-wireless-security" in msg:
+                msg = "wrong password"
+            elif "No network with SSID" in msg:
+                msg = "network not found"
+            raise NetError(msg)
+
+    def forget(self, name):
+        rc, _, err = _run(["nmcli", "connection", "delete", "id", name], 10)
+        if rc != 0:
+            raise NetError(_clean(err) or "could not forget network")
+
+
+def _clean(text):
+    text = (text or "").strip().splitlines()
+    line = text[-1] if text else ""
+    return line[7:] if line.startswith("Error: ") else line
+
+
+class FakeNet:
+    """Stand-in for development on a machine without NetworkManager."""
+
+    available = False
+
+    def __init__(self):
+        self.ssid = "Home WiFi"
+        self.known = ["Home WiFi"]
+
+    def status(self):
+        ip = "127.0.0.1"
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("192.0.2.1", 9))  # no packet is sent; just picks the outgoing interface
+            ip = s.getsockname()[0]
+            s.close()
+        except OSError:
+            pass
+        return {"wifi": {"ssid": self.ssid, "signal": 72} if self.ssid else None,
+                "ips": [{"dev": "wlan0", "ip": ip}], "host": _host()}
+
+    def scan(self):
+        time.sleep(1.2)
+        nets = [("Home WiFi", 72, True), ("Venue Guest", 55, False), ("Stage:Left \\ 5G", 40, True)]
+        return [{"ssid": s, "signal": g, "secure": sec, "active": s == self.ssid} for s, g, sec in nets]
+
+    def saved(self):
+        return list(self.known)
+
+    def connect(self, ssid, psk="", hidden=False):
+        time.sleep(1.5)
+        if psk == "wrong":
+            raise NetError("wrong password")
+        self.ssid = ssid
+        if ssid not in self.known:
+            self.known.append(ssid)
+
+    def forget(self, name):
+        if name in self.known:
+            self.known.remove(name)
+        if self.ssid == name:
+            self.ssid = None
+
+
+def make():
+    return Net() if shutil.which("nmcli") else FakeNet()

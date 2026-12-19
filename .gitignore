@@ -1,0 +1,14 @@
+# signing key: back it up somewhere safe, never commit it
+keys/update.key
+
+dist/
+devdata/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+cache/
