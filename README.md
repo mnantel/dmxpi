@@ -140,6 +140,10 @@ seconds of every scene recorded from the real scene code by `tools/build.py`
 (`ios/DMXPi/Resources/demo.json`). It exists so the app can be tried, and reviewed for the
 App Store, with no Pi in reach. The app icon is drawn by `tools/make_icon.py`.
 
+`tools/screenshots.sh` captures the App Store screenshots (`ios/screenshots/`) from the
+simulator. It starts the app with the launch argument `-demo <view>,<scene>,<sheet>,<fog>`,
+which opens it straight into the demo on that screen.
+
 ## Updates
 
 The app (or `tools/push.sh host`) sends a `.tgz` of `pi/dmxpi/` signed with

@@ -38,6 +38,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
         if let url = Bundle.main.url(forResource: "demo", withExtension: "json"), let data = try? Data(contentsOf: url),
            let demo = try? JSONSerialization.jsonObject(with: data) {
             info["demo"] = demo   // lets the page run without a controller (see "demo" in index.html)
+            // Launch argument "-demo scenes,ocean" opens straight into the demo, for screenshots.
+            if let auto = UserDefaults.standard.string(forKey: "demo") { info["autodemo"] = auto }
         }
         let infoJSON = (try? JSONSerialization.data(withJSONObject: info)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         config.userContentController.addUserScript(

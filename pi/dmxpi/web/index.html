@@ -1093,6 +1093,22 @@ function show(v) {
 for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => show(b.dataset.view));
 show('color');
 renderLink();
+
+// Started with "-demo <view>,<scene>,<sheet>,<fog>" (see Bridge.swift): open straight into the demo,
+// for App Store screenshots. e.g. "scenes,ocean" or "scenes,aurora,library" or "color,brew,,fog".
+// The rig has no fog machine unless the fourth part says "fog".
+const AUTODEMO = (window.DMXPI_NATIVE || {}).autodemo;
+if (NATIVE && DEMO && AUTODEMO) setTimeout(async () => {
+  const [v, scene, sheet, fog] = AUTODEMO.split(',');
+  startDemo();
+  demo.hello.name = demo.hello.state.name = 'Stage Left';
+  if (fog !== 'fog') demo.hello.state.fog = [];
+  $('#demo-card').style.display = 'none';
+  await new Promise(r => setTimeout(r, 400));
+  if (scene) await send({ op: 'set', scene }).catch(() => {});
+  if (['color', 'scenes', 'setup'].includes(v)) show(v);
+  if (sheet === 'library') sceneSheet();
+}, 0);
 })();
 </script>
 </body>
