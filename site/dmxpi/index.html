@@ -18,6 +18,8 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--text); }
 .logo i { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px rgba(255,180,84,.6); }
 header nav a { color: var(--dim); margin-left: 22px; font-size: 15px; }
+header nav { white-space: nowrap; }
+@media (max-width: 600px) { header nav a.wide { display: none; } }
 
 .hero { display: grid; gap: 44px; align-items: center; padding: 36px 0 64px; }
 h1 { font-size: clamp(36px, 7vw, 60px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -.02em; }
@@ -70,14 +72,14 @@ footer a { color: var(--dim); text-decoration: underline; }
 <div class="wrap">
   <header>
     <a class="logo" href="./"><i></i>DMXPi</a>
-    <nav><a href="#how">How it works</a><a href="#specs">Specs</a><a href="/">wtfisthismat</a></nav>
+    <nav><a class="wide" href="#how">How it works</a><a class="wide" href="#specs">Specs</a><a href="https://github.com/mnantel/dmxpi">GitHub</a><a href="/">wtfisthismat</a></nav>
   </header>
 
   <div class="hero">
     <div>
       <h1>Stage lighting,<br>run from <em>your phone</em>.</h1>
       <p class="lede">DMXPi turns a Raspberry Pi and a USB DMX adapter into a set-and-forget light controller. Plug it in, open the app, and pick a colour or a scene. No lighting desk, no laptop, and no Wi-Fi needed.</p>
-      <div class="cta"><a class="btn" href="#how">See how it works</a><span class="pill">iOS app in testing</span></div>
+      <div class="cta"><a class="btn" href="#how">See how it works</a><a class="pill" href="https://github.com/mnantel/dmxpi" style="text-decoration:none">Open source on GitHub</a></div>
     </div>
     <div class="phone" aria-hidden="true"><div class="screen">
       <div class="s-top"><div><b>Stage Left</b><small>● Rainbow</small></div><span></span></div>
@@ -93,7 +95,7 @@ footer a { color: var(--dim); text-decoration: underline; }
   <h2>Three steps, then forget about it</h2>
   <p class="sub">The controller is an appliance: it starts when it gets power, comes back with the last look, and waits for your phone.</p>
   <div class="grid g3">
-    <div class="card step"><b>1</b><h3>Flash the card</h3><p>Write the ready-made image to an SD card. The controller software is already on it; there is nothing to set up on the Pi.</p></div>
+    <div class="card step"><b>1</b><h3>Flash the card</h3><p>Build the SD card image from the <a href="https://github.com/mnantel/dmxpi">source on GitHub</a> and write it to a card. The controller software is already on it; there is nothing to set up on the Pi. A ready-made download is on the way.</p></div>
     <div class="card step"><b>2</b><h3>Plug it in</h3><p>Connect the DMX adapter and power. The lights come up warm white, and the controller starts advertising over Bluetooth.</p></div>
     <div class="card step"><b>3</b><h3>Open the app</h3><p>It finds the controller on its own. Choose colours and scenes, put the Pi on Wi-Fi if there is one, and keep it up to date.</p></div>
   </div>
@@ -101,11 +103,15 @@ footer a { color: var(--dim); text-decoration: underline; }
 
 <section><div class="wrap">
   <h2>What it does</h2>
-  <p class="sub">Built for a small rig of colour-mixing pars at a party, a gig, or a haunted driveway.</p>
+  <p class="sub">Built for a small rig of lights, and maybe a fog machine, at a party, a gig, or a haunted driveway.</p>
   <div class="grid g2">
     <div class="card"><h3>Works without Wi-Fi</h3><p>The app talks to the controller over Bluetooth, so it works in a field, a hall, or anywhere the network is not yours.</p></div>
     <div class="card"><h3>Or from any browser</h3><p>On Wi-Fi, the same controls are a web page served by the Pi. Anyone on the network can open it; nothing to install.</p></div>
-    <div class="card"><h3>27 scenes and six-colour mixing</h3><p>Ambient washes, party chases and a full set of spooky looks, plus red, green, blue, lime, amber and UV for each light or all at once.</p></div>
+    <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of more than 230 fixtures from 57 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
+    <div class="card"><h3>Scenes and colour mixing</h3><p>27 built-in scenes, from ambient washes to a full set of spooky looks, more to add from a scene library, and red, green, blue, lime, amber and UV for each light or all at once.</p></div>
+    <div class="card"><h3>Follows the music</h3><p>Plug in a small USB microphone and the lights pick up the beat: scenes surge forward and the brightness pulses with it.</p></div>
+    <div class="card"><h3>Fog on cue</h3><p>Add a DMX fog machine for a burst on demand, a puff every few minutes, or fog when a scene calls for it.</p></div>
+    <div class="card"><h3>A PIN, if you want one</h3><p>Lock the controller so only people who know the PIN can change the lights or its Wi-Fi.</p></div>
     <div class="card"><h3>Updates from your phone</h3><p>When the app carries newer controller software it offers to install it over Bluetooth. Updates are signed, and a bad one rolls itself back.</p></div>
     <div class="card"><h3>Wi-Fi setup from the app</h3><p>Move the controller to a new venue's network, or forget an old one, without a keyboard, a screen, or a cable.</p></div>
     <div class="card"><h3>Hard to upset</h3><p>Unplug the adapter and plug it back in; it carries on. Pull the power; it returns with the same look when it is back.</p></div>
@@ -118,10 +124,12 @@ footer a { color: var(--dim); text-decoration: underline; }
   <div class="card"><table>
     <tr><td>Controller</td><td>Raspberry Pi 3 Model B (built-in Bluetooth LE and Wi-Fi)</td></tr>
     <tr><td>DMX output</td><td>Enttec Open DMX USB, one universe at 30 frames per second</td></tr>
-    <tr><td>Fixtures</td><td>Eliminator Mega Hex L Par in 17-channel mode, up to 16 lights</td></tr>
+    <tr><td>Fixtures</td><td>Up to 16 fixed colour lights of mixed types and 4 fog machines. Moving heads and lasers are not supported.</td></tr>
+    <tr><td>Music</td><td>Optional: any USB microphone, or a USB sound card fed from a mixer</td></tr>
     <tr><td>Control</td><td>iOS app over Bluetooth LE; web page over Wi-Fi or Ethernet</td></tr>
     <tr><td>Software</td><td>Raspberry Pi OS Lite (64-bit) with the controller preinstalled</td></tr>
-    <tr><td>Status</td><td>Working prototype. The iOS app is in testing and not yet on the App Store.</td></tr>
+    <tr><td>Licence</td><td>Open source (MIT). <a href="https://github.com/mnantel/dmxpi">Source on GitHub</a></td></tr>
+    <tr><td>Status</td><td>Working prototype, tested on one rig. The iOS app is not yet on the App Store; for now it is built from source.</td></tr>
   </table></div>
 </div></section>
 
