@@ -13,6 +13,11 @@ The signing key lives in keys/update.key and is created on first run. Its public
 only accepts updates signed with the key it was installed with.
 
 Runs on the stock macOS python3; also invoked by the Xcode build.
+
+  tools/build.py --committed    for a checkout without the signing key (GitHub's builds, or
+      anyone else's): signs nothing and changes nothing in the source tree. It checks that the
+      signed bundle committed under ios/DMXPi/Resources was built from this source and carries a
+      good signature for keys/update.pub, then copies it to dist/.
 """
 import gzip
 import hashlib
@@ -48,8 +53,8 @@ def load_key():
     return secret
 
 
-def make_bundle(version):
-    """A reproducible .tgz: same sources -> same bytes -> same signature."""
+def make_tar(version):
+    """The bundle before compression: the same sources always give the same bytes."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as tf:
         def add(name, data):
@@ -61,10 +66,42 @@ def make_bundle(version):
         for path in sorted(pkg.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts and path.name != ".DS_Store":
                 add("dmxpi/" + path.relative_to(pkg).as_posix(), path.read_bytes())
+    return raw.getvalue()
+
+
+def make_bundle(version):
+    """A reproducible .tgz: same sources -> same bytes -> same signature."""
     out = io.BytesIO()
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, filename="") as gz:
-        gz.write(raw.getvalue())
+        gz.write(make_tar(version))
     return out.getvalue()
+
+
+def use_committed(version):
+    """No signing key here: use the bundle the key's owner built and committed, after checking it."""
+    res = ROOT / "ios" / "DMXPi" / "Resources"
+    blob = (res / "controller.tgz").read_bytes()
+    meta = json.loads((res / "controller.json").read_text())
+    pub = (ROOT / "keys" / "update.pub").read_text().strip()
+    sha = hashlib.sha256(blob).digest()
+    problem = None
+    if meta.get("version") != version:
+        problem = "it is version %s but the source is %s" % (meta.get("version"), version)
+    elif gzip.decompress(blob) != make_tar(version):      # compare unpacked: zlib versions pack differently
+        problem = "it was not built from this source"
+    elif not ed25519.verify(bytes.fromhex(pub), MAGIC + sha, bytes.fromhex(meta["sig"])):
+        problem = "its signature does not match keys/update.pub"
+    if problem:
+        sys.exit("The committed controller bundle is out of date: %s.\n"
+                 "Whoever holds keys/update.key needs to run tools/build.py and commit the result." % problem)
+    dist = ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    for old in list(dist.glob("dmxpi-*.tgz")) + list(dist.glob("dmxpi-*.json")):
+        old.unlink()
+    (dist / ("dmxpi-%s.tgz" % version)).write_bytes(blob)
+    meta.pop("pub", None)
+    (dist / ("dmxpi-%s.json" % version)).write_text(json.dumps(meta, indent=1) + "\n")
+    print("dmxpi %s  %d bytes  sha256 %s  (committed bundle, signature good)" % (version, len(blob), sha.hex()[:16]))
 
 
 LIBRARY_MAGIC = b"dmxpi-library\0"
@@ -146,6 +183,8 @@ def write_if_changed(path, data):
 
 def main():
     version = re.search(r'"([^"]+)"', (ROOT / "pi" / "dmxpi" / "version.py").read_text()).group(1)
+    if sys.argv[1:] == ["--committed"]:
+        return use_committed(version)
     secret = load_key()
     blob = make_bundle(version)
     sha = hashlib.sha256(blob).digest()

@@ -1,0 +1,63 @@
+# Builds the ready-to-flash SD card image and attaches it to a GitHub release.
+#   git tag v1.3.2 && git push origin v1.3.2     -> a release with the image
+#   "Run workflow" on the Actions page           -> the image as a build artifact only
+# The image has no SSH access and no secrets: it carries the public half of the update key.
+name: Pi image
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm       # same processor family as the Pi, so no emulation
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          VER=$(sed -n 's/.*"\(.*\)".*/\1/p' pi/dmxpi/version.py)
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the source version $VER"; exit 1
+          fi
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+      - name: Build the image
+        run: tools/build_image.sh --no-ssh
+      - name: Compress
+        run: |
+          cd dist
+          sudo chown "$(id -u)" dmxpi-${{ steps.v.outputs.ver }}-pi.img
+          xz -T0 -6 dmxpi-${{ steps.v.outputs.ver }}-pi.img
+          sha256sum dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz | tee dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz.sha256
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with:
+          name: dmxpi-${{ steps.v.outputs.ver }}-pi-image
+          path: dist/dmxpi-*-pi.img.xz*
+          compression-level: 0
+          retention-days: 7
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Install
+
+          1. Download `dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz` below.
+          2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), pick **Choose OS > Use custom** and select the file (no need to unpack it).
+          3. Answer **No** when asked about OS customisation, and write it to an SD card of 8 GB or more.
+          4. Put the card in a Raspberry Pi 3 Model B, plug in the Enttec Open DMX USB adapter, then power.
+
+          The first start takes a couple of minutes. The controller then shows up in the app over Bluetooth as `DMXPi-xxxx`.
+
+          This image has no SSH access. Nothing on it is secret.
+          EOF
+          sed -i 's/^          //' notes.md
+          gh release create "$GITHUB_REF_NAME" dist/dmxpi-*-pi.img.xz dist/dmxpi-*-pi.img.xz.sha256 \
+            --title "DMXPi ${{ steps.v.outputs.ver }}" --notes-file notes.md --generate-notes

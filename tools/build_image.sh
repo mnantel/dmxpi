@@ -12,6 +12,10 @@
 #     --base FILE       use this Raspberry Pi OS .img or .img.xz instead of downloading
 #
 # Needs Docker running. The base OS (about 560 MB) is downloaded once into cache/.
+#
+# Without the signing key (keys/update.key) it uses the signed controller bundle committed
+# in the repository, so anyone can build the same image; that Pi then takes updates from
+# the app built by whoever holds the key.
 set -eu
 COUNTRY=CA
 NAME=dmxpi
@@ -39,7 +43,7 @@ fi
 cd "$(dirname "$0")/.."
 docker info >/dev/null 2>&1 || { echo "Docker is not running"; exit 1; }
 
-python3 tools/build.py
+if [ -f keys/update.key ]; then python3 tools/build.py; else python3 tools/build.py --committed; fi
 VER=$(sed -n 's/.*"\(.*\)".*/\1/p' pi/dmxpi/version.py)
 
 if [ -z "$BASE" ]; then

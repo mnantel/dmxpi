@@ -26,7 +26,9 @@ tests/            unit tests, and a D-Bus test of the Bluetooth service (Docker)
 
 ## Setting up a Pi
 
-**Flash the prebuilt image (no setup on the Pi at all):**
+**Flash the prebuilt image (no setup on the Pi at all).** Download
+`dmxpi-<version>-pi.img.xz` from the
+[latest release](https://github.com/mnantel/dmxpi/releases/latest), or build it yourself:
 
 ```
 tools/build_image.sh            # -> dist/dmxpi-<version>-pi.img   (needs Docker)
@@ -41,6 +43,12 @@ as `DMXPi-xxxx` and the lights come up warm white at 80%. Use the app to put it 
 
 Options: `--country XX` (Wi-Fi regulatory country, default CA), `--hostname NAME`
 (default `dmxpi`, so the web UI is `http://dmxpi.local/`), `--ssh-key FILE`, `--no-ssh`.
+
+Release images are built by GitHub (`.github/workflows/release.yml`) when a tag such as
+`v1.3.2` is pushed, with `--no-ssh`. GitHub does not have the signing key: it uses the
+signed bundle committed under `ios/DMXPi/Resources`, after `tools/build.py --committed`
+has checked that it matches the source and the public key. So run `tools/build.py` and
+commit before tagging.
 
 **Or install onto an already running Raspberry Pi OS** (Bookworm or later) over SSH:
 `tools/deploy.sh user@hostname.local`
