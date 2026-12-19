@@ -12,7 +12,7 @@ import threading
 from collections import deque
 
 from . import framing
-from .controller import SLOW
+from .controller import SLOW, Session
 
 SERVICE_UUID = "7a1c0001-5d0e-4b6f-9c3a-d1e2f3a4b5c6"
 RX_UUID = "7a1c0002-5d0e-4b6f-9c3a-d1e2f3a4b5c6"
@@ -211,6 +211,8 @@ if AVAILABLE:
             self.dirty = False
             self.mtu = 23
             self.decoders = {}       # device path -> Decoder
+            self.sessions = {}       # device path -> Session (who has entered the PIN)
+            self.ctl.on_pin_change = self._pin_changed
             self.queue = deque()     # notification payloads waiting to go out
             self.pumping = False
             self.progress_at = 0
@@ -305,14 +307,21 @@ if AVAILABLE:
             self.greeted = False
             self.queue.clear()
             self.decoders.clear()
+            self.sessions.clear()
             if not on:
                 self.ctl.updater.abort()
+
+        def _pin_changed(self):
+            # the session that set the PIN was re-granted by the controller; the rest start over
+            for s in list(self.sessions.values()):
+                s.authed = False
 
         def mark_dirty(self):
             self.dirty = True
 
         def push_state(self):
-            if self.dirty and self.notifying and self.greeted and len(self.queue) < 8:
+            unlocked = self.ctl.cfg["pin"] is None or any(s.authed for s in self.sessions.values())
+            if self.dirty and self.notifying and self.greeted and unlocked and len(self.queue) < 8:
                 self.dirty = False
                 self.send_json({"ev": "state", "state": self.ctl.state()})
             return True
@@ -326,6 +335,9 @@ if AVAILABLE:
             dec = self.decoders.get(dev)
             if dec is None:
                 dec = self.decoders[dev] = framing.Decoder()
+            sess = self.sessions.get(dev)
+            if sess is None:
+                sess = self.sessions[dev] = Session()
             for kind, body in dec.feed(data):
                 if kind == framing.JSON:
                     try:
@@ -337,10 +349,12 @@ if AVAILABLE:
                     if msg.get("op") == "hello":
                         self.greeted = True
                     if msg.get("op") in SLOW:
-                        threading.Thread(target=lambda m=msg: self.post(self.ctl.handle(m)), daemon=True).start()
+                        threading.Thread(target=lambda m=msg: self.post(self.ctl.handle(m, sess)), daemon=True).start()
                     else:
-                        self.send_json(self.ctl.handle(msg))
+                        self.send_json(self.ctl.handle(msg, sess))
                 elif kind == framing.BIN:
+                    if self.ctl.cfg["pin"] and not sess.authed:
+                        continue
                     try:
                         got = self.ctl.updater.write(body)
                     except Exception as e:

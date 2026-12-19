@@ -67,6 +67,43 @@ not exist in the simulator, so it only shows "No Bluetooth" there.
 Every Xcode build runs `tools/build.py`, so the app always carries the current controller
 build. When the connected Pi runs something older, Setup shows **Update available**.
 
+## PIN lock
+
+Setup > Security sets a PIN. After that every phone and browser has to enter it once (it is
+remembered per controller) before any command is accepted, over Bluetooth and over the
+network alike. The PIN itself is never sent or stored: clients send
+`HMAC-SHA256(PBKDF2(PIN, salt), nonce)` in answer to a challenge from `hello`, and five
+wrong answers start a growing delay.
+
+Forgotten PIN: put the SD card in a computer, create an empty file named `dmxpi-reset-pin`
+on its boot partition (the one that shows up on any computer), and start the Pi again.
+`tools/push.sh` needs `DMXPI_TOKEN` when a PIN is set; `tools/deploy.sh` does not.
+
+## Fixture types
+
+Each light has a type, chosen in Setup > Lights and fog. A type is a small piece of data
+saying what each DMX channel does (see `pi/dmxpi/profiles.py` for the format and the
+built-in types: the Mega Hex L Par, generic RGB, RGBW, RGBA, RGBWA+UV, dimmer + RGB, and a
+single dimmer). Scenes and colours are worked out once and translated for each type: a
+light without amber gets amber mixed from red and green, a light without a dimmer channel
+is dimmed through its colours, and a light without a strobe channel blinks.
+
+Types that are not built in can be stored on a controller with the `type.put` command
+(up to 64). That is the hook for a shared fixture library served to the app; the library
+itself does not exist yet.
+
+Fog machines are added on the same screen (up to 4). With one set up, a Fog card appears
+with a "Fog now" button, an output level, and a timer (a puff of 2 to 20 seconds every 1 to
+15 minutes, running only while the lights are on).
+
+## Following the music
+
+Plug in any USB microphone, or a USB sound card fed from a mixer's line output, and a
+"Follow the music" switch appears on the Scenes tab. Beats push the running scene forward
+and pulse the brightness; in silence the lights carry on as normal. Nothing needs
+configuring, and the microphone can be plugged in or pulled out at any time. Try it without
+hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
+
 ## Updates
 
 The app (or `tools/push.sh host`) sends a `.tgz` of `pi/dmxpi/` signed with
@@ -104,10 +141,12 @@ from `…0003`, carrying frames `[kind][3-byte length][body]` (kind 1 JSON, 2 up
 
 ## Known limits
 
-- Nothing is password protected: anyone on the same network, or in Bluetooth range with
-  the app, can control the lights and change the Pi's Wi-Fi. Update bundles are the
-  exception (they must be signed). A Wi-Fi password sent from the app travels over an
-  unpaired Bluetooth link.
+- Without a PIN, anyone on the same network, or in Bluetooth range with the app, can
+  control the lights and change the Pi's Wi-Fi. Set one in Setup > Security.
+- The PIN keeps casual users out. It is not encryption: the Bluetooth link is unpaired and
+  the web UI is plain http, so someone recording the radio or the network can still see a
+  Wi-Fi password as it is sent, and can try to guess a short PIN from a recorded unlock.
+  Use a long PIN where that matters.
 - One fixture type (Mega Hex L Par, 17 channels), up to 16 fixtures.
 
 ## Licence

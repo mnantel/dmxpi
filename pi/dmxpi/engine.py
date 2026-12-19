@@ -1,15 +1,14 @@
 """Render loop: turns the controller's settings into a DMX universe ~30 times a second.
 
-Fixture profile: Eliminator Mega Hex L Par in 17-channel mode:
-  1-6 red green blue lime amber uv | 7 colour macro | 8 colour temp | 9 white preset
-  10 shutter/strobe | 11 dimmer | 12 dimmer fine | 13 program | 14 speed | 15 fade
-  16 dimmer mode | 17 dimmer curve
+Scenes and colours are worked out as a six-colour mix, a strobe rate and a brightness per
+light; each light's definition (profiles.py) turns that into its own channels.
 """
 import math
 import random
 import threading
 import time
 
+from . import profiles
 from . import scenes as SC
 
 FPS = 30
@@ -36,11 +35,16 @@ def display_rgb(col):
 
 
 class Engine:
-    def __init__(self, settings, dmx, lock, on_shuffle=None):
+    def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
         self.s = settings          # the controller's live settings dict
         self.dmx = dmx
         self.lock = lock           # the controller's lock; guards settings
         self.on_shuffle = on_shuffle
+        self.audio = audio         # optional microphone listener
+        self.music = 0.0           # how much the music is steering right now, 0..1
+        self.beats = 0
+        self.push = 0.0            # scene time still to be added for recent beats
+        self.warp = 0.0
         self.rng = random.Random()
         self.scene = None
         self.t0 = 0.0
@@ -54,6 +58,12 @@ class Engine:
         self.identify = {}         # fixture index -> end time
         self.running = False
         self.thread = None
+        self.rig_key = None        # the fixture setup the rig below was built for
+        self.lights, self.fog = [], []
+        self.fog_until = 0.0       # end of a manual burst
+        self.fog_req = None
+        self.fog_t0 = None         # start of the automatic cycle
+        self.fogging = False
 
     def start(self):
         self.running = True
@@ -67,6 +77,9 @@ class Engine:
 
     def flash(self, index, seconds=2.5):
         self.identify[index] = time.monotonic() + seconds
+
+    def fog_burst(self, seconds):
+        self.fog_req = seconds     # picked up by the render loop, which owns the clock
 
     def preview(self):
         """[[r, g, b, strobing]] per fixture, 0..255, as currently output."""
@@ -90,6 +103,20 @@ class Engine:
         with self.lock:
             s = self.s
             n = len(s["fixtures"])
+            # music: beats push scenes forward and pulse the brightness
+            gain = 1.0
+            au = self.audio
+            want = 1.0 if au and s.get("music") and au.active(now) else 0.0
+            self.music += (want - self.music) * (1 - math.exp(-dt / .4))
+            if au and self.music > .01:
+                if au.beats != self.beats:
+                    self.beats = au.beats
+                    self.push = min(self.push + .22, .6)
+                step = min(self.push, dt * 2.5)
+                self.push -= step
+                self.warp += step * self.music
+                env = max(au.pulse(now), .7 * au.level)
+                gain = 1 - self.music * (.7 - .7 * env)
             source = (s["mode"], s["scene"] if s["mode"] == "scene" else None, n)
             if source != self.source:
                 self.blend = (list(self.shown), now) if len(self.shown) == n and self.source else None
@@ -97,6 +124,7 @@ class Engine:
                 if s["mode"] == "scene":
                     self.scene = SC.SCENE_BY_KEY[s["scene"]](n, self.rng)
                     self.t0 = now
+                    self.warp = 0.0
                 else:
                     self.scene = None
             if s["mode"] == "scene":
@@ -109,7 +137,7 @@ class Engine:
                     if shuffled:
                         s["scene"] = shuffled  # picked up as a source change on the next tick
                 try:
-                    frame = self.scene.frame(now - self.t0, s["speed"])
+                    frame = self.scene.frame(now - self.t0 + self.warp, s["speed"])
                 except Exception as e:
                     print("scene error:", s["scene"], e, flush=True)
                     frame = [(SC.BLACK, None)] * n
@@ -121,7 +149,16 @@ class Engine:
                     a = 1 - math.exp(-dt / .08)
                     frame = [(SC.lerp(old, c, a), sh) for old, (c, sh) in zip(self.shown, frame)]
             target = s["master"] if s["on"] else 0.0
-            fixtures = list(s["fixtures"])
+            key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
+            if key != self.rig_key:
+                self.rig_key = key
+                self.lights, self.fog = profiles.rig(s)
+            fog_level, every, length = s.get("fog_level", 0.0), s.get("fog_every", 0), s.get("fog_for", 0)
+            if not (every and s["on"]):
+                self.fog_t0 = None              # the timer only runs while the lights are on
+            elif self.fog_t0 is None:
+                self.fog_t0 = now - length      # switched on: wait one interval before the first puff
+            auto = self.fog_t0 is not None and (now - self.fog_t0) % every < length
 
         if self.blend:
             old, t0 = self.blend
@@ -139,20 +176,24 @@ class Engine:
 
         buf = bytearray(512)
         out = []
-        for i, (addr, (col, sh)) in enumerate(zip(fixtures, frame)):
-            dim = self.master
+        for i, ((addr, prof), (col, sh)) in enumerate(zip(self.lights, frame)):
+            dim = self.master * gain
             until = self.identify.get(i)
             if until is not None:
                 if now >= until:
                     del self.identify[i]
                 else:
                     col, sh, dim = (SC.WHITE if int(now * 4) % 2 == 0 else SC.BLACK), None, max(dim, .6)
-            vals = [round(min(max(c, 0.0), 1.0) * 255) for c in col]
-            #        macro ctemp wpre shutter                                 dimmer           fine prog spd fade dmode curve
-            vals += [0, 0, 0, SHUTTER_OPEN if sh is None else sh, round(dim * 255), 0, 0, 0, 0, 0, 0]
-            buf[addr - 1:addr - 1 + CHANNELS] = bytes(vals)
+            rate = None if sh is None else (sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW)
+            buf[addr - 1:addr - 1 + prof.n] = prof.light(col, rate, dim, now)
             out.append((col, sh, dim))
         self.out = out
+        req, self.fog_req = self.fog_req, None
+        if req is not None:
+            self.fog_until = now + req
+        self.fogging = bool(self.fog) and fog_level > 0 and (auto or now < self.fog_until)
+        for addr, prof in self.fog:
+            buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
         self.dmx.set_universe(buf)
         if shuffled and self.on_shuffle:
             self.on_shuffle()

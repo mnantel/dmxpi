@@ -6,6 +6,7 @@ the part of BlueZ (adapter + GATT/advertising managers), then acts as a phone: w
 framed commands to RX and reassembles TX notifications. It cannot cover the radio itself.
 """
 import hashlib
+import hmac
 import json
 import os
 import queue
@@ -116,15 +117,15 @@ class Phone:
             for f in self.dec.feed(data):
                 self.frames.put(f)
 
-    def write(self, kind, body):
+    def write(self, kind, body, device=DEVICE):
         data = framing.encode(kind, body)
         size = self.mtu - 3
         for i in range(0, len(data), size):
             self.rx.WriteValue(dbus.Array([dbus.Byte(b) for b in data[i:i + size]], signature="y"),
-                               {"mtu": dbus.UInt16(self.mtu), "device": dbus.ObjectPath(DEVICE), "type": "command"})
+                               {"mtu": dbus.UInt16(self.mtu), "device": dbus.ObjectPath(device), "type": "command"})
 
-    def cmd(self, **m):
-        self.write(framing.JSON, json.dumps(m).encode())
+    def cmd(self, _dev=DEVICE, **m):
+        self.write(framing.JSON, json.dumps(m).encode(), _dev)
 
     def expect(self, pred, timeout=10):
         end = time.monotonic() + timeout
@@ -178,6 +179,26 @@ def scenario(bus, base, result):
             assert time.monotonic() < end, "advertisement was not re-registered with the new name"
             time.sleep(0.1)
         print("rename re-advertises ok")
+
+        # PIN: the phone that sets it stays in; a second phone is locked out until it proves the PIN
+        other = DEVICE + "_2"
+        salt = os.urandom(16)
+        key = hashlib.pbkdf2_hmac("sha256", b"2468", salt, hello["iters"])
+        phone.cmd(op="pin.set", id="p1", salt=salt.hex(), key=key.hex())
+        assert phone.expect(lambda m: m.get("id") == "p1")["ok"]
+        phone.cmd(other, op="set", id="p2", on=False)
+        assert phone.expect(lambda m: m.get("id") == "p2") == {"ok": False, "err": "locked", "locked": True, "id": "p2"}
+        phone.cmd(other, op="hello", id="p3")
+        h2 = phone.expect(lambda m: m.get("id") == "p3")
+        assert h2["locked"] and "state" not in h2
+        their = hashlib.pbkdf2_hmac("sha256", b"2468", bytes.fromhex(h2["salt"]), h2["iters"])
+        phone.cmd(other, op="auth", id="p4", nonce=h2["nonce"], proof=hmac.new(their, bytes.fromhex(h2["nonce"]), "sha256").hexdigest())
+        assert phone.expect(lambda m: m.get("id") == "p4")["ok"]
+        phone.cmd(other, op="set", id="p5", on=False)
+        assert phone.expect(lambda m: m.get("id") == "p5")["ok"]
+        phone.cmd(op="get", id="p6")   # the phone that set the PIN was never locked out
+        assert phone.expect(lambda m: m.get("id") == "p6")["state"]["pin"] is True
+        print("PIN lock over Bluetooth ok")
 
         blob = build.make_bundle("9.9.9")
         secret = bytes(range(32))

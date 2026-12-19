@@ -17,7 +17,7 @@ TGZ=$(ls "$SRC"/dmxpi-*.tgz | head -n 1)
 echo "== packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q python3-venv python3-dbus python3-gi libusb-1.0-0 bluez rfkill
+apt-get install -y -q python3-venv python3-dbus python3-gi libusb-1.0-0 bluez rfkill iw alsa-utils
 
 if [ -z "$IMAGE" ] && ! systemctl is-active -q NetworkManager; then
   echo "!! NetworkManager is not running: Wi-Fi setup from the app will not work."

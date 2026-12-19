@@ -120,6 +120,11 @@ class Net:
                 msg = "network not found"
             raise NetError(msg)
 
+    def set_country(self, cc):
+        rc, _, err = _run(["iw", "reg", "set", cc], 5)
+        if rc != 0:
+            raise NetError(_clean(err) or "could not set the Wi-Fi country")
+
     def forget(self, name):
         rc, _, err = _run(["nmcli", "connection", "delete", "id", name], 10)
         if rc != 0:
@@ -168,6 +173,9 @@ class FakeNet:
         self.ssid = ssid
         if ssid not in self.known:
             self.known.append(ssid)
+
+    def set_country(self, cc):
+        self.country = cc
 
     def forget(self, name):
         if name in self.known:

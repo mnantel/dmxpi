@@ -8,6 +8,6 @@ cd "$(dirname "$0")/.."
 python3 tools/build.py
 TGZ=$(ls dist/dmxpi-*.tgz)
 SIG=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sig"])' "${TGZ%.tgz}.json")
-curl -sS --max-time 120 -H 'Content-Type: application/octet-stream' -H "X-Dmxpi-Sig: $SIG" \
+curl -sS --max-time 120 -H 'Content-Type: application/octet-stream' -H "X-Dmxpi-Sig: $SIG" -H "X-Dmxpi-Token: ${DMXPI_TOKEN:-}" \
   --data-binary "@$TGZ" "http://$HOST/api/update"
 echo

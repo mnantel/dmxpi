@@ -54,6 +54,9 @@ def make_server(controller, port):
                     rev = int(parse_qs(u.query).get("rev", ["-1"])[0])
                 except ValueError:
                     rev = -1
+                token = self.headers.get("X-Dmxpi-Token", "")
+                if not controller.session_for(token).authed:
+                    return self._json({"ok": False, "err": "locked", "locked": True}, 401)
                 self._json(controller.wait_state(rev, 25))
             else:
                 self._json({"ok": False, "err": "not found"}, 404)
@@ -73,13 +76,16 @@ def make_server(controller, port):
                     msg = json.loads(body)
                 except ValueError:
                     return self._json({"ok": False, "err": "bad JSON"}, 400)
-                self._json(controller.handle(msg))
+                token = msg.get("token") if isinstance(msg, dict) else None
+                self._json(controller.handle(msg, controller.session_for(token)))
             elif u.path == "/api/update":
                 body = self._body(MAX_BUNDLE)
                 if body is None:
                     return
                 if ctype != "application/octet-stream":
                     return self._json({"ok": False, "err": "send application/octet-stream"}, 415)
+                if not controller.session_for(self.headers.get("X-Dmxpi-Token", "")).authed:
+                    return self._json({"ok": False, "err": "locked", "locked": True}, 401)
                 try:
                     res = controller.updater.install_blob(body, self.headers.get("X-Dmxpi-Sig", ""))
                     self._json(dict(controller.finish_update(res), ok=True))

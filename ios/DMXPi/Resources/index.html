@@ -98,6 +98,11 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6p
 .fx:first-of-type { border-top: 0; }
 .fx span { flex: 1; font-size: 15px; }
 .fx input { width: 76px; padding: 9px; text-align: center; margin: 0; }
+.fx { flex-wrap: wrap; padding-top: 6px; }
+.fx select { flex: 1 1 calc(100% - 110px); min-width: 0; margin: 0 0 10px; padding: 9px; }
+.fx small { width: 92px; margin-bottom: 10px; text-align: right; font-size: 12px; color: var(--dim); white-space: nowrap; }
+select.field { -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 14px; padding-right: 30px; text-overflow: ellipsis;
+  background: #0f0f14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239494a0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center / 11px; }
 progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
 
 /* ---- tab bar */
@@ -125,7 +130,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 #sheet { width: 100%; max-width: 560px; max-height: 86%; overflow-y: auto; background: var(--card); border-radius: 20px 20px 0 0;
   padding: 18px 18px calc(var(--bottom) + 18px); }
 #sheet h3 { margin: 0 0 4px; font-size: 18px; } #sheet p { color: var(--dim); font-size: 14px; margin: 6px 0; }
-#sheet .err { color: var(--bad); }
+#sheet .err, #cover .err { color: var(--bad); }
 .net { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; border-top: 1px solid var(--line); text-align: left; }
 .net span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .net small { color: var(--dim); font-size: 12px; flex: none; }
@@ -150,6 +155,14 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 </div>
 
 <main>
+  <div class="card" id="fog-card" style="display:none"><h2>Fog</h2>
+    <button class="btn primary" id="fog-now" style="margin-top:0">Fog now</button>
+    <div class="slide"><label>Output</label><input id="fog-level" type="range" min="0" max="100" step="1"><output id="fog-level-out"></output></div>
+    <div class="row"><span>Automatic</span><select class="field" id="fog-every" style="width:auto;margin:0">
+      <option value="0">Off</option><option value="60">Every minute</option><option value="120">Every 2 minutes</option><option value="300">Every 5 minutes</option><option value="600">Every 10 minutes</option><option value="900">Every 15 minutes</option></select></div>
+    <div class="row"><span>Each puff lasts</span><select class="field" id="fog-for" style="width:auto;margin:0">
+      <option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option></select></div>
+  </div>
   <section class="view" id="v-color">
     <div class="card">
       <div class="targets"><span id="target-text">All lights</span><button class="pill" id="all" style="margin-left:auto">Select all</button></div>
@@ -166,6 +179,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
     <div class="card">
       <div class="slide"><label>Energy</label><input id="speed" type="range" min="0" max="100" step="1"><output id="speed-out"></output></div>
       <div class="row" style="border-top:0"><span>Shuffle scenes in this group</span><button class="switch" id="shuffle" aria-label="Shuffle"></button></div>
+      <div class="row" id="music-row" style="display:none"><span>Follow the music</span><button class="switch" id="music" aria-label="Follow the music"></button></div>
     </div>
     <div id="scene-groups"></div>
   </section>
@@ -177,18 +191,26 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="row"><span>Wi-Fi</span><span class="val" id="s-wifi"></span></div>
       <div class="row"><span>Address</span><span class="val" id="s-ip"></span></div>
       <div class="row"><span>Version</span><span class="val" id="s-ver"></span></div>
+      <div class="row"><span>Microphone</span><span class="val" id="s-mic"></span></div>
       <div class="row" id="s-ssh-row" style="display:none"><span>Debug</span><span class="val" id="s-ssh"></span></div>
       <button class="btn" id="wifi-btn">Wi-Fi settings…</button>
     </div>
-    <div class="card"><h2>Lights</h2>
+    <div class="card"><h2>Lights and fog</h2>
       <div id="fx"></div>
-      <p class="hint">Mega Hex L Par in 17-channel mode. Set the same start address in each fixture's menu; addresses must be at least 17 apart.</p>
-      <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-del">Remove last</button></div>
+      <p class="hint">Pick each fixture's type, and give it the start address set in its own menu. Every fixture needs its own block of channels.</p>
+      <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-del">Remove last light</button></div>
+      <button class="btn" id="fog-add">Add fog machine</button>
       <button class="btn primary" id="fx-save" disabled>Save addresses</button>
     </div>
     <div class="card"><h2>Name</h2>
       <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
       <button class="btn" id="name-save">Rename</button>
+    </div>
+    <div class="card"><h2>Security</h2>
+      <div class="row"><span>PIN lock</span><span class="val" id="s-pin"></span></div>
+      <p class="hint">With a PIN set, phones and browsers must enter it once before they can control this controller.</p>
+      <button class="btn" id="pin-set">Set a PIN…</button>
+      <button class="btn" id="pin-clear" style="display:none">Remove PIN</button>
     </div>
     <div class="card"><h2>System</h2>
       <button class="btn" id="sys-switch" style="display:none;margin-top:0">Switch controller…</button>
@@ -235,6 +257,8 @@ let view = 'color';
 let sel = new Set();     // selected fixture indexes; empty = all
 let fxDraft = null;      // edited addresses, while unsaved
 let upd = null;          // update progress from the app
+let token = '';          // proof to the controller that this page knows the PIN (web only)
+let lock = null;         // PIN prompt on screen: {name, msg, busy, resolve, reject}
 
 // ---------------------------------------------------------------- helpers
 function h(tag, attrs, ...kids) {
@@ -288,6 +312,96 @@ function confirmSheet(title, text, label, fn, danger) {
     h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
 }
 
+// ---------------------------------------------------------------- PIN
+// SHA-256, HMAC and PBKDF2 written out here because browsers only offer their own on
+// https pages, and the controller is reached over plain http or Bluetooth.
+const sha = (() => {
+  const root = (n, k) => { let lo = 0n, hi = 1n << 40n; while (lo < hi) { const m = (lo + hi + 1n) >> 1n; if (m ** k <= n) lo = m; else hi = m - 1n; } return lo; };
+  const K = new Int32Array(64), H0 = new Int32Array(8), W = new Int32Array(64);
+  for (let n = 2, i = 0; i < 64; n++) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (i < 8) H0[i] = Number(root(BigInt(n) << 64n, 2n) & 0xffffffffn) | 0;
+    K[i++] = Number(root(BigInt(n) << 96n, 3n) & 0xffffffffn) | 0;
+  }
+  function block(st, b, o) {
+    for (let i = 0; i < 16; i++, o += 4) W[i] = b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3];
+    for (let i = 16; i < 64; i++) {
+      const x = W[i - 15], y = W[i - 2];
+      W[i] = (W[i - 16] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) + W[i - 7] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10))) | 0;
+    }
+    let a = st[0], b2 = st[1], c = st[2], d = st[3], e = st[4], f = st[5], g = st[6], hh = st[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = (((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + ((a & b2) ^ (a & c) ^ (b2 & c))) | 0;
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b2; b2 = a; a = (t1 + t2) | 0;
+    }
+    st[0] += a; st[1] += b2; st[2] += c; st[3] += d; st[4] += e; st[5] += f; st[6] += g; st[7] += hh;
+  }
+  function hash(...parts) {
+    const len = parts.reduce((n, p) => n + p.length, 0);
+    const buf = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+    let o = 0;
+    for (const p of parts) { buf.set(p, o); o += p.length; }
+    buf[len] = 0x80;
+    new DataView(buf.buffer).setUint32(buf.length - 4, len * 8);
+    const st = H0.slice();
+    for (o = 0; o < buf.length; o += 64) block(st, buf, o);
+    const out = new Uint8Array(32), dv = new DataView(out.buffer);
+    st.forEach((v, i) => dv.setInt32(i * 4, v));
+    return out;
+  }
+  function hmac(key, ...msg) {
+    if (key.length > 64) key = hash(key);
+    const ip = new Uint8Array(64).fill(0x36), op = new Uint8Array(64).fill(0x5c);
+    key.forEach((v, i) => { ip[i] ^= v; op[i] ^= v; });
+    return hash(op, hash(ip, ...msg));
+  }
+  function pbkdf2(pass, salt, iters) {   // one 32-byte block
+    let u = hmac(pass, salt, new Uint8Array([0, 0, 0, 1]));
+    const out = u.slice();
+    for (let i = 1; i < iters; i++) { u = hmac(pass, u); for (let j = 0; j < 32; j++) out[j] ^= u[j]; }
+    return out;
+  }
+  return { hash, hmac, pbkdf2 };
+})();
+const hex = b => Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+const unhex = s => new Uint8Array((s.match(/../g) || []).map(v => parseInt(v, 16)));
+const pinKey = (pin, salt, iters) => hex(sha.pbkdf2(new TextEncoder().encode(pin), unhex(salt), iters));
+const keep = {   // remembered per controller, so the PIN is typed once per phone or browser
+  get(id) { try { return localStorage.getItem('dmxpi-key-' + id); } catch (e) { return null; } },
+  set(id, v) { try { v ? localStorage.setItem('dmxpi-key-' + id, v) : localStorage.removeItem('dmxpi-key-' + id); } catch (e) { /* private mode */ } },
+};
+const askPin = (name, msg) => new Promise((resolve, reject) => { lock = { name, msg, resolve, reject }; renderLink(); });
+
+async function unlock(r) {
+  let key = keep.get(r.id), msg = '';
+  while (r.locked) {
+    if (!key) {
+      const pin = await askPin(r.name, msg);
+      lock = { name: r.name, busy: true };
+      renderLink();
+      await sleep(40);                       // let the spinner paint before the sums
+      key = pinKey(pin, r.salt, r.iters);
+      r = await send({ op: 'hello' });       // a fresh challenge: the first may have expired
+      if (!r.locked) break;
+    }
+    const a = await raw({ op: 'auth', nonce: r.nonce, proof: hex(sha.hmac(unhex(key), unhex(r.nonce))) }, 8000);
+    if (a.ok) { keep.set(r.id, key); token = a.token || ''; }
+    else {
+      const wrong = a.err === 'wrong PIN';
+      msg = wrong && keep.get(r.id) === key ? 'The PIN was changed. Enter the new one.' : wrong ? 'Wrong PIN. Try again.' : a.err || 'Could not unlock';
+      if (wrong) keep.set(r.id, null);
+      key = null;
+    }
+    r = await send({ op: 'hello' });
+  }
+  lock = null;
+  renderLink();
+  return r;
+}
+
 // ---------------------------------------------------------------- transport
 const pending = new Map();
 let seq = 0, misses = 0;   // misses: commands in a row that got no reply
@@ -308,14 +422,21 @@ function raw(body, timeout) {
   }
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), timeout);
-  return fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal })
+  return fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token }, body)), signal: ac.signal })
     .then(r => r.json(), () => { throw new Error('Controller not reachable'); })
     .finally(() => clearTimeout(t));
 }
 async function send(body, timeout = 8000) {
   const r = await raw(body, timeout);
+  if (r.locked && !r.ok) { relock(); throw new Error('Enter the PIN'); }
   if (!r.ok) throw new Error(r.err || 'Failed');
   return r;
+}
+let pollAbort = null, greeting = false;
+function relock() {   // the controller wants the PIN (again): go back through hello
+  if (lock || greeting) return;
+  if (NATIVE) hello().catch(() => {});
+  else if (pollAbort) pollAbort.abort();
 }
 const fail = e => toast(e.message || String(e));
 
@@ -347,16 +468,22 @@ function applyState(st) {
     if (S && touched[k] > now) st[k] = S[k]; else delete touched[k];
   }
   S = st;
+  S.profiles = S.profiles || []; S.fog = S.fog || [];   // absent on controllers older than 1.2
   if (S.colors.length !== S.fixtures.length) S.colors = S.fixtures.map((_, i) => S.colors[i] || [0, 0, 0, 0, 0, 0]);
   if (sel.size && [...sel].some(i => i >= S.fixtures.length)) sel = new Set();
   render();
 }
 
 async function hello() {
-  const r = await send({ op: 'hello' });
-  INFO = r;
-  buildScenes();
-  applyState(r.state);
+  if (greeting) throw new Error('busy');
+  greeting = true;
+  try {
+    let r = await send({ op: 'hello' });
+    if (r.locked) r = await unlock(r);
+    INFO = r;
+    buildScenes();
+    applyState(r.state);
+  } finally { greeting = false; }
 }
 
 function setLink(state, name) {
@@ -367,6 +494,7 @@ function setLink(state, name) {
     for (const p of pending.values()) { clearTimeout(p.t); p.res({ ok: false, err: 'Connection lost' }); }
     pending.clear();
     inflight = false; patch = null;
+    if (lock) { const l = lock; lock = null; l.reject && l.reject(new Error('Connection lost')); }
   }
   renderLink();
 }
@@ -401,9 +529,9 @@ if (NATIVE) {
     for (;;) {
       try {
         if (link !== 'connected') { await hello(); setLink('connected'); }
-        const ac = new AbortController();
+        const ac = pollAbort = new AbortController();
         const t = setTimeout(() => ac.abort(), 40000);
-        const r = await fetch('/api/state?rev=' + S.rev, { signal: ac.signal }).finally(() => clearTimeout(t));
+        const r = await fetch('/api/state?rev=' + S.rev, { headers: { 'X-Dmxpi-Token': token }, signal: ac.signal }).finally(() => clearTimeout(t));
         if (!r.ok) throw new Error('bad reply');
         const st = await r.json();
         if (st.version !== INFO.version) { location.reload(); return; }   // the controller was updated: load its new UI
@@ -417,21 +545,38 @@ if (NATIVE) {
 }
 
 // live picture of what the lights are doing
-let previewBusy = false;
+let previewBusy = false, fogging = false;
 setInterval(async () => {
-  if (previewBusy || link !== 'connected' || !S || document.hidden) return;
+  if (previewBusy || link !== 'connected' || !S || lock || greeting || document.hidden) return;
   previewBusy = true;
-  try { paintStage((await send({ op: 'preview' }, 2500)).px); } catch (e) { /* next tick */ }
+  try {
+    const r = await send({ op: 'preview' }, 2500);
+    paintStage(r.px);
+    fogging = !!r.fog;
+    $('#fog-now').textContent = fogging ? 'Fogging… tap to stop' : 'Fog now';
+  } catch (e) { /* next tick */ }
   previewBusy = false;
 }, NATIVE ? 330 : 220);
 
 // ---------------------------------------------------------------- render
 function renderLink() {
   const cover = $('#cover');
-  $('#banner').classList.toggle('show', !NATIVE && link !== 'connected' && !!S);
-  if (link === 'connected' || (!NATIVE && S)) { cover.classList.remove('show'); return; }
+  $('#banner').classList.toggle('show', !NATIVE && link !== 'connected' && !!S && !lock);
+  if (!lock && (link === 'connected' || (!NATIVE && S))) { cover.classList.remove('show'); return; }
   const kids = [];
-  if (!NATIVE) kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Connecting…'), h('p', null, 'Reaching the controller.'));
+  if (lock && lock.busy) kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Unlocking…'), h('p', null, lock.name));
+  else if (lock) {
+    const pin = h('input', { class: 'field', type: 'password', placeholder: 'PIN', maxlength: 32, autocomplete: 'off', autocapitalize: 'none', style: 'max-width:240px;text-align:center' });
+    const go = () => { if (pin.value.length >= 4 && lock && lock.resolve) lock.resolve(pin.value); };
+    pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    kids.push(h('h2', null, 'Enter PIN'), h('p', null, lock.name + ' is locked.'), pin,
+      lock.msg && h('p', { class: 'err', style: 'margin-top:10px' }, lock.msg),
+      h('button', { class: 'btn primary', style: 'max-width:240px', onclick: go }, 'Unlock'),
+      NATIVE && h('button', { class: 'btn', style: 'max-width:240px', onclick: () => NATIVE.postMessage({ t: 'forget' }) }, 'Choose another'),
+      h('p', { class: 'hint', style: 'margin-top:22px' }, 'Forgotten it? Put the Pi\u2019s SD card in a computer, add an empty file named dmxpi-reset-pin to it, and start the Pi again.'));
+    setTimeout(() => pin.focus(), 50);
+  }
+  else if (!NATIVE) kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Connecting…'), h('p', null, 'Reaching the controller.'));
   else if (link === 'off') kids.push(h('h2', null, 'Bluetooth is off'), h('p', null, 'Turn on Bluetooth to reach your controller.'));
   else if (link === 'unauthorized') kids.push(h('h2', null, 'Bluetooth not allowed'), h('p', null, 'Allow Bluetooth for DMXPi in the Settings app.'));
   else if (link === 'unsupported') kids.push(h('h2', null, 'No Bluetooth'), h('p', null, 'This device has no Bluetooth LE.'));
@@ -443,7 +588,7 @@ function renderLink() {
       h('p', null, 'Power the Pi and stay within a few metres.'),
       h('div', { class: 'list' }, devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) }, d.name || 'Controller'))));
   }
-  cover.replaceChildren(...kids);
+  cover.replaceChildren(...kids.filter(Boolean));
   cover.classList.add('show');
 }
 
@@ -481,6 +626,11 @@ function render() {
     : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
   $('#power').classList.toggle('on', S.on);
   slider('master', pct(S.master), pct(S.master) + '%');
+  $('#fog-card').style.display = S.fog.length && view !== 'setup' ? '' : 'none';
+  if (S.fog.length) {
+    slider('fog-level', pct(S.fog_level), pct(S.fog_level) + '%');
+    for (const k of ['every', 'for']) { const el = $('#fog-' + k); if (document.activeElement !== el) el.value = String(S['fog_' + k]); }
+  }
 
   const stage = $('#stage'), n = S.fixtures.length;
   if (stage.children.length !== n) {
@@ -499,6 +649,8 @@ function render() {
   // scenes view
   slider('speed', pct(S.speed), pct(S.speed) + '%');
   $('#shuffle').classList.toggle('on', S.shuffle);
+  $('#music-row').style.display = S.mic === 'ok' ? '' : 'none';
+  $('#music').classList.toggle('on', !!S.music);
   for (const el of document.querySelectorAll('.scene')) el.classList.toggle('on', S.mode === 'scene' && el.dataset.key === S.scene);
 
   for (const b of document.querySelectorAll('nav button')) {
@@ -531,15 +683,19 @@ function renderSetup() {
     return h('div', null, NATIVE ? h('a', { href: '#', onclick: e => { e.preventDefault(); NATIVE.postMessage({ t: 'open', url }); } }, ip) : ip);
   }) : ['—']));
   $('#s-ver').textContent = S.version;
+  $('#s-mic').textContent = S.mic === 'ok' ? (S.music ? 'Following the music' : 'Plugged in') : 'Not plugged in';
   const ssh = INFO && INFO.ssh;
   $('#s-ssh-row').style.display = ssh ? '' : 'none';
   if (ssh) $('#s-ssh').textContent = 'ssh ' + ssh + '@' + (ips[0] || net.host || 'the Pi');
   $('#sys-switch').style.display = NATIVE ? '' : 'none';
+  $('#s-pin').textContent = S.pin ? 'On' : 'Off';
+  $('#pin-set').textContent = S.pin ? 'Change PIN…' : 'Set a PIN…';
+  $('#pin-clear').style.display = S.pin ? '' : 'none';
 
   const name = $('#name-in');
   if (document.activeElement !== name) name.value = S.name;
 
-  if (!fxDraft) drawFixtures(S.fixtures, false);
+  if (!fxDraft) drawFixtures();
 
   const card = $('#update-card');
   const busy = upd && (upd.phase === 'sending' || upd.phase === 'installing');
@@ -581,35 +737,74 @@ $('#mix').replaceChildren(...CHANNELS.map(([name, color], k) => h('div', { class
 CHANNELS.forEach((_, k) => bind('ch' + k, v => paint(c => { c[k] = v; return c; })));
 bind('strobe', v => set({ strobe: v, mode: 'color' }));
 bind('master', v => set({ master: v }));
+bind('fog-level', v => set({ fog_level: v }));
+$('#fog-every').addEventListener('change', e => set({ fog_every: +e.target.value }));
+$('#fog-for').addEventListener('change', e => set({ fog_for: +e.target.value }));
+$('#fog-now').addEventListener('click', () => send({ op: 'fog.burst', seconds: fogging ? 0 : S.fog_for }).catch(fail));
 bind('speed', v => set({ speed: v }));
 $('#power').addEventListener('click', () => S && set({ on: !S.on }));
 $('#shuffle').addEventListener('click', () => S && set({ shuffle: !S.shuffle }));
+$('#music').addEventListener('click', () => S && set({ music: !S.music }));
 
 // ---------------------------------------------------------------- setup
-function drawFixtures(addrs, dirty) {
-  $('#fx').replaceChildren(...addrs.map((a, i) => h('div', { class: 'fx' }, h('span', null, 'Light ' + (i + 1)),
-    h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 496, value: a,
-      oninput: e => { fxDraft = fxDraft || S.fixtures.slice(); fxDraft[i] = parseInt(e.target.value, 10) || 0; $('#fx-save').disabled = false; } }),
-    h('button', { class: 'btn small', disabled: dirty || i >= S.fixtures.length, onclick: () => send({ op: 'identify', index: i }).catch(fail) }, 'Flash'))));
+const allTypes = () => (INFO && INFO.types) || [];
+const typeOf = id => allTypes().find(t => t.id === id) || { channels: 1, name: id };
+function draft() {   // the fixture setup being edited, until it is saved
+  if (!fxDraft) fxDraft = { addrs: S.fixtures.slice(), types: S.profiles.slice(), fog: S.fog.map(f => Object.assign({}, f)) };
+  return fxDraft;
+}
+function nextFree(d) {   // first channel after everything already set up
+  let end = 1;
+  d.addrs.forEach((a, i) => { end = Math.max(end, a + typeOf(d.types[i]).channels); });
+  d.fog.forEach(f => { end = Math.max(end, f.addr + typeOf(f.profile).channels); });
+  return Math.min(end, 512);
+}
+function typePicker(kind, value, on) {
+  const list = allTypes().filter(t => t.kind === kind);
+  if (!list.length) return null;   // a controller too old to know about fixture types
+  const el = h('select', { class: 'field' }, list.map(t => h('option', { value: t.id, selected: t.id === value },
+    (t.maker && t.maker !== 'Generic' ? t.maker + ' ' : '') + t.name)));
+  el.addEventListener('change', () => { on(el.value); drawFixtures(); });
+  return el;
+}
+function drawFixtures() {
+  const dirty = !!fxDraft, d = fxDraft || { addrs: S.fixtures, types: S.profiles, fog: S.fog };
+  const addr = (value, on) => h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 512, value, 'aria-label': 'Start address',
+    oninput: e => { on(parseInt(e.target.value, 10) || 0); $('#fx-save').disabled = false; } });
+  const row = (label, picker, input, button, type) => h('div', { class: 'fx' }, h('span', null, label), input, button,
+    picker, h('small', null, type.channels + (type.channels === 1 ? ' channel' : ' channels')));
+  $('#fx').replaceChildren(
+    ...d.addrs.map((a, i) => row('Light ' + (i + 1), typePicker('light', d.types[i], v => { draft().types[i] = v; }), addr(a, v => { draft().addrs[i] = v; }),
+      h('button', { class: 'btn small', disabled: dirty || i >= S.fixtures.length, onclick: () => send({ op: 'identify', index: i }).catch(fail) }, 'Flash'), typeOf(d.types[i]))),
+    ...d.fog.map((f, i) => row('Fog ' + (i + 1), typePicker('fog', f.profile, v => { draft().fog[i].profile = v; }), addr(f.addr, v => { draft().fog[i].addr = v; }),
+      h('button', { class: 'btn small', onclick: () => { draft().fog.splice(i, 1); drawFixtures(); } }, 'Remove'), typeOf(f.profile))));
   $('#fx-save').disabled = !dirty;
-  $('#fx-del').disabled = addrs.length <= 1;
-  $('#fx-add').disabled = INFO ? addrs.length >= INFO.max_fixtures : false;
+  $('#fx-del').disabled = d.addrs.length <= 1;
+  $('#fx-add').disabled = INFO ? d.addrs.length >= INFO.max_fixtures : false;
+  $('#fog-add').style.display = INFO && INFO.max_fog ? '' : 'none';
+  $('#fog-add').disabled = INFO ? d.fog.length >= INFO.max_fog : true;
 }
 $('#fx-add').addEventListener('click', () => {
-  fxDraft = fxDraft || S.fixtures.slice();
-  fxDraft.push(Math.min(496, Math.max(...fxDraft) + 20));
-  drawFixtures(fxDraft, true);
+  const d = draft(), at = nextFree(d);
+  d.types.push(d.types[d.types.length - 1]);
+  d.addrs.push(at);
+  drawFixtures();
 });
 $('#fx-del').addEventListener('click', () => {
-  fxDraft = fxDraft || S.fixtures.slice();
-  fxDraft.pop();
-  drawFixtures(fxDraft, true);
+  const d = draft();
+  d.addrs.pop(); d.types.pop();
+  drawFixtures();
+});
+$('#fog-add').addEventListener('click', () => {
+  const d = draft(), kind = allTypes().find(t => t.kind === 'fog');
+  d.fog.push({ addr: nextFree(d), profile: kind.id });
+  drawFixtures();
 });
 $('#fx-save').addEventListener('click', async () => {
   try {
-    await send({ op: 'fixtures.set', addrs: fxDraft });
+    await send({ op: 'fixtures.set', addrs: fxDraft.addrs, types: fxDraft.types, fog: fxDraft.fog });
     fxDraft = null; sel = new Set();
-    toast('Addresses saved');
+    toast('Fixtures saved');
     applyState((await send({ op: 'get' })).state);
   } catch (e) { fail(e); }
 });
@@ -618,6 +813,36 @@ $('#name-save').addEventListener('click', async () => {
   $('#name-in').blur();
   try { await send({ op: 'name.set', name }); toast('Renamed'); } catch (e) { fail(e); }
 });
+function pinSheet() {
+  const mk = ph => h('input', { class: 'field', type: 'password', placeholder: ph, maxlength: 32, autocomplete: 'off', autocapitalize: 'none' });
+  const a = mk('New PIN (4 or more characters)'), b = mk('Again');
+  const msg = h('p'), go = h('button', { class: 'btn primary' }, 'Save PIN');
+  go.addEventListener('click', async () => {
+    msg.className = 'err';
+    if (a.value.length < 4) return void (msg.textContent = 'Use at least 4 characters.');
+    if (a.value !== b.value) return void (msg.textContent = 'The two entries do not match.');
+    go.disabled = true;
+    msg.className = '';
+    msg.replaceChildren(h('span', { class: 'spinner small' }), 'Saving…');
+    await sleep(40);
+    try {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const key = pinKey(a.value, salt, INFO.iters);
+      const r = await send({ op: 'pin.set', salt, key });
+      token = r.token || '';
+      keep.set(INFO.id, key);
+      closeSheet();
+      toast('PIN set');
+    } catch (e) { go.disabled = false; msg.className = 'err'; msg.textContent = e.message; }
+  });
+  openSheet(h('h3', null, S.pin ? 'Change PIN' : 'Set a PIN'),
+    h('p', null, 'Anyone who wants to control this controller will need it once. A longer PIN is harder to guess.'),
+    a, b, msg, go, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+  a.focus();
+}
+$('#pin-set').addEventListener('click', pinSheet);
+$('#pin-clear').addEventListener('click', () => confirmSheet('Remove the PIN?', 'Anyone nearby or on the same network will be able to control the lights.', 'Remove PIN',
+  () => send({ op: 'pin.clear' }).then(() => { keep.set(INFO.id, null); toast('PIN removed'); }, fail), true));
 async function logSheet() {
   const pre = h('pre', { style: 'font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;color:var(--dim);margin:10px 0' }, 'Loading…');
   const load = async () => {
@@ -640,12 +865,25 @@ $('#sys-switch').addEventListener('click', () => NATIVE.postMessage({ t: 'forget
 
 // ---- Wi-Fi
 const bars = s => s >= 67 ? 'Strong' : s >= 34 ? 'Good' : 'Weak';
+const COUNTRIES = { AR: 'Argentina', AU: 'Australia', AT: 'Austria', BE: 'Belgium', BR: 'Brazil', CA: 'Canada', CL: 'Chile', CN: 'China', CO: 'Colombia', CZ: 'Czechia',
+  DK: 'Denmark', FI: 'Finland', FR: 'France', DE: 'Germany', GR: 'Greece', HK: 'Hong Kong', HU: 'Hungary', IN: 'India', ID: 'Indonesia', IE: 'Ireland', IL: 'Israel',
+  IT: 'Italy', JP: 'Japan', KR: 'Korea (South)', MY: 'Malaysia', MX: 'Mexico', NL: 'Netherlands', NZ: 'New Zealand', NO: 'Norway', PH: 'Philippines', PL: 'Poland',
+  PT: 'Portugal', RO: 'Romania', SG: 'Singapore', ZA: 'South Africa', ES: 'Spain', SE: 'Sweden', CH: 'Switzerland', TW: 'Taiwan', TH: 'Thailand', TR: 'Türkiye',
+  UA: 'Ukraine', AE: 'United Arab Emirates', GB: 'United Kingdom', US: 'United States', VN: 'Vietnam' };
+function countryPicker() {
+  const cur = (S && S.country) || '';
+  const sel = h('select', { class: 'field', style: 'margin-top:0' },
+    h('option', { value: '', selected: !cur, disabled: true }, 'Country: as installed'),
+    Object.keys(COUNTRIES).sort((x, y) => COUNTRIES[x].localeCompare(COUNTRIES[y])).map(c => h('option', { value: c, selected: c === cur }, COUNTRIES[c])));
+  sel.addEventListener('change', () => send({ op: 'wifi.country', country: sel.value }).then(() => toast('Wi-Fi country set to ' + COUNTRIES[sel.value]), fail));
+  return h('div', { style: 'margin:14px 0 4px' }, sel, h('p', { class: 'hint' }, 'Wi-Fi channels differ by country. Set this if your network does not show up.'));
+}
 async function wifiSheet() {
   const list = h('div', null, h('p', null, h('span', { class: 'spinner small' }), 'Scanning…'));
   const saved = h('div');
   openSheet(h('h3', null, 'Wi-Fi'), h('p', null, 'Choose the network the controller should join.'), list,
     h('button', { class: 'net', onclick: () => joinSheet('', true, true) }, h('span', null, 'Other network…')),
-    saved, h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
+    saved, countryPicker(), h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
   try {
     const nets = (await send({ op: 'wifi.scan' }, 45000)).networks;
     list.replaceChildren(...(nets.length ? nets.map(n => h('button', { class: 'net', onclick: () => joinSheet(n.ssid, n.secure, false) },

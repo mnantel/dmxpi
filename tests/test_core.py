@@ -1,5 +1,6 @@
 """Run with: python3 -m unittest discover -s tests   (from the project root)"""
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -18,8 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pi"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from dmxpi import ed25519, framing, netcfg, scenes as SC  # noqa: E402
-from dmxpi.controller import Controller  # noqa: E402
+from dmxpi import audio, ed25519, framing, netcfg, profiles, scenes as SC  # noqa: E402
+from dmxpi.controller import Controller, Session  # noqa: E402
 from dmxpi.engine import CHANNELS, Engine  # noqa: E402
 from dmxpi.httpd import make_server  # noqa: E402
 from dmxpi.updater import MAGIC, UpdateError, Updater  # noqa: E402
@@ -215,6 +216,290 @@ def bundle(files, version="9.9.9"):
             ti.size = len(data)
             tf.addfile(ti, io.BytesIO(data))
     return raw.getvalue()
+
+
+class PinTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ctl = Controller(self.tmp.name, dev=True)
+
+    def tearDown(self):
+        self.ctl._save_now()
+        self.tmp.cleanup()
+
+    def key(self, pin, salt, iters):
+        return hashlib.pbkdf2_hmac("sha256", pin.encode(), bytes.fromhex(salt), iters)
+
+    def set_pin(self, pin, sess=None):
+        salt = os.urandom(16).hex()
+        iters = self.ctl.handle({"op": "hello"}, sess)["iters"]
+        return self.ctl.handle({"op": "pin.set", "salt": salt, "key": self.key(pin, salt, iters).hex()}, sess)
+
+    def unlock(self, sess, pin):
+        h = self.ctl.handle({"op": "hello"}, sess)
+        proof = hmac.new(self.key(pin, h["salt"], h["iters"]), bytes.fromhex(h["nonce"]), "sha256").hexdigest()
+        return self.ctl.handle({"op": "auth", "nonce": h["nonce"], "proof": proof}, sess), h
+
+    def test_lock_unlock_and_change(self):
+        owner, other = Session(), Session()
+        self.assertFalse(self.ctl.handle({"op": "hello"}, other)["locked"])
+        r = self.set_pin("2468", owner)
+        self.assertTrue(r["ok"] and owner.authed and self.ctl.token_ok(r["token"]))
+        # the other client is now shut out of everything but hello, and hello gives nothing away
+        self.assertEqual(self.ctl.handle({"op": "set", "on": False}, other), {"ok": False, "err": "locked", "locked": True})
+        self.assertTrue(self.ctl.cfg["on"])
+        h = self.ctl.handle({"op": "hello"}, other)
+        self.assertTrue(h["locked"])
+        self.assertNotIn("state", h)
+        self.assertNotIn("key", json.dumps(self.ctl.state()))
+        bad, _ = self.unlock(other, "0000")
+        self.assertEqual((bad["ok"], bad["err"], other.authed), (False, "wrong PIN", False))
+        good, h = self.unlock(other, "2468")
+        self.assertTrue(good["ok"] and other.authed)
+        self.assertTrue(self.ctl.handle({"op": "set", "on": False}, other)["ok"])
+        # a challenge works once
+        proof = hmac.new(self.key("2468", h["salt"], h["iters"]), bytes.fromhex(h["nonce"]), "sha256").hexdigest()
+        self.assertFalse(self.ctl.handle({"op": "auth", "nonce": h["nonce"], "proof": proof}, Session())["ok"])
+        # changing the PIN drops every web token but the changer's
+        r2 = self.set_pin("13579", other)
+        self.assertFalse(self.ctl.token_ok(r["token"]) or self.ctl.token_ok(good["token"]))
+        self.assertTrue(self.ctl.token_ok(r2["token"]))
+        # trusted in-process callers are never locked out
+        self.assertTrue(self.ctl.handle({"op": "get"})["ok"])
+
+    def test_wrong_pins_are_slowed_down(self):
+        self.set_pin("2468", Session())
+        s = Session()
+        for _ in range(5):
+            self.assertEqual(self.unlock(s, "1111")[0]["err"], "wrong PIN")
+        r, _ = self.unlock(s, "2468")
+        self.assertIn("too many", r["err"])
+        self.assertFalse(s.authed)
+        self.ctl.auth_locked_until = 0
+        self.assertTrue(self.unlock(s, "2468")[0]["ok"])
+
+    def test_pin_survives_restart_and_reset_file(self):
+        self.set_pin("2468", Session())
+        self.ctl._save_now()
+        again = Controller(self.tmp.name, dev=True)
+        self.assertTrue(again.handle({"op": "hello"}, Session())["locked"])
+        self.assertTrue(again.state()["pin"])
+        flag = Path(self.tmp.name) / "dmxpi-reset-pin"
+        flag.write_text("")
+        import dmxpi.controller as C
+        old, C.RESET_FILES = C.RESET_FILES, [str(flag)]
+        try:
+            third = Controller(self.tmp.name, dev=True)
+        finally:
+            C.RESET_FILES = old
+        self.assertFalse(third.handle({"op": "hello"}, Session())["locked"])
+        self.assertFalse(flag.exists())
+        self.assertFalse(Controller(self.tmp.name, dev=True).state()["pin"])
+
+    def test_http_needs_the_token(self):
+        srv = make_server(self.ctl, 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = "http://127.0.0.1:%d" % srv.server_address[1]
+
+        def post(body):
+            req = urllib.request.Request(base + "/api/cmd", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            return json.load(urllib.request.urlopen(req, timeout=5))
+
+        def state(token):
+            req = urllib.request.Request(base + "/api/state?rev=-1", headers={"X-Dmxpi-Token": token})
+            try:
+                return urllib.request.urlopen(req, timeout=5).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        try:
+            self.assertEqual(state(""), 200)
+            token = self.set_pin("2468", Session())["token"]
+            self.assertEqual(state(""), 401)
+            self.assertEqual(state("0" * 32), 401)
+            self.assertEqual(state(token), 200)
+            self.assertTrue(post({"op": "get"}).get("locked"))
+            self.assertTrue(post({"op": "get", "token": token})["ok"])
+            self.assertTrue(post({"op": "hello"})["locked"])
+            req = urllib.request.Request(base + "/api/update", b"x", {"Content-Type": "application/octet-stream", "X-Dmxpi-Sig": "00"})
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(req, timeout=5)
+            self.assertEqual(cm.exception.code, 401)
+            self.assertTrue(post({"op": "pin.clear", "token": token})["ok"])
+            self.assertEqual(state(""), 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_country(self):
+        self.assertFalse(self.ctl.handle({"op": "wifi.country", "country": "canada"})["ok"])
+        self.assertTrue(self.ctl.handle({"op": "wifi.country", "country": "FR"})["ok"])
+        self.assertEqual((self.ctl.state()["country"], self.ctl.net.country), ("FR", "FR"))
+
+
+class FixtureTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ctl = Controller(self.tmp.name, dev=True)
+        self.dmx = FakeDMX()
+        self.ctl.dmx = self.dmx
+        self.ctl.engine = Engine(self.ctl.cfg, self.dmx, self.ctl.lock)
+        self.now = 100.0
+
+    def tearDown(self):
+        self.ctl._save_now()
+        self.tmp.cleanup()
+
+    def cmd(self, **m):
+        return self.ctl.handle(m)
+
+    def run_for(self, seconds):
+        for _ in range(int(seconds * 30)):
+            self.now += 1 / 30
+            self.ctl.engine.tick(self.now, 1 / 30)
+        return self.dmx.buf
+
+    def test_definitions_are_checked(self):
+        P = profiles.Profile
+        ok = {"id": "x/y", "name": "Y", "kind": "light", "channels": ["red", 7, "dimmer"]}
+        self.assertEqual((P(ok).n, P(ok).base), (3, bytes([0, 7, 0])))
+        for bad in ({"channels": ["red", "red"]}, {"channels": ["pan"]}, {"channels": [0, 0]}, {"channels": []},
+                    {"channels": ["red", 256]}, {"channels": ["red", True]}, {"kind": "laser"}, {"id": "Bad Id"},
+                    {"name": ""}, {"channels": ["strobe", "red"]}, {"kind": "fog"}, {"channels": ["x"] * 65}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                P(dict(ok, **bad))
+        self.assertEqual(len({p["id"] for p in profiles.BUILTIN}), len(profiles.BUILTIN))
+
+    def test_a_look_is_translated_for_each_kind_of_light(self):
+        by = profiles.BUILTIN_BY_ID
+        amber = (0, 0, 0, 0, 1, 0)
+        self.assertEqual(by["generic/rgb"].light(amber, None, 1.0, 0), bytes([255, 142, 0]))        # amber mixed from red + green
+        self.assertEqual(by["generic/rgb"].light((1, 0, 0, 0, 0, 0), None, .5, 0), bytes([128, 0, 0]))   # no dimmer: colours scaled
+        self.assertEqual(by["generic/dimmer-rgb"].light((1, 0, 0, 0, 0, 0), None, .5, 0), bytes([128, 255, 0, 0]))
+        self.assertEqual(by["generic/rgbw"].light((1, 1, 1, 0, 0, 0), None, 1.0, 0), bytes([0, 0, 0, 255]))   # white LED does white
+        self.assertEqual(by["generic/rgbw"].light((1, .5, .5, 0, 0, 0), None, 1.0, 0), bytes([128, 0, 0, 128]))
+        self.assertEqual(by["generic/rgba"].light(amber, None, 1.0, 0), bytes([0, 0, 0, 255]))
+        self.assertEqual(by["generic/dimmer"].light((.5, 0, 0, 0, 0, 0), None, 1.0, 0), bytes([128]))
+        # no strobe channel: the light blinks instead
+        seen = {by["generic/rgb"].light((1, 1, 1, 0, 0, 0), 1.0, 1.0, t / 30)[0] for t in range(30)}
+        self.assertEqual(seen, {0, 255})
+
+    def test_mixed_rig_reaches_the_wire(self):
+        types = [profiles.DEFAULT_LIGHT, "generic/rgb", "generic/rgbw"]
+        r = self.cmd(op="fixtures.set", addrs=[1, 18, 21], types=types, fog=[{"addr": 30, "profile": "generic/fog-1ch"}])
+        self.assertTrue(r["ok"], r)
+        st = self.ctl.state()
+        self.assertEqual((st["profiles"], st["fog"], len(st["colors"])), (types, [{"addr": 30, "profile": "generic/fog-1ch"}], 3))
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        buf = self.run_for(3)
+        self.assertEqual(buf[0:11], bytes([255, 0, 0, 0, 0, 0, 0, 0, 0, 40, 255]))
+        self.assertEqual((buf[17:20], buf[20:24], buf[29]), (bytes([255, 0, 0]), bytes([255, 0, 0, 0]), 0))
+        # overlaps are refused with a message that says which, and nothing changes
+        r = self.cmd(op="fixtures.set", addrs=[1, 17, 21])
+        self.assertIn("Light 1 (channels 1-17) overlaps Light 2 (channels 17-19)", r["err"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 18, 21], fog=[{"addr": 23}])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1], types=["generic/fog-1ch"])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[511], types=["generic/rgb"])["ok"])
+        self.assertEqual(self.ctl.state()["fixtures"], [1, 18, 21])
+        # survives a restart
+        self.ctl._save_now()
+        again = Controller(self.tmp.name, dev=True).state()
+        self.assertEqual((again["fixtures"], again["profiles"], again["fog"]), (st["fixtures"], types, st["fog"]))
+
+    def test_custom_definitions(self):
+        bar = {"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light",
+               "channels": ["dimmer", "strobe", "red", "green", "blue"], "strobe": {"off": 0, "slow": 10, "fast": 250}}
+        self.assertFalse(self.cmd(op="type.put", type=dict(bar, channels=["tilt"]))["ok"])
+        self.assertFalse(self.cmd(op="type.put", type=dict(bar, id=profiles.DEFAULT_LIGHT))["ok"])
+        r = self.cmd(op="type.put", type=bar)
+        self.assertIn({"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light", "channels": 5, "custom": True}, r["types"])
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 6], types=["acme/bar/5ch"] * 2)["ok"])
+        self.cmd(op="set", color=[0, 1, 0, 0, 0, 0], master=1.0, strobe=1.0)
+        self.assertEqual(self.run_for(3)[5:10], bytes([255, 250, 0, 255, 0]))
+        self.assertIn("in use", self.cmd(op="type.remove", id="acme/bar/5ch")["err"])
+        # growing a definition that is in use must not make fixtures collide
+        self.assertIn("overlaps", self.cmd(op="type.put", type=dict(bar, channels=bar["channels"] + [0]))["err"])
+        self.ctl._save_now()
+        again = Controller(self.tmp.name, dev=True)
+        self.assertEqual(again.state()["profiles"], ["acme/bar/5ch"] * 2)
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1], types=["generic/rgb"])["ok"])
+        self.assertTrue(self.cmd(op="type.remove", id="acme/bar/5ch")["ok"])
+
+    def test_fog(self):
+        self.assertIn("no fog machine", self.cmd(op="fog.burst")["err"])
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1], fog=[{"addr": 100}])["ok"])
+        self.assertEqual(self.run_for(1)[99], 0)
+        self.assertFalse(self.cmd(op="fog.burst", seconds=60)["ok"])
+        self.assertTrue(self.cmd(op="fog.burst", seconds=2)["ok"])
+        self.assertEqual((self.run_for(1)[99], self.ctl.engine.fogging), (255, True))
+        self.assertEqual((self.run_for(1.5)[99], self.ctl.engine.fogging), (0, False))
+        # a timer: 3 seconds of fog every 30, at 40% output, only while the lights are on
+        for bad in ({"fog_every": 5}, {"fog_for": 0}, {"fog_for": 99}, {"fog_every": True}, {"fog_level": "high"}):
+            self.assertFalse(self.cmd(op="set", **bad)["ok"], bad)
+        self.assertTrue(self.cmd(op="set", fog_every=30, fog_for=3, fog_level=.4)["ok"])
+        levels = [self.run_for(1)[99] for _ in range(70)]
+        self.assertEqual(levels[:26], [0] * 26)                       # waits an interval first
+        self.assertEqual((levels.count(102), max(levels)), (6, 102))  # two puffs of 3 s
+        self.cmd(op="set", on=False)
+        self.assertEqual({self.run_for(1)[99] for _ in range(40)}, {0})
+
+
+class AudioTest(unittest.TestCase):
+    def listen(self, au, seconds, bpm, loud=.5, t0=0.0):
+        for k in range(int(seconds * audio.RATE / audio.CHUNK)):
+            au.feed(audio.synth(k * audio.CHUNK, audio.CHUNK, bpm, loud), t0 + (k + 1) * audio.CHUNK / audio.RATE)
+        return t0 + seconds
+
+    def test_finds_the_beat_at_any_volume(self):
+        for bpm, loud in ((90, .5), (124, .5), (124, .02), (170, .9)):
+            au = audio.Audio()
+            au.status = "ok"
+            now = self.listen(au, 10, bpm, loud)
+            self.assertAlmostEqual(au.beats, bpm / 6, delta=2, msg="%d bpm at %.2f" % (bpm, loud))
+            self.assertTrue(au.active(now))
+            self.assertFalse(au.active(now + 5))
+
+    def test_silence_and_steady_noise_have_no_beat(self):
+        au = audio.Audio()
+        au.status = "ok"
+        rng = random.Random(4)
+        from array import array
+        for k in range(300):
+            au.feed(bytes(audio.CHUNK * 2), k * .032)
+        self.assertEqual((au.beats, au.active(9.6)), (0, False))
+        for k in range(300, 600):   # a loud room with no rhythm, on a DC offset
+            au.feed(array("h", [3000 + int(rng.gauss(0, 2500)) for _ in range(audio.CHUNK)]).tobytes(), k * .032)
+            if k == 360:
+                settled = au.beats   # the noise starting is fair game; what follows must be quiet
+        self.assertLessEqual(au.beats - settled, 1)
+
+    def test_music_moves_the_lights_only_when_asked(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ctl = Controller(tmp.name, dev=True)
+        self.addCleanup(ctl._save_now)
+        dmx, au = FakeDMX(), audio.Audio()
+        ctl.dmx, ctl.audio = dmx, au
+        ctl.engine = Engine(ctl.cfg, dmx, ctl.lock, audio=au)
+        self.assertEqual(ctl.state()["mic"], "none")
+        au.status = "ok"
+        ctl.handle({"op": "set", "color": [1, 0, 0, 0, 0, 0], "master": 1.0})
+
+        def dimmer_range(seconds, t0):
+            seen = []
+            for k in range(int(seconds / .032)):
+                now = t0 + (k + 1) * .032
+                au.feed(audio.synth(int(now * audio.RATE), audio.CHUNK, 124), now)
+                ctl.engine.tick(now, .032)
+                seen.append(dmx.buf[10])
+            return min(seen[len(seen) // 2:]), max(seen[len(seen) // 2:])
+        self.assertEqual(dimmer_range(4, 0), (255, 255))            # music off: steady
+        self.assertFalse(ctl.handle({"op": "set", "music": "yes"})["ok"])
+        self.assertTrue(ctl.handle({"op": "set", "music": True})["ok"])
+        lo, hi = dimmer_range(6, 4)
+        self.assertLess(lo, 150)                                     # dips between beats
+        self.assertGreater(hi, 230)                                  # and hits on them
+        au.status = "none"                                           # unplugged: back to steady
+        self.assertEqual(dimmer_range(4, 10), (255, 255))
 
 
 class UpdaterTest(unittest.TestCase):
