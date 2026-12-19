@@ -408,11 +408,15 @@ async function unlock(r) {
 // ---------------------------------------------------------------- transport
 const pending = new Map();
 let seq = 0, misses = 0;   // misses: commands in a row that got no reply
+const updating = () => !!upd && (upd.phase === 'sending' || upd.phase === 'installing');
 const cid = Math.random().toString(36).slice(2, 6);
 function raw(body, timeout) {
   if (NATIVE) {
     return new Promise((res, rej) => {
       if (link !== 'connected') return rej(new Error('Not connected'));
+      // An update fills the Bluetooth link for several seconds: anything sent now would sit behind it,
+      // look unanswered, and trip the "controller stopped answering" reconnect in the middle of the transfer.
+      if (updating()) return rej(new Error('Updating the controller…'));
       const id = cid + (++seq);
       const t = setTimeout(() => {
         pending.delete(id);
@@ -526,6 +530,7 @@ if (NATIVE) {
       window.dmxpiScenes(m);
     } else if (m.t === 'update') {
       upd = m;
+      misses = 0;
       if (m.phase === 'error') toast('Update failed: ' + m.err);
       renderSetup();
     }
@@ -554,7 +559,7 @@ if (NATIVE) {
 // live picture of what the lights are doing
 let previewBusy = false, fogging = false;
 setInterval(async () => {
-  if (previewBusy || link !== 'connected' || !S || lock || greeting || document.hidden) return;
+  if (previewBusy || link !== 'connected' || !S || lock || greeting || updating() || document.hidden) return;
   previewBusy = true;
   try {
     const r = await send({ op: 'preview' }, 2500);

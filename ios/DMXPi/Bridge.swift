@@ -83,7 +83,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate {
         case "forget":
             link.forget()
         case "reconnect":
-            link.reconnect()
+            if !updating { link.reconnect() }   // never drop the link in the middle of an update
         case "update":
             startUpdate()
         case "open":
