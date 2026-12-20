@@ -4,6 +4,7 @@ interface) for two things:
   the clock   24 ticks a beat from a drum machine, a DJ mixer or a computer. While it runs the
               lights take their beat from it, exactly, instead of from the microphone.
   notes       a note-on can fire a trigger, like a button on the Pi's pins.
+  knobs       a control change (a knob or fader) can drive brightness or Energy.
 
 The ports are read as plain files (/dev/snd/midiC*D*), so no extra packages are needed.
 """
@@ -15,7 +16,9 @@ import time
 
 
 class Midi:
-    def __init__(self, on_beat=None, on_note=None, on_change=None):
+    def __init__(self, on_beat=None, on_note=None, on_change=None, on_cc=None):
+        self.on_cc = on_cc              # (controller number, value 0..127)
+        self.last = None                # the last note or knob seen: (kind, number, time), for "learn"
         self.on_beat = on_beat          # (time, seconds per beat)
         self.on_note = on_note          # (note number, velocity)
         self.on_change = on_change
@@ -50,8 +53,14 @@ class Midi:
                     self._msg, self._need = self._msg[:1], 1 if kind in (0xC0, 0xD0) else 2
                 self._msg.append(b)
                 self._need -= 1
-                if self._need == 0 and self._msg[0] & 0xF0 == 0x90 and self._msg[2] > 0 and self.on_note:
-                    self.on_note(self._msg[1], self._msg[2])
+                if self._need == 0 and self._msg[0] & 0xF0 == 0x90 and self._msg[2] > 0:
+                    self.last = ("note", self._msg[1], now)
+                    if self.on_note:
+                        self.on_note(self._msg[1], self._msg[2])
+                elif self._need == 0 and self._msg[0] & 0xF0 == 0xB0 and self._msg[1] < 120:
+                    self.last = ("cc", self._msg[1], now)
+                    if self.on_cc:
+                        self.on_cc(self._msg[1], self._msg[2])
 
     def _tick(self, now):
         self.clock_at = now

@@ -1512,7 +1512,7 @@ function renderShows() {
     $('#show-title').textContent = playing.name;
     $('#show-step').textContent = st ? `Step ${S.show_step + 1} of ${playing.steps.length} · ${sceneName(st.scene)}` : 'Starting…';
   }
-  const sig = JSON.stringify([SHOWS, S.show, PLAN, S.tz, S.place]);
+  const sig = JSON.stringify([SHOWS, S.show, PLAN, S.tz, S.place, S.midi, S.midi_cc]);
   if (sig === showsDrawn) return;
   showsDrawn = sig;
   const total = x => { const t = x.steps.reduce((n, st) => n + st.secs, 0); return t >= 90 ? Math.round(t / 60) + ' min' : Math.round(t) + ' s'; };
@@ -1538,8 +1538,28 @@ function renderShows() {
         h('button', { class: 'btn small', onclick: () => send({ op: 'trigger.test', id: t.id }).catch(fail) }, 'Test'),
         h('button', { class: 'btn small', onclick: () => planSheet(true, t) }, 'Edit'))),
       h('p', { class: 'hint', style: PLAN.triggers.length ? '' : 'margin-top:0' }, 'A button or a motion sensor wired to the Pi, or a note from a MIDI keyboard or pad, can switch the lights, start a show, or fire a cue: a scene for a few seconds, after which whatever was playing carries on.'),
-      h('button', { class: 'btn', disabled: PLAN.triggers.length >= (INFO.max_plan || 16), onclick: () => planSheet(true, null) }, 'New trigger…')));
+      h('button', { class: 'btn', disabled: PLAN.triggers.length >= (INFO.max_plan || 16), onclick: () => planSheet(true, null) }, 'New trigger…')),
+    has('knobs') && S.midi && S.midi !== 'none' && h('div', { class: 'card' }, h('h2', null, 'MIDI knobs'),
+      KNOBS.map(([key, name]) => { const cc = Object.keys(S.midi_cc || {}).find(k => S.midi_cc[k] === key); const rest = () => Object.fromEntries(Object.entries(S.midi_cc || {}).filter(([, v]) => v !== key));
+        return h('div', { class: 'show' }, h('span', null, name, h('small', null, cc === undefined ? 'No knob' : 'Controller ' + cc)),
+          cc !== undefined && h('button', { class: 'btn small', onclick: () => act({ op: 'set', midi_cc: rest() }) }, 'Clear'),
+          h('button', { class: 'btn small', onclick: e => learn('cc', e.target, n => act({ op: 'set', midi_cc: Object.assign(rest(), { [n]: key }) })) }, 'Learn')); }),
+      h('p', { class: 'hint' }, 'Press Learn, then move a knob or fader on anything plugged into ' + S.midi_name + '.')));
 }
+// Wait for the next note or knob to come in over MIDI, and hand over its number.
+async function learn(kind, button, on) {
+  const was = button.textContent;
+  button.disabled = true; button.textContent = kind === 'note' ? 'Play a note…' : 'Turn the knob…';
+  try {
+    for (let i = 0; i < 40; i++) {
+      const r = await send({ op: 'midi.last' });
+      if (r.kind === kind && r.age < .6) { on(r.number); return; }
+      await sleep(250);
+    }
+    toast('Nothing came in over MIDI');
+  } catch (e) { fail(e); } finally { button.disabled = false; button.textContent = was; }
+}
+const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'Scene brightness'], ['fog_level', 'Fog output']];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DOES = [['on', 'Lights on'], ['off', 'Lights off'], ['toggle', 'Lights on or off (toggle)'], ['scene', 'Play a scene'], ['show', 'Start a show'], ['cue', 'Cue: a scene for a moment'], ['fog', 'Puff of fog']];
 const doText = a => a.do === 'scene' ? sceneName(a.scene) : a.do === 'show' ? 'Show: ' + ((SHOWS.find(x => x.id === a.show) || {}).name || '?')
@@ -1561,6 +1581,7 @@ function planSheet(trigger, orig) {   // a schedule entry or a trigger: when, an
     (() => { const e = h('input', { class: 'field', placeholder: 'Name, for example: Doorbell', maxlength: 20, autocomplete: 'off', value: d.name }); e.addEventListener('input', () => { d.name = e.value; }); return e; })(),
     h('div', { class: 'line', style: 'margin-top:10px' }, sel((INFO.pins || []).map(p => ['p' + p, 'Pin GPIO' + p]).concat(has('midi') ? [['note', 'A MIDI note']] : []), d.note !== undefined ? 'note' : 'p' + d.pin,
       v => { if (v === 'note') { d.note = d.note === undefined ? 60 : d.note; delete d.pin; } else { d.pin = +v.slice(1); delete d.note; } drawHead(); }),
+      d.note !== undefined ? h('button', { class: 'btn small', onclick: e => learn('note', e.target, v => { d.note = v; drawHead(); }) }, 'Learn') : null,
       d.note !== undefined ? num(d.note, 0, 127, v => { d.note = v; }, '0–127') : sel([['low', 'Button to ground'], ['high', 'Sensor (goes high)']], d.when || 'low', v => { d.when = v; })),
     d.note === undefined && h('p', null, 'A button goes between the pin and a ground pin; nothing else is needed. A motion sensor’s output goes to the pin.'),
     h('div', { class: 'line' }, h('span', { class: 'grow' }, 'Then ignore it for'), sel([[0, 'No time'], [2, '2 seconds'], [5, '5 seconds'], [15, '15 seconds'], [60, 'a minute'], [300, '5 minutes']], d.quiet, v => { d.quiet = +v; })),
@@ -1624,6 +1645,10 @@ function showSheet(orig) {
       has('moods') && (S.mic === 'ok' || st.mood && st.mood !== 'any') ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
         const m = h('select', { class: 'field' }, [['any', 'Whatever the room sounds like'], ['calm', 'Only while it is quiet'], ['lively', 'Only while there is a beat']].map(([v, t]) => option(v, t, st.mood || 'any')));
         m.addEventListener('change', () => { st.mood = m.value; }); return m; })()) : null,
+      has('knobs') ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
+        const cur = st.palette ? JSON.stringify(st.palette.map(hexOf)) : '', known = PALETTES.map(([name, list]) => [JSON.stringify(list), 'In ' + name + ' colours']);
+        const m = h('select', { class: 'field' }, option('', 'In the colours that are set', cur), known.map(([v, t]) => option(v, t, cur)), cur && !known.some(([v]) => v === cur) && option(cur, 'In its own palette', cur));
+        m.addEventListener('change', () => { if (m.value) st.palette = JSON.parse(m.value); else delete st.palette; }); return m; })()) : null,
       S.fog.length ? h('div', { class: 'line' }, h('span', { class: 'n' }), h('span', { class: 'grow' }, 'Puff of fog as it starts'), fog) : null);
   }));
   draw();

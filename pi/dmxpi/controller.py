@@ -42,9 +42,10 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
+KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
 DOES = ("on", "off", "toggle", "scene", "show", "cue", "fog")   # what a schedule entry or a trigger can do   # what this controller can do beyond the first protocol
 FOG_EVERY = (30, 3600)   # automatic fog: seconds between puffs
 FOG_FOR = (1, 20)        # seconds per puff, and the longest manual burst
@@ -86,6 +87,7 @@ DEFAULTS = {
     "tz": "",                 # time zone for the schedule, e.g. "America/Toronto" (set by the page)
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
+    "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
 }
 # Commands that can take seconds: transports run these off their event loop.
@@ -174,7 +176,7 @@ class Controller:
         self.dmx = OpenDMX(fps=FPS)
         self.audio = Audio(on_change=lambda: self._bump())
         self.audio.want = self.cfg["mic_pick"]
-        self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump())
+        self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump(), on_cc=self.knob)
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
@@ -294,6 +296,23 @@ class Controller:
                 print("trigger:", t["name"] or "note %d" % number, flush=True)
                 self.run(t)
 
+    def knob(self, number, value):
+        """A MIDI knob moved: drive what it is mapped to."""
+        what = self.cfg["midi_cc"].get(str(number))
+        if what:
+            self.handle({"op": "set", what: round(value / 127, 3)})
+
+    @staticmethod
+    def _knobs(v):
+        if not isinstance(v, dict) or any(not re.match(r"^\d{1,3}$", str(k)) or int(k) > 119 or what not in KNOBS for k, what in v.items()):
+            raise Err("midi_cc is {controller number: one of %s}" % ", ".join(KNOBS))
+        return {str(int(k)): what for k, what in v.items()}
+
+    def op_midi_last(self, m):
+        """The last note or knob that came in, and how long ago: for "learn"."""
+        last = self.midi.last
+        return {"kind": last[0], "number": last[1], "age": round(time.monotonic() - last[2], 2)} if last else {"kind": None}
+
     def run(self, a):
         """Do what a schedule entry or a trigger asks."""
         do = a["do"]
@@ -380,6 +399,10 @@ class Controller:
                 cfg[key] = kept
             if not self._zone(cfg["tz"]):
                 cfg["tz"] = ""
+            try:
+                cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
+            except Err:
+                cfg["midi_cc"] = {}
         except Err:
             cfg = json.loads(json.dumps(DEFAULTS))
         cfg["name"] = str(cfg["name"]).strip()[:20] or "DMXPi-" + self.id
@@ -550,6 +573,8 @@ class Controller:
                     "level": None if st.get("level") is None else _unit(st["level"], "level"),
                     "speed": None if st.get("speed") is None else _unit(st["speed"], "energy"),
                     "fog": bool(st.get("fog")), "mood": st.get("mood", "any")})
+                if st.get("palette"):
+                    out["steps"][-1]["palette"] = Controller._palette(st["palette"])
                 if st.get("mood", "any") not in ("any", "calm", "lively"):
                     raise Err("mood is any, calm or lively")
             except Err as e:
@@ -655,7 +680,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "no_uv": c["no_uv"], "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "no_uv": c["no_uv"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -832,6 +857,8 @@ class Controller:
                 if z["scene"]:
                     zones[z["zone"]] = z["scene"]
                 new["zones"] = zones
+            if "midi_cc" in m:
+                new["midi_cc"] = self._knobs(m["midi_cc"])
             if "mic_pick" in m:
                 if not isinstance(m["mic_pick"], str) or len(m["mic_pick"]) > 80:
                     raise Err("bad input")

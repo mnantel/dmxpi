@@ -576,6 +576,21 @@ class IdeasTest(ControllerTest):
         self.ctl.note(36)
         self.assertEqual(self.ctl.engine.cue_req[0], "blitz")
         self.assertFalse(self.cmd(op="trigger.put", trigger={"id": "bad", "note": 200, "do": "on"})["ok"])
+        # a knob can drive the brightness; "learn" sees what came in last
+        self.ctl.midi.feed(bytes([0xB0, 21, 64]), 5.0)
+        self.assertEqual(self.cmd(op="midi.last")["number"], 21)
+        self.assertTrue(self.cmd(op="set", midi_cc={"21": "master", "22": "speed"})["ok"])
+        self.ctl.midi.feed(bytes([0xB0, 21, 127, 22, 0]), 6.0)
+        st = self.ctl.state()
+        self.assertEqual((st["master"], st["speed"], st["mode"]), (1.0, 0.0, "scene"))
+        self.assertFalse(self.cmd(op="set", midi_cc={"21": "pin"})["ok"])
+        # a step of a show can bring its own colours
+        self.cmd(op="show.put", show={"id": "p", "name": "P", "fade": 0, "steps": [{"scene": "rainbow", "secs": 30, "palette": ["#ff0000", "#00ff00"]}]})
+        self.cmd(op="show.play", id="p")
+        self.run_engine(2)                                               # the cue from the note above plays out first
+        for _ in range(12):
+            self.run_engine(.5)
+            self.assertEqual([self.rgb(i)[2] for i in range(4)], [0] * 4)
 
 
 def bundle(files, version="9.9.9"):

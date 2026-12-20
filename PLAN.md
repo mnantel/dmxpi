@@ -60,17 +60,20 @@ Item 4 is only partly done: see its note.
 14. **MIDI** — every MIDI input on the Pi is listened to. A running MIDI clock gives the beat
     exactly (it wins over the microphone and over taps); a note can fire a trigger.
 15. **Choice of sound input** — with more than one plugged in, pick which to listen to.
+16. **Never use UV** — a safety setting that keeps every UV emitter dark, whatever asks for it.
+17. **MIDI learn and knobs** — "Learn" picks up the next note for a trigger; a knob or fader can
+    drive brightness, Energy, scene brightness or fog output.
+18. **A palette per show step.**
 
 ## Later
 
-- MIDI: a "learn" button for note triggers; program changes that pick scenes; control changes
-  mapped to master brightness and Energy; MIDI start and stop tied to a show.
+- MIDI: program changes that pick scenes; start and stop tied to a show.
 
 - Multi-cell fixtures as several lights from one definition.
 - On/off devices (lasers, bubble machines) as their own kind, with cues like fog.
 - Movement effects for moving heads (circles, sweeps), and positions per scene.
 - Layers of a data scene that target a named group.
-- A palette per scene and per show step.
+- A palette remembered per scene.
 - Bring the iOS app's native side up to date (it already shows this page).
 - First public Pi image release, and install steps on the website.
 - Wi-Fi regulatory country not sticking on the test Pi.
