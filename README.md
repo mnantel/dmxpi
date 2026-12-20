@@ -190,10 +190,12 @@ hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
   program change picks the favourite (or scene) of that number.
 - **Safety**: `set {"no_uv": bool}` keeps UV emitters dark; `set {"no_strobe": bool}` turns
   strobing off and eases every change of brightness so nothing flashes faster than about 3 Hz.
-- **Second universe**: `set {"artnet": {"ip", "universe"}}` sends addresses 513..1024 as
-  Art-Net universe `universe` to the node at `ip`; `artnet.scan` lists nodes that answer;
-  `wired.get` / `wired.set {"addr": "2.0.0.1/8" | ""}` read and set the Ethernet port's address.
-- **Art-Net input**: `set {"artnet_in": {"on", "universe"}}`; while ArtDmx arrives for that
+- **Units**: `set {"units": [{"id", "ip", "universe", "name", "label", "kind": "node" | "pi"}]}`
+  lists up to seven units this controller leads. Unit *k* (from 1) owns addresses
+  512k+1..512k+512, sent as Art-Net universe `universe` to `ip`; lights keep their unit when the
+  list changes, and a unit with lights on it cannot be removed. `artnet.scan` lists what answers;
+  `units.follow {"ip", "universe"}` tells another DMXPi to follow. State carries a `status` per unit.
+- **Following (Art-Net input)**: `set {"artnet_in": {"on", "universe", "alone": "carry" | "dark"}}`; while ArtDmx arrives for that
   universe (and the next, for the node) it replaces the engine's output. State says who in `taken`.
 - **DMX monitor**: `dmx.peek` returns every fixture's channel values as sent.
 - **Colours per scene**: `set {"scene_palette": {"scene", "palette"}}` (`[]` forgets them).

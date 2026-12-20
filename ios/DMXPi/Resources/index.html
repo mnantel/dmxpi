@@ -226,6 +226,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
     </button>
   </div>
+  <p class="hint" id="led" style="display:none;margin:0 0 8px"></p>
   <div id="stage"></div>
   <div class="slide"><label>Brightness</label><input id="master" type="range" min="0" max="100" step="1"><output id="master-out"></output></div>
   <div class="live" id="live" style="display:none"><button class="btn" id="lv-black">Blackout</button><button class="btn" id="lv-flash">Flash</button><button class="btn" id="lv-hit">Hit</button></div>
@@ -329,6 +330,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="btns"><button class="btn" id="art-set">Add a unit…</button></div>
       <p class="hint">This controller can lead other units over its Ethernet port: Art-Net nodes, and other DMXPi controllers playing on their own adapters. Each unit is a DMX universe of 512 channels, and each light and fog machine below is put on one of them.</p>
       <div class="row" id="art-in-row" style="display:none;margin-top:10px"><span>Follow another controller</span><button class="switch" id="art-in" aria-label="Follow another controller"></button></div>
+      <div class="row" id="art-alone-row" style="display:none"><span>With no one leading</span><select class="field" id="art-alone" aria-label="With no one leading" style="width:auto;margin:0"><option value="carry">Play my own scenes</option><option value="dark">Stay dark</option></select></div>
       <p class="hint" id="art-in-hint" style="display:none">While another DMXPi, QLC+, xLights or any other Art-Net sender sends to this one, its channels go straight to the lights and this one’s own scenes wait. When it stops, they carry on. The safety settings still keep UV and strobe channels off. A leading DMXPi switches this on by itself when this unit is added there.</p>
     </div>
     <div class="card" id="midi-card" style="display:none"><h2>MIDI</h2>
@@ -1165,7 +1167,11 @@ function renderSetup() {
       .concat((S.units || []).map((u, k) => h('div', { class: 'row', style: 'cursor:pointer', onclick: () => unitSheet(k) }, h('span', null, unitName(u)), h('span', { class: 'val' + (u.status === 'ok' || u.status === 'looking' ? '' : ' bad') }, said(u))))));
     $('#art-in-row').style.display = $('#art-in-hint').style.display = has('artnet_in') ? '' : 'none';
     $('#art-in').classList.toggle('on', !!(S.artnet_in || {}).on);
+    $('#art-alone-row').style.display = has('artnet_in') && (S.artnet_in || {}).on ? '' : 'none';
+    if (document.activeElement !== $('#art-alone')) $('#art-alone').value = (S.artnet_in || {}).alone || 'carry';
   }
+  $('#led').style.display = S.taken ? '' : 'none';
+  if (S.taken) $('#led').textContent = 'Following ' + S.taken + '. The lights play what it sends; the controls here take over again when it stops.';
   $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#no-strobe-row').style.display = $('#no-strobe-hint').style.display = has('no_strobe') ? '' : 'none';
   $('#no-strobe').classList.toggle('on', !!S.no_strobe);
@@ -1725,6 +1731,7 @@ async function unitSheet(k) {
 }
 $('#art-set').addEventListener('click', () => unitSheet(-1));
 $('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
+$('#art-alone').addEventListener('change', () => S && act({ op: 'set', artnet_in: Object.assign({}, S.artnet_in, { alone: $('#art-alone').value }) }));
 // The DMX monitor: every fixture's channel values as they go out, twice a second.
 $('#sys-dmx').addEventListener('click', () => {
   const body = h('div'), short = { red: 'R', green: 'G', blue: 'B', white: 'W', amber: 'A', lime: 'L', uv: 'UV', dimmer: 'Dim', strobe: 'Str', pan: 'Pan', tilt: 'Tilt', power: 'On', fog: 'Fog' };

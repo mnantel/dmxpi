@@ -427,8 +427,9 @@ class Engine:
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
         art, taken = getattr(self, "artnet", None), ""
-        if art and art.listen:                  # other lighting software is driving: its channels go out instead of ours
-            base = (self.s.get("artnet_in") or {}).get("universe", 0)
+        if art and art.listen:                  # a leader, or other lighting software, is driving: its channels go out instead of ours
+            follow = self.s.get("artnet_in") or {}
+            base = follow.get("universe", 0)
             for k in range(UNIVERSES):
                 ext = art.external(base + k, time.monotonic())
                 if ext:
@@ -440,6 +441,8 @@ class Engine:
                         buf[addr - 1 + prof.where["uv"]] = 0
                     if calm and prof.strobe:
                         buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+            elif follow.get("alone") == "dark":  # a follower that only ever plays what it is sent
+                buf[:] = bytes(len(buf))
         self.taken = taken
         self.dmx.set_universe(buf)
         if getattr(self, "artnet", None):

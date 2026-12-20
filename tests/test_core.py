@@ -650,6 +650,11 @@ class IdeasTest(ControllerTest):
         self.cmd(op="set", no_strobe=False)
         self.run_engine(.5)
         self.assertEqual((self.dmx.buf[0], self.ctl.state()["taken"]), (255, ""))
+        # or, for a unit that only ever follows, the lights stay dark until it is led again
+        self.assertTrue(self.cmd(op="set", artnet_in={"on": True, "universe": 0, "alone": "dark"})["ok"])
+        self.run_engine(.5)
+        self.assertEqual(sum(self.dmx.buf[0:80]), 0)
+        self.assertFalse(self.cmd(op="set", artnet_in={"on": True, "universe": 0, "alone": "x"})["ok"])
 
     def test_a_cue_plays_over_a_picked_colour_too(self):
         self.cmd(op="set", color=[0, 0, 1, 0, 0, 0], master=1.0)

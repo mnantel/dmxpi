@@ -94,7 +94,7 @@ DEFAULTS = {
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
-    "artnet_in": {"on": False, "universe": 0},   # let other lighting software drive the lights over Art-Net
+    "artnet_in": {"on": False, "universe": 0, "alone": "carry"},   # let other lighting software drive the lights over Art-Net
     "units": [],          # the other units this one leads, each a universe: [{"id", "ip", "universe", "name", "label", "kind": node | pi}]
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
@@ -559,7 +559,7 @@ class Controller:
             if not self._zone(cfg["tz"]):
                 cfg["tz"] = ""
             ai = cfg["artnet_in"] if isinstance(cfg["artnet_in"], dict) else {}
-            cfg["artnet_in"] = {"on": bool(ai.get("on")), "universe": ai.get("universe", 0) if isinstance(ai.get("universe", 0), int) else 0}
+            cfg["artnet_in"] = {"on": bool(ai.get("on")), "universe": ai.get("universe", 0) if isinstance(ai.get("universe", 0), int) else 0, "alone": "dark" if ai.get("alone") == "dark" else "carry"}
             try:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
@@ -1044,7 +1044,9 @@ class Controller:
                 v = m["artnet_in"]
                 if not isinstance(v, dict) or isinstance(v.get("universe", 0), bool) or not isinstance(v.get("universe", 0), int) or not 0 <= v.get("universe", 0) <= 32766:
                     raise Err("the Art-Net universe is 0 to 32766")
-                new["artnet_in"] = {"on": bool(v.get("on")), "universe": v.get("universe", 0)}
+                if v.get("alone", c["artnet_in"].get("alone", "carry")) not in ("carry", "dark"):
+                    raise Err("alone is carry or dark")
+                new["artnet_in"] = {"on": bool(v.get("on")), "universe": v.get("universe", 0), "alone": v.get("alone", c["artnet_in"].get("alone", "carry"))}
                 self.artnet.listen, self.artnet.base = new["artnet_in"]["on"], new["artnet_in"]["universe"]
             if "units" in m:
                 old, units = c["units"], self._net_units(m["units"], c["units"])
