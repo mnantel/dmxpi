@@ -638,6 +638,50 @@ class IdeasTest(ControllerTest):
         for bad in ([{"ip": "nonsense"}], [{"ip": "2.0.0.1", "universe": 40000}], [{"ip": "2.0.0.1"}, {"ip": "2.0.0.1"}], "x"):
             self.assertFalse(self.cmd(op="set", units=bad)["ok"], bad)
 
+    def test_hits_on_the_half_beat_do_not_double_the_tempo(self):
+        from dmxpi import audio
+        au, now = audio.Audio(), 0.0
+        au.status = "ok"
+        for k in range(int(20 * audio.RATE / audio.CHUNK)):        # 236 hits a minute: 118 with every half beat sounding
+            now = (k + 1) * audio.CHUNK / audio.RATE
+            au.feed(audio.synth(k * audio.CHUNK, audio.CHUNK, 236), now)
+            au.tick(now)
+        self.assertAlmostEqual(60 / au.period, 118, delta=4)
+
+    def test_a_passage_without_drums_does_not_invent_a_tempo(self):
+        from dmxpi.audio import Audio
+        au = Audio()
+        for gap in [.51] * 8:
+            au._tempo(gap)
+        for gap in [.36, .41, .34, .38, .45]:               # stray hits, as fast as they are allowed to come
+            au._tempo(gap)
+        self.assertAlmostEqual(60 / au.period, 118, delta=2)
+        for gap in [.40] * 7:                               # a new song, though, is followed
+            au._tempo(gap)
+        self.assertAlmostEqual(60 / au.period, 150, delta=2)
+
+    def test_the_tempo_holds_when_beats_go_unheard(self):
+        from dmxpi.audio import Audio
+        au = Audio()
+        for gap in [.47, .46, .47, .48, .47, .94, .47, 1.41, .46, .30, .47]:     # 128 a minute, with gaps and one stray hit
+            au._tempo(gap)
+        self.assertAlmostEqual(60 / au.period, 128, delta=2)
+        self.assertGreaterEqual(au.locked, 4)
+        # the music plays on but the kick drops out: the beat is kept going, in time
+        au.status, t = "ok", 100.0
+        au.beat_at, n = t, au.beats
+        while t < 100.0 + 3.9 * au.period:
+            t += 1 / 30
+            au.heard_at = t
+            au.tick(t)
+        self.assertEqual(au.beats - n, 3)
+        self.assertLess(abs((au.beat_at - 100.0) / au.period - 3), .01)
+        au.heard_at = t - 5                                  # the music stops: so does the beat
+        for _ in range(60):
+            t += 1 / 30
+            au.tick(t)
+        self.assertEqual(au.beats - n, 3)
+
     def test_a_leader_borrows_a_followers_ears(self):
         from dmxpi.audio import Audio
         from dmxpi.ears import Ears, HEAD
@@ -1245,6 +1289,42 @@ class SceneDataTest(unittest.TestCase):
         self.assertIn("lib.t1", picks)
         self.assertNotIn("rainbow", picks)
         self.assertNotIn("pstrobe", picks)
+
+    def test_scenes_change_on_four_bar_blocks_while_music_is_followed(self):
+        import types
+        eng = Engine({"scene": "rainbow"}, FakeDMX(), threading.RLock())
+        au = types.SimpleNamespace(period=.5, beats=100, bar0=0, locked=6, clock_until=-1, tap_until=-1, lent_until=-1, active=lambda now: True)
+        eng.audio, eng.music = au, 1.0
+
+        def run(due, wait, t=0.0):
+            """Beats every half second from t = 0; the time and beat count at which the change is made."""
+            while t < due + 60:
+                au.beats = 100 + int(t / .5)
+                if eng._phrase(t, due, wait):
+                    return round(t, 2), au.beats
+                t += 1 / 30
+        eng._phrase_mark()                                  # the last change was on beat 100
+        t, beat = run(30.9, 30.9)                           # due just short of 62 beats on: the nearest block is 64
+        self.assertEqual(((beat - 100) % 16, beat), (0, 164))
+        self.assertAlmostEqual(t, 32.0, delta=.05)          # ...and on the beat itself
+        self.assertEqual(run(2.2, 2.2)[1] % 4, 0)           # a short wait keeps to the bar
+        au.clock_until, au.bar0 = 1e9, 99                   # a MIDI clock says where bar one is
+        self.assertEqual((run(30.9, 30.9)[1] - 99) % 16, 1)
+        au.clock_until, au.locked = -1, 0                   # no tempo to go by: the plain timer
+        self.assertAlmostEqual(run(30.9, 30.9)[0], 30.9, delta=.05)
+        au.locked, frozen = 6, au.beats                     # the beats stop coming: it does not wait for ever
+        t = 0.0
+        while not eng._phrase(t, 10.0, 30.0):
+            t += 1 / 30
+        self.assertLess(t, 10 + 4 + 1.6)
+
+    def test_shuffle_leaves_out_midi_scenes_when_no_notes_are_played(self):
+        import collections, types
+        cfg = {"scene": "rainbow", "favs": ["keys", "disco", "fade"], "shuffle_favs": True}
+        eng = Engine(cfg, FakeDMX(), threading.RLock())
+        self.assertEqual({eng._shuffle_pick() for _ in range(100)}, {"disco", "fade"})
+        eng.midi = types.SimpleNamespace(hits=collections.deque([(60, 100, time.monotonic(), 1)]))
+        self.assertEqual({eng._shuffle_pick() for _ in range(100)}, {"keys", "disco", "fade"})
 
 
 class AudioTest(unittest.TestCase):

@@ -191,6 +191,9 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 /* ---- a computer or a tablet on its side: navigation down the left, the rig beside it, cards in columns */
 /* On a phone the top stays put, so away from the Colour tab (where the lights are tapped) it is kept slim:
    the lights shrink to a strip, and the name and lights share less height. */
+/* While another controller leads this one, what would not show on the lights is drawn faint. */
+#led-card { border: 1px solid var(--accent); }
+body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.led #v-scenes, body.led #v-shows, body.led #scene-side { opacity: .4; }
 @media (max-width: 899px) {
   body:not([data-view=color]) #stage { padding: 10px 0 6px; gap: 10px; }
   body:not([data-view=color]) .par { width: 26px; height: 26px; border-width: 1.5px; }
@@ -242,6 +245,9 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 </div>
 
 <main>
+  <div class="card" id="led-card" style="display:none"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <span style="flex:1;min-width:180px"><b id="led-who" style="display:block"></b><span style="font-size:13px;color:var(--dim)">Another controller is leading this one, so the lights play what it sends. Changes made here are kept, but do not show until it stops.</span></span>
+    <button class="btn small" id="led-open" style="margin:0">Open the leader</button><button class="btn small" id="led-stop" style="margin:0">Stop following</button></div></div>
   <div class="card" id="demo-card" style="display:none"><div style="display:flex;align-items:center;gap:12px"><span style="flex:1;min-width:0;font-size:14px;color:var(--dim)">Demo: no controller is connected, and nothing here reaches real lights.</span>
     <button class="btn small" id="demo-exit" style="flex:none;width:auto;margin:0">Exit</button></div></div>
   <div class="card" id="fog-card" style="display:none"><h2>Fog</h2>
@@ -293,11 +299,12 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="row"><span>Follow the music</span><button class="switch" id="music" aria-label="Follow the music"></button></div>
       <p class="hint" id="midi-line" style="display:none;margin:0 0 8px"></p>
       <div class="slide" id="depth-row" style="display:none"><label>Pulse</label><input id="music-depth" type="range" min="0" max="100" step="1"><output id="music-depth-out"></output></div>
+      <p class="hint" id="depth-hint" style="display:none;margin:0 0 8px">Pulse: how far the lights dim between beats. At 0% the brightness holds steady and only the scenes move with the music; at 100% the lights drop to dark between beats.</p>
       <div class="meter" id="meter" style="display:none"><em></em><div class="bars"><i></i><i style="--c:#ff453a"></i><i style="--c:#30d158"></i><i style="--c:#0a84ff"></i></div><small id="bpm"></small></div>
       <div class="row" id="mics-row" style="display:none"><span>Listen to</span><select class="field" id="mics"></select></div>
       <div class="slide" id="gain-row" style="display:none"><label>Mic gain</label><input id="mic-gain" type="range" min="0" max="100" step="1"><output id="mic-gain-out"></output></div>
       <div class="btns" id="tap-row" style="display:none"><button class="btn" id="tap">Tap the beat</button><button class="btn" id="tap-stop" style="display:none">Back to listening</button></div>
-      <p class="hint">Scenes with a beat change on the beat, and the brightness pulses with it. The bars show what the microphone hears: overall, bass, mids, highs. With no music it shows the input level in dB: if that stays under about −45 while music plays, move the microphone closer or turn its gain up.</p>
+      <p class="hint">Scenes with a beat change on the beat, and the brightness pulses with it. Shuffle and shows move on every few bars, on a beat. The bars show what the microphone hears: overall, bass, mids, highs. With no music it shows the input level in dB: if that stays under about −45 while music plays, move the microphone closer or turn its gain up.</p>
     </div>
     </div>
     <div id="scene-groups"></div>
@@ -1071,6 +1078,7 @@ function render() {
   $('#fade-row').style.display = has('shows') ? '' : 'none';
   for (const k of ['dwell', 'fade']) { const el = $('#' + k); if (document.activeElement !== el && S[k] !== undefined) el.value = String(S[k]); }
   $('#depth-row').style.display = has('meter') && S.music ? '' : 'none';
+  $('#depth-hint').style.display = $('#depth-row').style.display;
   $('#meter').style.display = has('meter') ? '' : 'none';
   if (S.music_depth !== undefined) slider('music-depth', pct(S.music_depth), pct(S.music_depth) + '%');
   const lit = zoneSel && (S.zones || {})[zoneSel] || S.scene;
@@ -1210,8 +1218,11 @@ function renderSetup() {
     $('#art-alone-row').style.display = has('artnet_in') && (S.artnet_in || {}).on ? '' : 'none';
     if (document.activeElement !== $('#art-alone')) $('#art-alone').value = (S.artnet_in || {}).alone || 'carry';
   }
-  $('#led').style.display = S.taken ? '' : 'none';
-  if (S.taken) $('#led').textContent = 'Following ' + S.taken + '. The lights play what it sends; the controls here take over again when it stops.';
+  const led = !!S.taken && !demo;
+  document.body.classList.toggle('led', led);
+  $('#led').style.display = 'none';
+  $('#led-card').style.display = led ? '' : 'none';
+  if (led) $('#led-who').textContent = 'Led by ' + S.taken;
   $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#no-strobe-row').style.display = $('#no-strobe-hint').style.display = has('no_strobe') ? '' : 'none';
   $('#no-strobe').classList.toggle('on', !!S.no_strobe);
@@ -1770,6 +1781,19 @@ async function unitSheet(k) {
   look();
 }
 $('#art-set').addEventListener('click', () => unitSheet(-1));
+// Led by another controller: go to it, or stop following; and say so when a faint control is touched.
+const leaderAt = () => /^\d+\.\d+\.\d+\.\d+$/.test((S || {}).taken || '') ? S.taken : '';
+$('#led-open').addEventListener('click', () => { const ip = leaderAt(); if (!ip) return toast('The leader gave no address');
+  if (NATIVE) NATIVE.postMessage({ t: 'connect', id: 'net:' + ip }); else location.href = 'http://' + ip + '/'; });
+$('#led-stop').addEventListener('click', () => openSheet(h('h3', null, 'Stop following?'),
+  h('p', null, 'This controller will play its own scenes on its own lights again. The leader will show it as \u201cthere, but not following\u201d until it is added there again.'),
+  h('button', { class: 'btn danger', onclick: () => { closeSheet(); act({ op: 'set', artnet_in: Object.assign({}, S.artnet_in, { on: false }) }); } }, 'Stop following'),
+  h('button', { class: 'btn', onclick: closeSheet }, 'Cancel')));
+let ledSaid = 0;
+document.addEventListener('pointerdown', e => {
+  if (!document.body.classList.contains('led') || Date.now() - ledSaid < 6000) return;
+  if (e.target.closest && e.target.closest('#stage, #top .slide, #live, #v-color, #v-scenes, #v-shows, #scene-side')) { ledSaid = Date.now(); toast('Led by ' + S.taken + ': this will not show on the lights'); }
+}, true);
 $('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
 $('#art-alone').addEventListener('change', () => S && act({ op: 'set', artnet_in: Object.assign({}, S.artnet_in, { alone: $('#art-alone').value }) }));
 // The DMX monitor: every fixture's channel values as they go out, twice a second.
@@ -1955,6 +1979,8 @@ function sceneEditor(orig, stored) {
         return h('div', { class: 'line' }, h('span', { class: 'grow' }, 'Seconds between strikes: from'), box(0), h('span', { class: 'grow', style: 'flex:none' }, 'to'), box(1));
       }
       if (key === 'bounce') return flag('Bounce off the ends', L, key);
+      if (key === 'beat') return flag('Step one light a beat with the music', L, key);
+      if (key === 'shift') return flag('Colour changes with the level, first to last', L, key);
       if (key === 'together') return flag('All lights take the same colour', L, key);
       if (key === 'band') {
         const sel = h('select', { class: 'field' }, ['Loudness', 'Bass', 'Mids', 'Highs'].map((t, k) => option(k, 'Follows: ' + t, L.band || 0)));

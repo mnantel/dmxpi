@@ -18,6 +18,9 @@ CHUNK = 512                 # samples per analysis step: 32 ms
 NOISE = 0.004               # the most (of full scale) that can still count as a silent room
 TAP_HOLD = 300              # seconds a tapped tempo carries on for
 REFRACTORY = 0.24           # shortest time between two beats: 250 beats a minute
+QUICKEST = 0.33             # ...for beats heard by microphone: 180 a minute. Bass and hi-hats on the half
+                            # beat would otherwise be taken for the beat and the tempo read at double;
+                            # the price is that faster music than this is followed at half its tempo
 
 
 class Audio:
@@ -40,6 +43,12 @@ class Audio:
         self._tap_next = 0.0
         self.clock_until = -1e9     # a MIDI clock is giving the beat until then
         self.bar0 = 0               # the beat count when the clock last started: bars are counted from there
+        self._onset_at = -1e9       # when a beat was last heard, as against worked out
+        self._gaps = collections.deque(maxlen=9)    # recent times between beats, each brought down to one beat
+        self.locked = 0             # how many of those agree: four or more and the tempo is known
+        self._coast = 0             # beats kept going by the tempo alone since one was last heard
+        self._kick = 0.0            # the strongest bass of late, fading over 20 seconds
+        self._ever = False          # a tempo has been found at least once
         self.lent_until = -1e9      # another controller is doing the listening until then
         self._lent_beats = None
         self.inputs = []            # names of every input found
@@ -95,14 +104,49 @@ class Audio:
             self.heard_at = now
 
         avg = sum(self._bass) / len(self._bass) if self._bass else 0.0
-        if (len(self._bass) >= 8 and bass > 1.5 * avg and bass > self._prev and bass > noise / 2
-                and loud > 2 * noise and now - self.beat_at >= REFRACTORY and now >= self.tap_until and now >= self.clock_until):
-            gap = now - self.beat_at
-            if REFRACTORY <= gap <= 1.5:        # a plausible tempo: lean towards it
-                self.period += (gap - self.period) * .25
-            self._beat(now)
+        # How hard the kick has been hitting lately. In a passage with no drums almost anything
+        # stands out from the quiet, and would be taken for a beat: it has to be a fair part of this.
+        self._kick = max(bass, self._kick * math.exp(-dt / 20))
+        if (bass > .3 * self._kick and len(self._bass) >= 8 and bass > 1.5 * avg and bass > self._prev and bass > noise / 2
+                and loud > 2 * noise and now - self._onset_at >= QUICKEST and now >= self.tap_until and now >= self.clock_until):
+            gap, self._onset_at = now - self._onset_at, now
+            if QUICKEST <= gap <= 2.5:
+                self._tempo(gap)
+            since = now - self.beat_at
+            if self._coast and since < .35 * self.period:
+                self.beat_at = now              # the tempo got there a moment before the sound: it was this beat
+            elif self.locked >= 4 and .3 * self.period < since < .8 * self.period:
+                pass                            # a hit between beats (a snare, a syncopated kick): not a beat
+            elif since >= QUICKEST:
+                self._beat(now)
+            self._coast = 0
         self._bass.append(bass)
         self._prev = bass
+
+    def _tempo(self, gap):
+        """Take in the time between two heard beats. Not every beat is heard (a quiet bar, a missed
+        kick), so a gap of two, three or four beats counts as that many; and the tempo is the middle
+        of the recent gaps, not their average, so one odd gap does not move it."""
+        if self._gaps:
+            n = max(1, round(gap / self.period))
+            if n <= 4 and abs(gap / n - self.period) <= .12 * self.period:
+                gap /= n
+        if gap > 1.5:
+            return
+        self._gaps.append(gap)
+        mid = sorted(self._gaps)[len(self._gaps) // 2]
+        near = [g for g in self._gaps if abs(g - mid) <= .08 * mid]
+        was, self.locked = self.locked, len(near)
+        want = sum(near) / len(near)
+        if self.locked >= 4:
+            if abs(want - self.period) <= .08 * self.period:
+                self.period += (want - self.period) * .3    # agreed on: settle towards it, so the figure does not flutter
+            elif not self._ever or self.locked >= 6:
+                self.period = want          # another tempo: a known one is only given up when most recent beats say so
+        elif len(self._gaps) <= 3 and not self._ever:
+            self.period = want              # the very first beats: nothing better to go on
+        if self.locked >= 4:
+            self._ever = True               # after that, a tempo stands until four beats agree on another
 
     def _beat(self, now):
         self.beat_at = now
@@ -134,7 +178,15 @@ class Audio:
         self.taps, self.tap_until = [], -1e9
 
     def tick(self, now):
-        """Called every frame: keeps a tapped tempo beating."""
+        """Called every frame: keeps a tapped tempo beating, and a known tempo through beats that go unheard."""
+        if (self.locked >= 4 and self.status == "ok" and now >= self.tap_until and now >= self.clock_until
+                and now - self.heard_at < 1.0 and now - self.beat_at >= 1.12 * self.period):
+            if self._coast >= 16:               # four bars with nothing to confirm it: the tempo is no longer known
+                self.locked, self._coast = 0, 0
+                self._gaps.clear()
+            else:
+                self._coast += 1
+                self._beat(self.beat_at + self.period)
         if now < self.tap_until and now >= self._tap_next:
             self._tap_next += self.period
             if self._tap_next < now:

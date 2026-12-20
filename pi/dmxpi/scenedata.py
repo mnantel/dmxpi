@@ -22,7 +22,8 @@ Patterns:
             neighbouring lights are in the palette (0 = all together)
   rainbow   the colour wheel. rate = turns a second; spread as for fade (default: one turn
             across the rig)
-  chase     a runner of colors[0] over colors[1]. rate = lights a second; width; bounce
+  chase     a runner of colors[0] over colors[1]. rate = lights a second; width; bounce;
+            beat = 1 moves it one light a beat while music is being followed
   pulse     thumps on a beat, taking the next colour each beat. rate = beats a second;
             floor = brightness between beats; decay; spread = delay from light to light
   snap      every light jumps to a random palette colour each beat. rate = beats a second;
@@ -36,7 +37,8 @@ Patterns:
   each      a still look: light n takes colour n of the list (up to 16 colours)
   sound     follows the microphone. band = 0 loudness, 1 bass, 2 mids, 3 highs; spread = 1
             fills the lights in order like a level meter (0 = all together); floor =
-            brightness in silence. Light n takes colour n of the palette.
+            brightness in silence. Light n takes colour n of the palette; with shift = 1
+            the colour instead slides from the first of the palette to the last as it gets louder.
 
 A layer may say "group": a name, to play only on the lights the user has put in that group.
 A layer may say "only": "odd", "even", "first" or "second" to play on every other light, or on
@@ -67,14 +69,14 @@ PATTERNS = {
     "solid": {},
     "fade": {"rate": (0, 5, .1), "spread": (-4, 4, 0)},
     "rainbow": {"rate": (0, 5, .1), "spread": (-4, 4, None)},
-    "chase": {"rate": (0, 30, 2), "width": (.3, 16, 1.1), "bounce": (0, 1, 0)},
+    "chase": {"rate": (0, 30, 2), "width": (.3, 16, 1.1), "bounce": (0, 1, 0), "beat": (0, 1, 0)},
     "pulse": {"rate": (.05, 10, 2), "floor": (0, 1, .1), "decay": (.2, 20, 3.5), "spread": (-1, 1, 0)},
     "snap": {"rate": (.05, 10, 2), "together": (0, 1, 0)},
     "wobble": {"rate": (0, 10, .15), "low": (0, 1, .6), "high": (0, 1, 1)},
     "breathe": {"rate": (0, 5, .17), "low": (0, 1, .2), "high": (0, 1, 1), "spread": (-1, 1, 0)},
     "sparkle": {"rate": (0, 20, .5), "decay": (.03, 5, .4)},
     "strike": {"gap": None},
-    "sound": {"band": (0, 3, 0), "spread": (0, 1, 0), "floor": (0, 1, 0)},
+    "sound": {"band": (0, 3, 0), "spread": (0, 1, 0), "floor": (0, 1, 0), "shift": (0, 1, 0)},
     "each": {},
     # MIDI notes: "how" 0 = a light per note, 1 = every light, 2 = the next light along;
     # "pitch" 1 = coloured by pitch, 0 = in the layer's own colours
@@ -236,6 +238,8 @@ class Chase(Layer):
     def draw(self, p, t, act):
         fg, bg = self.cols[0], self.cols[1] if len(self.cols) > 1 else SC.BLACK
         n = self.n
+        if self.s["beat"]:
+            p = self.beat()
         if self.s["bounce"] and n > 1:
             pos = p % (2 * (n - 1))
             pos = pos if pos <= n - 1 else 2 * (n - 1) - pos
@@ -347,7 +351,12 @@ class Sound(Layer):
         out = []
         for i in range(n):
             k = x + spread * (min(max(x * n - i, 0.0), 1.0) - x)
-            out.append(SC.scale(self.cols[i % len(self.cols)], floor + (1 - floor) * k))
+            col = self.cols[i % len(self.cols)]
+            if self.s["shift"] >= .5 and len(self.cols) > 1:
+                at = min(max(k, 0.0), 1.0) * (len(self.cols) - 1)
+                a = min(int(at), len(self.cols) - 2)
+                col = SC.lerp(self.cols[a], self.cols[a + 1], at - a)
+            out.append(SC.scale(col, floor + (1 - floor) * k))
         return out
 
 
@@ -411,6 +420,30 @@ BUILTIN = [check(d) for d in [
     {"id": "shimmer", "name": "Shimmer", "group": "music", "desc": "cool wash; cymbals and voices make it glitter",
      "layers": [{"pattern": "fade", "rate": .05, "spread": .4, "colors": ["#0030ff", "#00b0a0", "#5000c0"], "level": .5},
                 {"pattern": "sound", "band": 3, "colors": ["#c0e0ff", "#ffffff"], "level": .9}]},
+    {"id": "heat", "name": "Heat Map", "group": "music", "desc": "one colour for the room: blue when quiet, through green and gold to red when loud",
+     "layers": [{"pattern": "sound", "band": 0, "shift": 1, "floor": .3,
+                 "colors": ["#0020ff", "#00c0ff", "#00ff40", "#ffd000", "#ff5000", "#ff0000"]}]},
+    {"id": "sunburst", "name": "Sunburst", "group": "music", "desc": "smouldering orange; the kick drum throws gold",
+     "layers": [{"pattern": "wobble", "rate": .3, "colors": [[1, .12, 0, 0, .3, 0], [.8, 0, 0, 0, .1, 0]], "low": .2, "high": .45},
+                {"pattern": "sound", "band": 1, "colors": [[1, .55, .05, .25, 1, 0]]}]},
+    {"id": "neon", "name": "Neon Pulse", "group": "music", "desc": "pink, cyan, lime and yellow thumping along the lights on the beat",
+     "layers": [{"pattern": "pulse", "rate": 2, "spread": .25, "floor": .06, "decay": 3,
+                 "colors": ["#ff00a0", "#00e0ff", [.3, 1, 0, 1, 0, 0], "#ffe000"]}]},
+    {"id": "icefire", "name": "Ice and Fire", "group": "music", "desc": "bass burns orange on one side; cymbals and voices freeze the other",
+     "layers": [{"pattern": "sound", "band": 1, "colors": [[1, .15, 0, 0, .5, 0]], "only": "first", "floor": .08},
+                {"pattern": "sound", "band": 3, "colors": ["#30b0ff", "#b0f0ff"], "only": "second", "floor": .08},
+                {"pattern": "sound", "band": 2, "colors": ["#ffffff"], "level": .12}]},
+    {"id": "runner", "name": "Beat Runner", "group": "music", "desc": "a lime runner steps along a deep blue rig, one light a beat",
+     "layers": [{"pattern": "chase", "rate": 2, "beat": 1, "width": 1.3, "colors": [[.2, 1, 0, 1, 0, 0], "#0008a0"]},
+                {"pattern": "sound", "band": 1, "colors": ["#2040ff"], "level": .35}]},
+    {"id": "canopy", "name": "Canopy", "group": "music", "desc": "greens drifting like leaves; the melody lets the sun through",
+     "layers": [{"pattern": "fade", "rate": .04, "spread": .3, "colors": ["#00a020", [.1, .6, 0, .8, 0, 0], "#00806a"], "level": .45},
+                {"pattern": "sound", "band": 2, "colors": [[.8, 1, 0, .6, .7, 0], [1, .8, .1, .2, .8, 0]], "level": .8}]},
+    {"id": "offbeat", "name": "Offbeat", "group": "music", "desc": "gold on the beat, violet in between, on alternate lights",
+     "layers": [{"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": [[1, .6, 0, 0, 1, 0]], "only": "odd"},
+                {"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": ["#7000ff"], "only": "even"}]},
+    {"id": "limelight", "name": "Limelight", "group": "music", "desc": "plain warm white that swells with the music: for a band, not a party",
+     "layers": [{"pattern": "sound", "band": 0, "floor": .35, "colors": [[1, .62, .28, 0, .7, 0]]}]},
 ]]
 BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
 
@@ -418,6 +451,9 @@ BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
 # ------------------------------------------------------------------ one list of built-in and data scenes
 def listing(lib):
     out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
+    for c, s in zip(out, SC.SCENES):
+        if issubclass(s, SC.NoteScene):
+            c["midi"] = True            # dark unless notes are being played
     out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True} for d in BUILTIN]
     for sid in sorted(lib or {}):
         try:
@@ -425,6 +461,8 @@ def listing(lib):
         except ValueError:
             continue
         out.append({"key": PREFIX + sid, "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": "strobe" not in d, "custom": True})
+        if any(layer["pattern"] == "notes" for layer in d["layers"]):
+            out[-1]["midi"] = True
     return out
 
 

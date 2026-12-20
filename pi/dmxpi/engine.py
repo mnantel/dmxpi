@@ -57,6 +57,7 @@ def recolour(col, pal):
     return SC.scale(SC.lerp((1, 1, 1, .6, .4, 0), tuple(x / top for x in want), s), v)
 
 
+MIDI_LATELY = 120           # seconds since a MIDI note for shuffle to still count notes as being played
 FLASH_MIN = .15   # the shortest flash: a quick tap still shows on lights that hear of it a little late
 CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
 UNIVERSES = 8           # this controller's own adapter, and up to seven units on the network
@@ -78,6 +79,8 @@ class Engine:
         self.source = None         # what is being rendered: (mode, scene key, fixture count, roles)
         self.was_shuffle = False
         self.shuffle_at = 0.0
+        self.shuffle_len = 0.0
+        self.phrase0, self.phrase_due, self.phrase_seen = 0, None, 0
         self.bag = []              # shuffle: scenes still to come before any repeats
         self.calm = []             # with fast flashing ruled out: what each light last showed
         self.blend = None          # (colors snapshot, start time, seconds) while crossfading
@@ -160,6 +163,40 @@ class Engine:
             res.append([round(r * dim * 255), round(g * dim * 255), round(b * dim * 255), 0 if sh is None else 1])
         return res
 
+    # ---- changing with the music
+    def _phrase(self, now, due, wait):
+        """Whether to move on to the next scene now, for a change that falls due at `due` after
+        `wait` seconds. While music is followed and its tempo is known, the change is moved to
+        the nearest beat that is a whole number of four-bar blocks on from the last change (one
+        bar, or one beat, for waits too short for that), so the lights turn over with the music
+        and not across it. A MIDI clock says where the bars are. A microphone does not, so there
+        the blocks are counted from the last change: on the beat always, on the phrase when the
+        first change was. With no tempo to go by, it is the plain timer."""
+        au = self.audio
+        if not (au and self.music > .5 and au.active(now)
+                and (now < au.clock_until or now < au.tap_until or now < au.lent_until or au.locked >= 4)):
+            self.phrase_due = None
+            return now >= due
+        n = 16 if wait >= 12 * au.period else 4 if wait >= 3 * au.period else 1
+        half = n * au.period / 2 if n > 1 else 0.0
+        if now < due - half:
+            return False
+        if now >= due + half + 1.5:             # the beats stopped coming
+            return True
+        if self.phrase_due != due:              # just come into reach: wait for a beat to land
+            self.phrase_due, self.phrase_seen = due, au.beats
+            return False
+        if au.beats == self.phrase_seen:
+            return False
+        self.phrase_seen = au.beats
+        if now < au.clock_until:
+            return (au.beats - au.bar0) % n == 1 % n
+        return (au.beats - self.phrase0) % n == 0
+
+    def _phrase_mark(self):
+        """A change has just been made: blocks are counted from here."""
+        self.phrase0, self.phrase_due = (self.audio.beats if self.audio else 0), None
+
     # ---- shuffle
     def _shuffle_wait(self):
         if self.s.get("dwell"):
@@ -167,11 +204,20 @@ class Engine:
         w = 75 * (15 / 75) ** self.s["speed"]  # 75s when calm .. 15s at full energy
         return w * self.rng.uniform(.7, 1.3)
 
+    def _shuffle_next(self, now):
+        self.shuffle_len = self._shuffle_wait()
+        self.shuffle_at = now + self.shuffle_len
+
     def _shuffle_pick(self):
         s = self.s
         hidden, favs = s.get("hidden") or [], s.get("favs") or []
         every = [c for c in scenedata.listing(s.get("scene_lib")) if c["key"] not in hidden and c["key"] != s["scene"]]
         group = next((c["group"] for c in scenedata.listing(s.get("scene_lib")) if c["key"] == s["scene"]), None)
+        # scenes played by MIDI notes are dark without any: left out unless notes have come in lately
+        md = getattr(self, "midi", None)
+        hits = list(md.hits) if md else []
+        if not (hits and time.monotonic() - hits[-1][2] < MIDI_LATELY):
+            every = [c for c in every if not c.get("midi")]
         pool = [c["key"] for c in every if c["key"] in favs] if s.get("shuffle_favs") and favs else []
         pool = pool or [c["key"] for c in every if c["group"] == group and c["shuffle"]]
         self.bag = [k for k in self.bag if k in pool]
@@ -212,13 +258,7 @@ class Engine:
             target = ok[0]
         elif jump == "prev":
             target = max([i for i in ok if i < pos] or ok)
-        elif jump == "next" or now >= seq["until"]:
-            clocked = au is not None and now < au.clock_until    # a MIDI clock: change on the first beat of a bar
-            if jump is None and au and self.music > .5 and now < seq["until"] + (4 * au.period + .5 if clocked else 1.5):
-                if seq["beats"] is None:        # time is up while music plays: change on the next beat
-                    seq["beats"] = au.beats
-                if seq["beats"] == au.beats or (clocked and (au.beats - au.bar0) % 4 != 1):
-                    return steps[pos], False
+        elif jump == "next" or self._phrase(now, seq["until"], seq.get("secs", 0.0)):
             if shuffled:
                 seq["bag"] = [i for i in seq["bag"] if i in ok]
                 if not seq["bag"]:              # every step has had its turn: deal again
@@ -237,7 +277,8 @@ class Engine:
         if target is None:
             return steps[pos], False
         st = steps[target]
-        seq.update(pos=target, until=now + st["secs"], beats=None, off=None)
+        seq.update(pos=target, until=now + st["secs"], secs=st["secs"], beats=None, off=None)
+        self._phrase_mark()
         s["scene"], s["mode"] = st["scene"], "scene"
         if st.get("fog") and s.get("fog"):
             self.fog_until = now + s.get("fog_for", 0)
@@ -317,9 +358,11 @@ class Engine:
             if playing:
                 if s["shuffle"] and not show:
                     if not self.was_shuffle:
-                        self.shuffle_at = now + self._shuffle_wait()
-                    if now >= self.shuffle_at:
-                        self.shuffle_at = now + self._shuffle_wait()
+                        self._shuffle_next(now)
+                        self._phrase_mark()
+                    if self._phrase(now, self.shuffle_at, self.shuffle_len):
+                        self._shuffle_next(now)
+                        self._phrase_mark()
                         pick = self._shuffle_pick()
                         if pick:
                             s["scene"], changed = pick, True  # picked up as a source change on the next tick

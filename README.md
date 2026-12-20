@@ -176,7 +176,7 @@ how evenly frames are made, arrive and leave, for finding a stutter.
 - **Shows** play scenes one after another: `show.put`, `show.play`, `show.go` (`next`, `prev` or a
   step number), `show.stop`, `show.remove`, `show.list`. Each step has a scene, a duration and
   optionally its own brightness, energy and a puff of fog; a show loops, shuffles (every step gets a
-  turn before any repeats) or plays once. With music followed, steps change on the beat. Shuffle got
+  turn before any repeats) or plays once. With music followed and a tempo found, steps (and shuffle) change on a beat a whole number of four-bar blocks after the last change; a MIDI clock says where the bars are, a microphone only where the beats are. Shuffle got
   the same no-repeat deal and a "change every" setting (`dwell`); `fade` sets the crossfade.
 - **Sound**: the microphone listener also tracks tempo and three rough bands (bass, mids, highs).
   The `sound` pattern follows any of them, as a wash or as a level meter, and can be layered with
