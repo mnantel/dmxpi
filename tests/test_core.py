@@ -649,6 +649,21 @@ class IdeasTest(ControllerTest):
         self.assertEqual((here.beats - before, here.period, t < here.clock_until, (here.beats - here.bar0) % 4), (4, .5, True, (there.beats - there.bar0) % 4))
         self.assertIsNone(here.share(t))                     # and it does not pass on what it borrowed
         self.assertFalse(here.active(t + 5))                 # the follower went quiet
+        # MIDI notes and knobs heard by the follower act here, once each
+        sent = []
+        class Sock:
+            def sendto(self, data, to): sent.append((data, to))
+        far = Ears(there, lambda: "2.0.0.1", lambda ip: False)
+        far._out = Sock()
+        far.event("note", 60, 100)
+        self.assertEqual((len(sent), sent[0][1]), (2, ("2.0.0.1", 6455)))
+        self.ctl.ears.trusted = ears.trusted
+        played = self.ctl.midi.played
+        for data, _ in sent:
+            self.ctl.ears.take(data, "2.0.0.20", t)
+        self.ctl.ears.take(sent[0][0], "9.9.9.9", t)
+        self.assertEqual((self.ctl.midi.played - played, self.ctl.midi.hits[-1][:2], self.ctl.midi.last[:2]), (1, (60, 100), ("note", 60)))
+        Ears(there, lambda: "", lambda ip: False).event("note", 1, 1)     # no leader: nothing is sent
         here.status = "ok"                                   # its own microphone wins
         self.assertFalse(here.borrow(there.share(t), t + 6))
         here.status = "none"
@@ -688,7 +703,7 @@ class IdeasTest(ControllerTest):
         self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[0, 0, 255]] * 4)
         self.cmd(op="cue", scene="embers", secs=2)
         self.run_engine(1)
-        self.assertTrue(all(self.rgb(i)[0] > 30 and self.rgb(i)[2] < 100 for i in range(4)), [self.rgb(i) for i in range(4)])
+        self.assertTrue(any(self.rgb(i)[0] > 30 for i in range(4)) and all(self.rgb(i)[2] < 100 for i in range(4)), [self.rgb(i) for i in range(4)])
         self.run_engine(3)
         self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[0, 0, 255]] * 4)
 

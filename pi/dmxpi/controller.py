@@ -188,14 +188,17 @@ class Controller:
         self.artnet = ArtNet()
         self.audio = Audio(on_change=lambda: self._bump())
         self.audio.want = self.cfg["mic_pick"]
-        self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump(), on_cc=self.knob)
-        self.midi.on_pc = self.program
-        self.midi.on_transport = self.transport
+        # each MIDI message acts here and, when this controller is following one, is passed on to its leader
+        both = lambda kind, act: lambda a, b=0: (self.ears.event(kind, a, b), act(a, b) if kind in ("note", "cc") else act(a))[1]
+        self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=both("note", self.note), on_change=lambda: self._bump(), on_cc=both("cc", self.knob))
+        self.midi.on_pc = both("pc", self.program)
+        self.midi.on_transport = both("transport", lambda start: self.transport(bool(start)))
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
         # a follower tells its leader what it hears; a leader takes that only from DMXPi units it leads
         self.ears = Ears(self.audio, lambda: self._leader(), lambda ip: any(u["ip"] == ip and u["kind"] == "pi" for u in self.cfg["units"]))
+        self.ears.on_event = self._from_follower
         self.artnet.set_targets(self.cfg["units"])
         self.artnet.listen, self.artnet.name, self.artnet.base = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi", self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
@@ -382,6 +385,21 @@ class Controller:
                 top += 1
                 u["id"] = top
         return out
+
+    def _from_follower(self, kind, a, b):
+        """A MIDI message heard by a unit this controller leads: act on it as if it had come in here."""
+        now, md = time.monotonic(), self.midi
+        if kind == "note":
+            md.last, md.played = ("note", a, now), md.played + 1
+            md.hits.append((a, b, now, md.played))
+            self.note(a, b)
+        elif kind == "cc":
+            md.last = ("cc", a, now)
+            self.knob(a, b)
+        elif kind == "pc":
+            self.program(a)
+        elif kind == "transport":
+            self.transport(bool(a))
 
     def _leader(self):
         who = getattr(self.engine, "taken", "")
