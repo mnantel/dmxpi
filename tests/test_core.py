@@ -618,6 +618,24 @@ class IdeasTest(ControllerTest):
         self.assertEqual(self.cmd(op="wired.set", addr="2.0.0.1/8")["wired"]["fixed"], "2.0.0.1/8")
         self.assertFalse(self.cmd(op="wired.set", addr="2.0.0.1")["ok"] and False or self.cmd(op="wired.set", addr="bogus")["ok"])
 
+    def test_a_pi_without_an_adapter_can_lead_another(self):
+        from dmxpi import artnet
+        sent = []
+        art = self.ctl.artnet
+        class Sock:
+            def sendto(self, data, to): sent.append((data, to))
+        art._sock = Sock()
+        self.ctl.engine.artnet = art
+        self.assertTrue(self.cmd(op="set", artnet_usb={"ip": "2.0.0.5", "universe": 4, "name": "Other"})["ok"])
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        self.run_engine(1)
+        data, to = sent[-1]
+        self.assertEqual((to, data[14], data[18], len(data)), (("2.0.0.5", 6454), 4, 255, 530))
+        self.assertEqual(self.ctl.state()["artnet_usb"]["status"], "looking")
+        # the other one says which universe it takes for its adapter
+        self.assertEqual(artnet.read_reply(artnet.reply_packet("2.0.0.5", "Other", 4), "x")["universe"], 4)
+        self.assertTrue(self.cmd(op="set", artnet_usb={"ip": "", "universe": 0})["ok"])
+
     def test_other_software_can_drive_the_lights_over_art_net(self):
         from dmxpi import artnet
         art = self.ctl.engine.artnet = self.ctl.artnet

@@ -443,6 +443,8 @@ class Engine:
         self.dmx.set_universe(buf)
         if getattr(self, "artnet", None):
             self.artnet.send(buf[512:])
+            if getattr(self.artnet, "first", ""):
+                self.artnet.send_first(buf[:512])
         self.wire2 = bytes(buf[512:])
         if changed and self.on_shuffle:
             self.on_shuffle()

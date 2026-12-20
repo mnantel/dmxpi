@@ -44,7 +44,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek", "artnet_in"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek", "artnet_in", "artnet_usb"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -93,6 +93,7 @@ DEFAULTS = {
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
     "artnet_in": {"on": False, "universe": 0},   # let other lighting software drive the lights over Art-Net
+    "artnet_usb": {"ip": "", "universe": 0, "name": ""},  # the first universe sent over the network as well: to another DMXPi, or a node
     "artnet": {"ip": "", "universe": 0},     # a second universe over the network: the node's address and its Art-Net universe
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
@@ -193,6 +194,7 @@ class Controller:
         self.engine.artnet = self.artnet
         self.artnet.target, self.artnet.universe = self.cfg["artnet"]["ip"], self.cfg["artnet"]["universe"]
         self.artnet.listen, self.artnet.name = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi"
+        self.artnet.first, self.artnet.first_universe, self.artnet.base = self.cfg["artnet_usb"]["ip"], self.cfg["artnet_usb"]["universe"], self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
         self._stopping = threading.Event()
@@ -224,13 +226,14 @@ class Controller:
         self.engine.stop()
         for _ in range(3):
             self.artnet.send(bytes(512))            # leave the node's lights dark too
+            self.artnet.send(bytes(512), first=True)
         self.dmx.stop()
 
     def _watch(self):
         """Notice adapter and network changes so clients hear about them."""
         last_dmx, next_net = None, 0.0
         while not self._stopping.is_set():
-            st = (self.dmx.status(), getattr(self.engine, "taken", ""), self.artnet.status())
+            st = (self.dmx.status(), getattr(self.engine, "taken", ""), self.artnet.status(), self.artnet.status(first=True))
             if st != last_dmx:
                 last_dmx = st
                 self._bump()
@@ -363,16 +366,20 @@ class Controller:
 
     def follow_node(self):
         """A node whose address was handed out by a router can come back with another: find it by name."""
-        a, now = self.cfg["artnet"], time.monotonic()
-        if not a["ip"] or not a.get("name") or self.artnet.status() in ("ok", "looking"):
-            return
-        ip = self.artnet.named(a["name"], now)
-        if ip and ip != a["ip"]:
-            print("art-net: %s moved from %s to %s" % (a["name"], a["ip"], ip), flush=True)
-            with self.lock:
-                self.cfg["artnet"] = dict(a, ip=ip)
-                self.artnet.target, self.artnet.since = ip, now
-            self._bump(save=True)
+        for key, first in (("artnet", False), ("artnet_usb", True)):
+            a, now = self.cfg[key], time.monotonic()
+            if not a["ip"] or not a.get("name") or self.artnet.status(first) in ("ok", "looking"):
+                continue
+            ip = self.artnet.named(a["name"], now)
+            if ip and ip != a["ip"]:
+                print("art-net: %s moved from %s to %s" % (a["name"], a["ip"], ip), flush=True)
+                with self.lock:
+                    self.cfg[key] = dict(a, ip=ip)
+                    if first:
+                        self.artnet.first, self.artnet.first_since = ip, now
+                    else:
+                        self.artnet.target, self.artnet.since = ip, now
+                self._bump(save=True)
 
     def op_artnet_scan(self, m):
         """Every Art-Net node that answers on the network, and the state of the Ethernet port."""
@@ -515,10 +522,11 @@ class Controller:
                 cfg["tz"] = ""
             ai = cfg["artnet_in"] if isinstance(cfg["artnet_in"], dict) else {}
             cfg["artnet_in"] = {"on": bool(ai.get("on")), "universe": ai.get("universe", 0) if isinstance(ai.get("universe", 0), int) else 0}
-            try:
-                cfg["artnet"] = self._artnet(cfg["artnet"])
-            except Err:
-                cfg["artnet"] = {"ip": "", "universe": 0, "name": ""}
+            for key in ("artnet", "artnet_usb"):
+                try:
+                    cfg[key] = self._artnet(cfg[key])
+                except Err:
+                    cfg[key] = {"ip": "", "universe": 0, "name": ""}
             try:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
@@ -808,7 +816,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "artnet_usb": dict(c["artnet_usb"], status=self.artnet.status(first=True)), "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -1004,7 +1012,10 @@ class Controller:
                 if not isinstance(v, dict) or isinstance(v.get("universe", 0), bool) or not isinstance(v.get("universe", 0), int) or not 0 <= v.get("universe", 0) <= 32766:
                     raise Err("the Art-Net universe is 0 to 32766")
                 new["artnet_in"] = {"on": bool(v.get("on")), "universe": v.get("universe", 0)}
-                self.artnet.listen = new["artnet_in"]["on"]
+                self.artnet.listen, self.artnet.base = new["artnet_in"]["on"], new["artnet_in"]["universe"]
+            if "artnet_usb" in m:
+                new["artnet_usb"] = self._artnet(m["artnet_usb"])
+                self.artnet.first, self.artnet.first_universe, self.artnet.first_since = new["artnet_usb"]["ip"], new["artnet_usb"]["universe"], time.monotonic()
             if "artnet" in m:
                 new["artnet"] = self._artnet(m["artnet"])
                 self.artnet.target, self.artnet.universe, self.artnet.since = new["artnet"]["ip"], new["artnet"]["universe"], time.monotonic()

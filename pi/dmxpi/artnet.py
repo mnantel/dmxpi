@@ -38,13 +38,14 @@ def read_reply(data, sender):
     return out
 
 
-def reply_packet(ip, name):
+def reply_packet(ip, name, universe=0):
     """A minimal ArtPollReply, so lighting software lists this controller as a one-universe node."""
     out = bytearray(239)
     out[0:8] = HEAD
     out[8:10] = struct.pack("<H", 0x2100)
     out[10:14] = bytes(int(x) for x in ip.split("."))
     out[14:16] = struct.pack("<H", PORT)
+    out[18], out[19], out[190] = (universe >> 8) & 0x7F, (universe >> 4) & 0x0F, universe & 0x0F
     out[26:44] = name.encode("latin-1", "replace")[:17].ljust(18, b"\0")
     out[44:108] = (name + " (dmxpi)").encode("latin-1", "replace")[:63].ljust(64, b"\0")
     out[173] = 1                # one port
@@ -56,6 +57,10 @@ class ArtNet:
     def __init__(self):
         self.target = ""            # the node's address; "" = not in use
         self.universe = 0           # the Art-Net universe the node listens to
+        self.first = ""             # where the first universe (the adapter's) is sent as well; "" = nowhere
+        self.first_universe = 0
+        self.first_since = time.monotonic()
+        self.base = 0               # the universe this controller takes for its adapter when it listens
         self.name = "DMXPi"
         self.listen = False         # take ArtDmx from other software
         self.error = ""
@@ -120,7 +125,7 @@ class ArtNet:
             ip = self._address_towards(sender)
             if ip:
                 try:
-                    self._socket().sendto(reply_packet(ip, self.name), (sender, PORT))
+                    self._socket().sendto(reply_packet(ip, self.name, self.base), (sender, PORT))
                 except OSError:
                     pass
         elif op == 0x5000 and self.listen and len(data) >= 18 and not self._mine(sender):
@@ -150,7 +155,7 @@ class ArtNet:
     def _run(self):
         next_poll = 0.0
         while not self._stop.is_set():
-            if self.target and time.monotonic() >= next_poll:    # keep asking, to know the node is still there
+            if (self.target or self.first) and time.monotonic() >= next_poll:    # keep asking, to know the node is still there
                 next_poll = time.monotonic() + 10
                 self.poll()
             try:
@@ -159,29 +164,34 @@ class ArtNet:
                 continue
             self.take(data, sender, time.monotonic())
 
-    def status(self):
-        """off | ok (the node answers) | looking | what is wrong."""
-        if not self.target:
+    def status(self, first=False):
+        """off | ok (the node answers) | looking | what is wrong. first: for where the first universe goes."""
+        target, since = (self.first, self.first_since) if first else (self.target, self.since)
+        if not target:
             return "off"
         if self.error:
             return self.error
         now = time.monotonic()
-        got = self.seen.get(self.target)
+        got = self.seen.get(target)
         if got and now - got[1] < 40:
             return "ok"
-        return "looking" if now - self.since < 25 else "no answer from the node at " + self.target
+        return "looking" if now - since < 25 else "no answer from the node at " + target
 
-    def send(self, data):
-        """Send one frame of the universe. Never raises: a missing network is a status, not a crash."""
-        if not self.target:
+    def send(self, data, first=False):
+        """Send one frame of a universe. Never raises: a missing network is a status, not a crash."""
+        target, universe = (self.first, self.first_universe) if first else (self.target, self.universe)
+        if not target:
             return
         with self._lock:
             self._seq = self._seq % 255 + 1
             try:
-                self._socket().sendto(dmx_packet(self.universe, self._seq, data), (self.target, PORT))
+                self._socket().sendto(dmx_packet(universe, self._seq, data), (target, PORT))
                 self.error, self.sent = "", self.sent + 1
             except OSError as e:
-                self.error = "cannot reach %s: %s" % (self.target, e.strerror or e)
+                self.error = "cannot reach %s: %s" % (target, e.strerror or e)
+
+    def send_first(self, data):
+        self.send(data, first=True)
 
     @staticmethod
     def broadcasts():

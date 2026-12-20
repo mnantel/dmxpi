@@ -327,6 +327,9 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="row"><span>Node</span><span class="val" id="art-state"></span></div>
       <div class="row"><span>Ethernet port</span><span class="val" id="art-wired">…</span></div>
       <div class="btns"><button class="btn" id="art-set">Set up…</button></div>
+      <div id="art1-box" style="display:none"><div class="row" style="margin-top:10px"><span>First universe also sent to</span><span class="val" id="art1-state"></span></div>
+      <div class="btns"><button class="btn" id="art1-set">Send the first universe over the network…</button></div>
+      <p class="hint">For a Pi that leads without an adapter of its own: the channels that would go to its adapter go to another DMXPi, which plays them on its adapter. Switch on “Let other software drive the lights” on that one.</p></div>
       <div class="row" id="art-in-row" style="display:none;margin-top:10px"><span>Let other software drive the lights</span><button class="switch" id="art-in" aria-label="Let other software drive the lights"></button></div>
       <p class="hint" id="art-in-hint" style="display:none">While QLC+, xLights or any other Art-Net program sends to this Pi, its channels go straight to the lights (universe 0 to the adapter, 1 to the node) and scenes wait. When it stops, scenes carry on. The safety settings still keep UV and strobe channels off.</p>
       <p class="hint">An Art-Net node on the Pi's Ethernet port gives a second DMX universe of 512 channels. Once a node is set, each light and fog machine below can be put on the adapter or on the node.</p>
@@ -1162,6 +1165,10 @@ function renderSetup() {
     const a = S.artnet || {};
     $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + (a.universe >> 8) + ':' + ((a.universe >> 4) & 15) + ':' + (a.universe & 15) + (a.name ? ' (' + a.name + ')' : '') : a.status === 'looking' ? 'Looking for ' + a.ip + '…' : a.status;
     $('#art-state').classList.toggle('bad', !!a.ip && a.status !== 'ok' && a.status !== 'looking');
+    const text = a => !a.ip ? 'Nowhere' : a.status === 'ok' ? a.ip + ', universe ' + (a.universe >> 8) + ':' + ((a.universe >> 4) & 15) + ':' + (a.universe & 15) + (a.name ? ' (' + a.name + ')' : '') : a.status === 'looking' ? 'Looking for ' + a.ip + '…' : a.status;
+    const b = S.artnet_usb || {};
+    $('#art1-box').style.display = has('artnet_usb') ? '' : 'none';
+    $('#art1-state').textContent = text(b); $('#art1-state').classList.toggle('bad', !!b.ip && b.status !== 'ok' && b.status !== 'looking');
     $('#art-in-row').style.display = $('#art-in-hint').style.display = has('artnet_in') ? '' : 'none';
     $('#art-in').classList.toggle('on', !!(S.artnet_in || {}).on);
   }
@@ -1663,8 +1670,9 @@ setInterval(async () => {
 // The second universe: where the node is, and the Ethernet port's own address.
 let wiredSeen = 0;
 const wiredText = w => !w ? '…' : !w.cable ? 'No cable' + (w.fixed ? ' (will use ' + w.fixed + ')' : '') : (w.ip || 'No address yet') + (w.fixed ? ' (fixed)' : ' (automatic)');
-async function artSheet() {
-  const a = S.artnet || {}, msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking…');
+async function artSheet(key) {
+  key = key === 'artnet_usb' ? key : 'artnet';
+  const a = S[key] || {}, msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking…');
   const ip = h('input', { class: 'field', placeholder: 'Node address, for example 2.0.0.10', inputmode: 'decimal', autocomplete: 'off', value: a.ip || '' });
   // a node's menu shows the Art-Net universe in three parts: Net, Subnet and Universe
   const part = (label, max, value) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max, value, 'aria-label': label, style: 'text-align:center' });
@@ -1685,14 +1693,15 @@ async function artSheet() {
     } catch (e) { list.replaceChildren(h('p', { class: 'err' }, e.message)); }
   };
   const save = async () => {
-    try { await send({ op: 'set', artnet: { ip: ip.value.trim(), universe: universe(), name: picked && picked.ip === ip.value.trim() ? picked.name : ip.value.trim() === a.ip ? a.name || '' : '' } }); closeSheet(); refresh().catch(() => {}); }
+    try { await send({ op: 'set', [key]: { ip: ip.value.trim(), universe: universe(), name: picked && picked.ip === ip.value.trim() ? picked.name : ip.value.trim() === a.ip ? a.name || '' : '' } }); closeSheet(); refresh().catch(() => {}); }
     catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
   const setWired = async addr => {
     try { msg.className = ''; msg.textContent = 'Setting the port…'; await send({ op: 'wired.set', addr }, 40000); msg.textContent = ''; await look(); }
     catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
-  openSheet(h('h3', null, 'Second universe (Art-Net)'),
+  openSheet(h('h3', null, key === 'artnet' ? 'Second universe (Art-Net)' : 'First universe over the network'),
+    key !== 'artnet' && h('p', null, 'Pick the other DMXPi below. It only shows once “Let other software drive the lights” is on there.'),
     h('p', null, 'The node’s own address is on its display or in its manual. Art-Net nodes keep a fixed address, usually starting with 2 or 10.'),
     ip, h('div', { class: 'line', style: 'margin-top:10px' }, netBox, subBox, uniBox),
     h('p', null, 'Net, Subnet and Universe as the node’s own menu shows them; all 0 unless you changed them. The node must be set to turn Art-Net into DMX, not the other way round.'), list,
@@ -1705,7 +1714,8 @@ async function artSheet() {
     h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
   look();
 }
-$('#art-set').addEventListener('click', artSheet);
+$('#art-set').addEventListener('click', () => artSheet('artnet'));
+$('#art1-set').addEventListener('click', () => artSheet('artnet_usb'));
 $('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
 // The DMX monitor: every fixture's channel values as they go out, twice a second.
 $('#sys-dmx').addEventListener('click', () => {
