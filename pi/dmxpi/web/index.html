@@ -189,6 +189,15 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 #toast.show { opacity: 1; }
 
 /* ---- a computer or a tablet on its side: navigation down the left, the rig beside it, cards in columns */
+/* On a phone the top stays put, so away from the Colour tab (where the lights are tapped) it is kept slim:
+   the lights shrink to a strip, and the name and lights share less height. */
+@media (max-width: 899px) {
+  body:not([data-view=color]) #stage { padding: 10px 0 6px; gap: 10px; }
+  body:not([data-view=color]) .par { width: 26px; height: 26px; border-width: 1.5px; }
+  body:not([data-view=color]) .par b { display: none; }
+  body:not([data-view=color]) .live { margin-top: 2px; }
+  body:not([data-view=color]) .live .btn { padding: 8px 4px; }
+}
 @media (min-width: 900px) {
   body { max-width: none; display: grid; grid-template-columns: 86px minmax(320px, 380px) minmax(0, 1fr); grid-template-rows: 100%; }
   nav { grid-column: 1; grid-row: 1; flex-direction: column; border-top: 0; border-right: 1px solid var(--line); padding: 16px 0; gap: 4px; }

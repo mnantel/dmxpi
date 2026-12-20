@@ -672,6 +672,7 @@ class IdeasTest(ControllerTest):
         from dmxpi import artnet
         art = self.ctl.engine.artnet = self.ctl.artnet
         art._mine = lambda sender: False
+        art.on_dmx = self.ctl.engine.led                                 # a frame goes out as it arrives, not a turn later
         self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
         self.run_engine(1)
         frame = bytes([10, 20, 30, 40, 50, 60, 0, 0, 0, 90, 200]).ljust(512, b"\0")
@@ -683,12 +684,13 @@ class IdeasTest(ControllerTest):
         self.run_engine(.1)
         self.assertEqual(list(self.dmx.buf[0:11]), [10, 20, 30, 40, 50, 60, 0, 0, 0, 90, 200])
         self.assertEqual(self.ctl.state()["taken"], "10.0.0.9")
-        art.on_dmx = self.ctl.engine.led                                 # and it goes out as it arrives, not a turn later
         quick = bytes([1, 2, 3]) + frame[3:]
         art.take(artnet.dmx_packet(0, 3, quick), "10.0.0.9", time.monotonic())
         self.assertEqual(list(self.dmx.buf[0:3]), [1, 2, 3])
-        art.take(artnet.dmx_packet(0, 4, frame), "10.0.0.9", time.monotonic())
+        self.run_engine(.1)                                              # and the loop does not put an older frame back
+        self.assertEqual(list(self.dmx.buf[0:3]), [1, 2, 3])
         self.cmd(op="set", no_uv=True, no_strobe=True)                   # the guards hold even then
+        art.take(artnet.dmx_packet(0, 4, frame), "10.0.0.9", time.monotonic())
         self.run_engine(.1)
         self.assertEqual((self.dmx.buf[5], self.dmx.buf[9], self.dmx.buf[0]), (0, 40, 10))
         self.assertEqual([artnet.read_reply(artnet.reply_packet("2.0.0.1", "Rig"), "x")[k] for k in ("name", "out")], ["Rig", True])

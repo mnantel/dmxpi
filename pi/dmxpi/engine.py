@@ -448,13 +448,14 @@ class Engine:
         self.fogging = bool(self.fog) and fog_level > 0 and (auto or now < self.fog_until)
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
-        art, taken = getattr(self, "artnet", None), ""
+        art, taken, led_now = getattr(self, "artnet", None), "", False
         if art and art.listen:                  # a leader, or other lighting software, is driving: its channels go out instead of ours
             follow = self.s.get("artnet_in") or {}
             base = follow.get("universe", 0)
             for k in range(UNIVERSES):
                 ext = art.external(base + k, time.monotonic())
                 if ext:
+                    led_now = led_now or (k == 0 and art.on_dmx is not None)
                     buf[512 * k:512 * k + 512] = ext
                     taken = art.source(time.monotonic()) or "the network"
             if taken:                           # the safety settings still hold, where a fixture's channels say what they are
@@ -466,7 +467,8 @@ class Engine:
             elif follow.get("alone") == "dark":  # a follower that only ever plays what it is sent
                 buf[:] = bytes(len(buf))
         self.taken = taken
-        self.dmx.set_universe(buf)
+        if not led_now:                 # a leader's frames go out as they arrive (see led); writing here as well
+            self.dmx.set_universe(buf)  # could put an older frame back over a newer one, which shows as a flicker
         if getattr(self, "artnet", None):
             for k in range(len(self.s.get("units") or [])):
                 self.artnet.send(k, buf[512 * (k + 1):512 * (k + 2)])

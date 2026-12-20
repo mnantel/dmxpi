@@ -118,5 +118,5 @@ class OpenDMX:
                 continue
             # never break before the previous frame has left the chip's FIFO; after that, a change goes
             # out at once rather than waiting for the next turn, and with no change the frame repeats
-            time.sleep(max(FRAME_TX_TIME + 0.002 - (time.monotonic() - t0), 0))
+            time.sleep(max(FRAME_TX_TIME + 0.005 - (time.monotonic() - t0), 0))
             self.fresh.wait(max(period - (time.monotonic() - t0), 0))
