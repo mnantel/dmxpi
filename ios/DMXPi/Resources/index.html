@@ -1160,7 +1160,7 @@ function renderSetup() {
   $('#art-card').style.display = has('artnet') ? '' : 'none';
   if (has('artnet')) {
     const a = S.artnet || {};
-    $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + a.universe : a.status;
+    $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + (a.universe >> 8) + ':' + ((a.universe >> 4) & 15) + ':' + (a.universe & 15) : a.status;
     $('#art-state').classList.toggle('bad', !!a.ip && a.status !== 'ok');
     $('#art-in-row').style.display = $('#art-in-hint').style.display = has('artnet_in') ? '' : 'none';
     $('#art-in').classList.toggle('on', !!(S.artnet_in || {}).on);
@@ -1662,11 +1662,15 @@ setInterval(async () => {
 }, 500);
 // The second universe: where the node is, and the Ethernet port's own address.
 let wiredSeen = 0;
-const wiredText = w => !w ? '…' : (w.state === 'unavailable' ? 'No cable' : w.ip || 'No address yet') + (w.fixed ? ' (fixed)' : w.state === 'unavailable' ? '' : ' (automatic)');
+const wiredText = w => !w ? '…' : !w.cable ? 'No cable' + (w.fixed ? ' (will use ' + w.fixed + ')' : '') : (w.ip || 'No address yet') + (w.fixed ? ' (fixed)' : ' (automatic)');
 async function artSheet() {
   const a = S.artnet || {}, msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking…');
   const ip = h('input', { class: 'field', placeholder: 'Node address, for example 2.0.0.10', inputmode: 'decimal', autocomplete: 'off', value: a.ip || '' });
-  const uni = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max: 32767, value: a.universe || 0, style: 'flex:none;width:110px;text-align:center' });
+  // a node's menu shows the Art-Net universe in three parts: Net, Subnet and Universe
+  const part = (label, max, value) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max, value, 'aria-label': label, style: 'text-align:center' });
+    return [h('label', { style: 'flex:1;font-size:12px;color:var(--dim);text-align:center' }, label, e), e]; };
+  const u = a.universe || 0, [netBox, net] = part('Net', 127, u >> 8), [subBox, sub] = part('Subnet', 15, (u >> 4) & 15), [uniBox, un] = part('Universe', 15, u & 15);
+  const universe = () => (Math.min(Math.max(parseInt(net.value, 10) || 0, 0), 127) << 8) | (Math.min(Math.max(parseInt(sub.value, 10) || 0, 0), 15) << 4) | Math.min(Math.max(parseInt(un.value, 10) || 0, 0), 15);
   const fixed = h('input', { class: 'field', placeholder: 'For example 2.0.0.1/8', inputmode: 'decimal', autocomplete: 'off' });
   const look = async () => {
     list.replaceChildren(h('p', null, 'Looking for nodes…'));
@@ -1674,12 +1678,13 @@ async function artSheet() {
       const r = await send({ op: 'artnet.scan' }, 8000);
       $('#art-wired').textContent = wiredText(r.wired); wiredLine.textContent = 'The port has: ' + wiredText(r.wired) + '.';
       if (!fixed.value) fixed.value = r.wired.fixed || '';
-      list.replaceChildren(...(r.nodes.length ? r.nodes.map(n => h('button', { class: 'net', onclick: () => { ip.value = n.ip; } }, h('span', null, n.name || n.long || 'Art-Net node'), h('small', null, n.ip)))
+      list.replaceChildren(...(r.nodes.length ? r.nodes.map(n => h('button', { class: 'net', onclick: () => { ip.value = n.ip; if (n.universe !== undefined) { net.value = n.universe >> 8; sub.value = (n.universe >> 4) & 15; un.value = n.universe & 15; } } },
+        h('span', null, (n.name || n.long || 'Art-Net node') + (n.out === false ? ' (not set to put out DMX)' : '')), h('small', null, n.ip)))
         : [h('p', null, 'No node answered. A node only answers when the Pi’s Ethernet port has an address on the node’s own network: see below.')]));
     } catch (e) { list.replaceChildren(h('p', { class: 'err' }, e.message)); }
   };
   const save = async () => {
-    try { await send({ op: 'set', artnet: { ip: ip.value.trim(), universe: parseInt(uni.value, 10) || 0 } }); closeSheet(); refresh().catch(() => {}); }
+    try { await send({ op: 'set', artnet: { ip: ip.value.trim(), universe: universe() } }); closeSheet(); refresh().catch(() => {}); }
     catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
   const setWired = async addr => {
@@ -1688,7 +1693,8 @@ async function artSheet() {
   };
   openSheet(h('h3', null, 'Second universe (Art-Net)'),
     h('p', null, 'The node’s own address is on its display or in its manual. Art-Net nodes keep a fixed address, usually starting with 2 or 10.'),
-    h('div', { class: 'line' }, ip, uni), h('p', null, 'The number is the Art-Net universe the node is set to listen to, usually 0.'), list,
+    ip, h('div', { class: 'line', style: 'margin-top:10px' }, netBox, subBox, uniBox),
+    h('p', null, 'Net, Subnet and Universe as the node’s own menu shows them; all 0 unless you changed them. The node must be set to turn Art-Net into DMX, not the other way round.'), list,
     h('button', { class: 'btn', onclick: look }, 'Look for nodes again'), msg,
     h('button', { class: 'btn primary', onclick: save }, 'Save'),
     a.ip && h('button', { class: 'btn danger', onclick: () => { ip.value = ''; save(); } }, 'Stop using a node'),

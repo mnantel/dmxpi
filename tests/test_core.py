@@ -585,7 +585,7 @@ class IdeasTest(ControllerTest):
         pkt = artnet.dmx_packet(3, 7, bytes([1, 2, 3]))
         self.assertEqual((pkt[:8], pkt[8:18], len(pkt), pkt[18:21]), (b"Art-Net\0", bytes([0x00, 0x50, 0, 14, 7, 0, 3, 0, 2, 0]), 530, bytes([1, 2, 3])))
         reply = b"Art-Net\0" + bytes([0x00, 0x21, 2, 0, 0, 10]) + bytes(12) + b"CR011R".ljust(18, b"\0") + b"A node".ljust(64, b"\0") + bytes(100)
-        self.assertEqual(artnet.read_reply(reply, "9.9.9.9"), {"ip": "2.0.0.10", "name": "CR011R", "long": "A node"})
+        self.assertEqual(artnet.read_reply(reply, "9.9.9.9"), {"ip": "2.0.0.10", "name": "CR011R", "long": "A node", "universe": 0, "out": False})
         self.assertIsNone(artnet.read_reply(pkt, "9.9.9.9"))
         sent = []
         class Node:
@@ -625,7 +625,7 @@ class IdeasTest(ControllerTest):
         self.cmd(op="set", no_uv=True, no_strobe=True)                   # the guards hold even then
         self.run_engine(.1)
         self.assertEqual((self.dmx.buf[5], self.dmx.buf[9], self.dmx.buf[0]), (0, 40, 10))
-        self.assertEqual(artnet.read_reply(artnet.reply_packet("2.0.0.1", "Rig"), "x")["name"], "Rig")
+        self.assertEqual([artnet.read_reply(artnet.reply_packet("2.0.0.1", "Rig"), "x")[k] for k in ("name", "out")], ["Rig", True])
         art.heard = {0: (frame, time.monotonic() - 10, "10.0.0.9")}      # the sender went quiet: scenes carry on
         self.cmd(op="set", no_strobe=False)
         self.run_engine(.5)

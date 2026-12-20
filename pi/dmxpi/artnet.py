@@ -4,8 +4,10 @@ Art-Net is UDP on port 6454 over IPv4. One ArtDmx packet carries one universe; a
 found by sending ArtPoll to everyone on the network and reading the ArtPollReply each sends.
 Lighting networks normally use fixed addresses, so the node is named by its IP address.
 """
+import re
 import socket
 import struct
+import subprocess
 import threading
 import time
 
@@ -29,7 +31,11 @@ def read_reply(data, sender):
         return None
     text = lambda raw: raw.split(b"\0", 1)[0].decode("latin-1", "replace").strip()
     ip = ".".join(str(b) for b in data[10:14])
-    return {"ip": ip if ip != "0.0.0.0" else sender, "name": text(data[26:44]), "long": text(data[44:108])}
+    out = {"ip": ip if ip != "0.0.0.0" else sender, "name": text(data[26:44]), "long": text(data[44:108])}
+    if len(data) >= 194:        # the universe its first port puts out as DMX, and whether it is set to put DMX out at all
+        out["universe"] = ((data[18] & 0x7F) << 8) | ((data[19] & 0x0F) << 4) | (data[190] & 0x0F)
+        out["out"] = bool(data[174] & 0x80)
+    return out
 
 
 def reply_packet(ip, name):
@@ -150,10 +156,20 @@ class ArtNet:
             except OSError as e:
                 self.error = "cannot reach %s: %s" % (self.target, e.strerror or e)
 
+    @staticmethod
+    def broadcasts():
+        """The broadcast address of every network this machine is on. A poll sent only to
+        255.255.255.255 leaves by one interface, which need not be the one the nodes are on."""
+        try:
+            out = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return set()
+        return set(re.findall(r"\bbrd (\d+\.\d+\.\d+\.\d+)", out))
+
     def scan(self, wait=1.5):
         """Ask every Art-Net node on the network to say who it is."""
         self._replies = {}
-        for dest in ("255.255.255.255", "2.255.255.255", "10.255.255.255"):
+        for dest in {"255.255.255.255"} | self.broadcasts():
             try:
                 self._socket().sendto(poll_packet(), (dest, PORT))
             except OSError:

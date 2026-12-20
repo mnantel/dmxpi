@@ -52,7 +52,7 @@ class Net:
 
     def wired(self):
         """The Ethernet port: {"state", "fixed": the fixed address set here or "", "ip": what it has now}."""
-        state, ip = "none", ""
+        state, ip, cable = "none", "", False
         _, out, _ = _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device"], 8)
         for line in out.splitlines():
             f = split_terse(line)
@@ -60,9 +60,13 @@ class Net:
                 state = f[2]
                 _, addr, _ = _run(["ip", "-4", "-o", "addr", "show", "dev", f[0]], 5)
                 ip = next((x.split()[3] for x in addr.splitlines() if len(x.split()) >= 4), "")
+                try:                    # NetworkManager's own state does not reliably say whether a cable is in
+                    cable = open("/sys/class/net/%s/carrier" % f[0]).read().strip() == "1"
+                except OSError:
+                    cable = False
                 break
         rc, out, _ = _run(["nmcli", "-g", "ipv4.addresses", "connection", "show", WIRED], 8)
-        return {"state": state, "fixed": out.strip() if rc == 0 else "", "ip": ip}
+        return {"state": state, "cable": cable, "fixed": out.strip() if rc == 0 else "", "ip": ip}
 
     def set_wired(self, addr):
         """Give the Ethernet port a fixed address ("a.b.c.d/prefix"), or "" to go back to automatic.
@@ -178,7 +182,7 @@ class FakeNet:
     fixed = ""
 
     def wired(self):
-        return {"state": "unavailable", "fixed": self.fixed, "ip": self.fixed.split("/")[0]}
+        return {"state": "unavailable", "cable": False, "fixed": self.fixed, "ip": self.fixed.split("/")[0]}
 
     def set_wired(self, addr):
         self.fixed = addr
