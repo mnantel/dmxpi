@@ -90,7 +90,9 @@ Item 4 is only partly done: see its note.
     on phones, cards in columns without holes, rows lined up.
 33. **A second universe over Art-Net** — an Art-Net node on the Pi's Ethernet port gives 512
     more channels; each light and fog machine sits on the adapter or the node. Setup finds
-    nodes and can give the Ethernet port a fixed address. Not yet tried with a real node.
+    nodes, shows whether the node still answers, follows it by name if its address changes,
+    and can give the Ethernet port a fixed address. Working with a PKnight CR011R: two lights
+    on the adapter and two on the node play one chase together.
 34. **Art-Net input** — while other lighting software (QLC+, xLights) sends to the Pi, its
     channels go straight to the lights and scenes wait; the safety settings still hold.
 35. **DMX monitor** — Setup shows every channel value as it goes out.

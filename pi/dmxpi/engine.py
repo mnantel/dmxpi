@@ -338,6 +338,12 @@ class Engine:
                 if len(self.shown) == n and not self.blend:  # glide to a newly picked colour
                     a = 1 - math.exp(-dt / .08)
                     frame = [(SC.lerp(old, c, a), sh) for old, (c, sh) in zip(self.shown, frame)]
+                if cue:                         # a cue plays over a picked colour too, then the colour comes back
+                    try:
+                        hit = cue[0].frame(now - cue[2], act)
+                        frame = [hit[i % len(hit)] for i in range(n)]
+                    except Exception as e:
+                        print("scene error: cue", e, flush=True)
                 want_level = 1.0
                 own = [None] * n
             target = s["master"] if s["on"] and not self.blackout else 0.0

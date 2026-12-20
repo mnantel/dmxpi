@@ -602,6 +602,17 @@ class IdeasTest(ControllerTest):
         self.assertEqual(sum(self.dmx.buf[17:512]), 0)
         self.assertTrue(self.cmd(op="set", artnet={"ip": "2.0.0.10", "universe": 1})["ok"])
         self.assertEqual(self.ctl.state()["artnet"]["ip"], "2.0.0.10")
+        # the status is honest: "ok" only while the node answers; and a node that comes back at another address is found by name
+        art, now = self.ctl.artnet, time.monotonic()
+        self.cmd(op="set", artnet={"ip": "2.0.0.10", "universe": 1, "name": "CR011R"})
+        self.assertEqual(art.status(), "looking")
+        art._mine = lambda sender: False
+        art.take(reply, "2.0.0.10", now)
+        self.assertEqual(art.status(), "ok")
+        art.since, art.seen = now - 100, {"2.0.0.77": (artnet.read_reply(reply, "x") | {"ip": "2.0.0.77"}, now)}
+        self.assertIn("no answer", art.status())
+        self.ctl.follow_node()
+        self.assertEqual((self.ctl.state()["artnet"]["ip"], art.target), ("2.0.0.77", "2.0.0.77"))
         for bad in ({"ip": "nope"}, {"ip": "2.0.0.10", "universe": 40000}, {"ip": "::1"}):
             self.assertFalse(self.cmd(op="set", artnet=bad)["ok"], bad)
         self.assertEqual(self.cmd(op="wired.set", addr="2.0.0.1/8")["wired"]["fixed"], "2.0.0.1/8")
@@ -630,6 +641,16 @@ class IdeasTest(ControllerTest):
         self.cmd(op="set", no_strobe=False)
         self.run_engine(.5)
         self.assertEqual((self.dmx.buf[0], self.ctl.state()["taken"]), (255, ""))
+
+    def test_a_cue_plays_over_a_picked_colour_too(self):
+        self.cmd(op="set", color=[0, 0, 1, 0, 0, 0], master=1.0)
+        self.run_engine(1)
+        self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[0, 0, 255]] * 4)
+        self.cmd(op="cue", scene="embers", secs=2)
+        self.run_engine(1)
+        self.assertTrue(all(self.rgb(i)[0] > 30 and self.rgb(i)[2] < 100 for i in range(4)), [self.rgb(i) for i in range(4)])
+        self.run_engine(3)
+        self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[0, 0, 255]] * 4)
 
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)

@@ -61,6 +61,8 @@ class ArtNet:
         self.error = ""
         self.sent = 0
         self.heard = {}             # universe -> (512 channels, when, who from)
+        self.seen = {}              # node address -> (its reply, when it last answered a poll)
+        self.since = time.monotonic()
         self._replies = {}
         self._own = {}              # sender address -> True if it is this machine
         self._seq = 0
@@ -113,6 +115,7 @@ class ArtNet:
             r = read_reply(data, sender)
             if r and not self._mine(sender):
                 self._replies[r["ip"]] = r
+                self.seen[r["ip"]] = (r, now)
         elif op == 0x2000 and self.listen and not self._mine(sender):
             ip = self._address_towards(sender)
             if ip:
@@ -133,8 +136,23 @@ class ArtNet:
         """Who is sending, or ""."""
         return next((who for _, at, who in self.heard.values() if now - at < 2.5), "") if self.listen else ""
 
+    def poll(self):
+        for dest in {"255.255.255.255"} | self.broadcasts():
+            try:
+                self._socket().sendto(poll_packet(), (dest, PORT))
+            except OSError:
+                pass
+
+    def named(self, name, now, fresh=40):
+        """The address of a node of that name that has answered lately, or None."""
+        return next((ip for ip, (r, at) in self.seen.items() if r["name"] == name and now - at < fresh), None)
+
     def _run(self):
+        next_poll = 0.0
         while not self._stop.is_set():
+            if self.target and time.monotonic() >= next_poll:    # keep asking, to know the node is still there
+                next_poll = time.monotonic() + 10
+                self.poll()
             try:
                 data, (sender, _) = self._socket().recvfrom(1024)
             except OSError:
@@ -142,7 +160,16 @@ class ArtNet:
             self.take(data, sender, time.monotonic())
 
     def status(self):
-        return "off" if not self.target else (self.error or "ok")
+        """off | ok (the node answers) | looking | what is wrong."""
+        if not self.target:
+            return "off"
+        if self.error:
+            return self.error
+        now = time.monotonic()
+        got = self.seen.get(self.target)
+        if got and now - got[1] < 40:
+            return "ok"
+        return "looking" if now - self.since < 25 else "no answer from the node at " + self.target
 
     def send(self, data):
         """Send one frame of the universe. Never raises: a missing network is a status, not a crash."""
@@ -169,10 +196,6 @@ class ArtNet:
     def scan(self, wait=1.5):
         """Ask every Art-Net node on the network to say who it is."""
         self._replies = {}
-        for dest in {"255.255.255.255"} | self.broadcasts():
-            try:
-                self._socket().sendto(poll_packet(), (dest, PORT))
-            except OSError:
-                pass
+        self.poll()
         time.sleep(wait)
         return sorted(self._replies.values(), key=lambda r: r["ip"])

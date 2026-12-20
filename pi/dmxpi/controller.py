@@ -238,6 +238,7 @@ class Controller:
                 self.refresh_net()
                 next_net = time.monotonic() + 8
             try:
+                self.follow_node()
                 self.schedule_tick()
             except Exception as e:
                 print("schedule error:", repr(e), flush=True)
@@ -348,7 +349,9 @@ class Controller:
     def _artnet(v):
         if not isinstance(v, dict):
             raise Err("bad network output")
-        ip, uni = v.get("ip", ""), v.get("universe", 0)
+        ip, uni, name = v.get("ip", ""), v.get("universe", 0), v.get("name", "")
+        if not isinstance(name, str) or len(name) > 18:
+            raise Err("bad node name")
         if ip != "":
             try:
                 ip = str(ipaddress.IPv4Address(ip))
@@ -356,7 +359,20 @@ class Controller:
                 raise Err("the node's address looks like 2.0.0.10")
         if isinstance(uni, bool) or not isinstance(uni, int) or not 0 <= uni <= 32767:
             raise Err("the Art-Net universe is 0 to 32767")
-        return {"ip": ip, "universe": uni}
+        return {"ip": ip, "universe": uni, "name": name if ip else ""}
+
+    def follow_node(self):
+        """A node whose address was handed out by a router can come back with another: find it by name."""
+        a, now = self.cfg["artnet"], time.monotonic()
+        if not a["ip"] or not a.get("name") or self.artnet.status() in ("ok", "looking"):
+            return
+        ip = self.artnet.named(a["name"], now)
+        if ip and ip != a["ip"]:
+            print("art-net: %s moved from %s to %s" % (a["name"], a["ip"], ip), flush=True)
+            with self.lock:
+                self.cfg["artnet"] = dict(a, ip=ip)
+                self.artnet.target, self.artnet.since = ip, now
+            self._bump(save=True)
 
     def op_artnet_scan(self, m):
         """Every Art-Net node that answers on the network, and the state of the Ethernet port."""
@@ -502,7 +518,7 @@ class Controller:
             try:
                 cfg["artnet"] = self._artnet(cfg["artnet"])
             except Err:
-                cfg["artnet"] = {"ip": "", "universe": 0}
+                cfg["artnet"] = {"ip": "", "universe": 0, "name": ""}
             try:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
@@ -991,7 +1007,7 @@ class Controller:
                 self.artnet.listen = new["artnet_in"]["on"]
             if "artnet" in m:
                 new["artnet"] = self._artnet(m["artnet"])
-                self.artnet.target, self.artnet.universe = new["artnet"]["ip"], new["artnet"]["universe"]
+                self.artnet.target, self.artnet.universe, self.artnet.since = new["artnet"]["ip"], new["artnet"]["universe"], time.monotonic()
             if "midi_cc" in m:
                 new["midi_cc"] = self._knobs(m["midi_cc"])
             if "mic_pick" in m:
