@@ -106,8 +106,16 @@ Item 4 is only partly done: see its note.
 38. Borrowed ears: a leader with no microphone or MIDI clock of its own uses a follower's, sent over
     the network (level, bands, beat, tempo, bar). Working between the two Pis with a MIDI clock.
 
+39. A follower's MIDI notes, knobs, program changes and start/stop pass to its leader.
+40. Lower latency on a follower (frames go to the adapter as they arrive) and a tapped Flash lasts
+    at least 0.15 s. The adapter's own send timing is left alone: sending sooner cut frames short.
+41. `dmx.health`: how evenly frames are made, arrive and leave, for finding a stutter.
+42. iOS project at 1.5.0 build 2: demo mode covers units and the monitors, new App Store text and
+    screenshots, slimmer phone header.
+
 ## Later
 
+- The Enttec adapter runs at about 20 frames a second; a shorter, still safe wait after each frame could raise that. Needs testing by eye on real lights.
 - Units: passing a follower's MIDI notes, knobs and start/stop to the leader; lining up timing between the adapter and network units.
 
 - Multi-cell fixtures from one definition (today: add one light per cell).
