@@ -491,6 +491,26 @@ class IdeasTest(ControllerTest):
         self.assertEqual([self.rgb(i)[2] > 200 for i in range(4)], [True] * 4)
         self.assertFalse(self.cmd(op="scene.put", scene=dict(scene, layers=[{"pattern": "solid", "colors": ["#ff0000"], "group": "x" * 17}]))["ok"])
 
+    def test_with_a_midi_clock_a_show_changes_on_the_bar(self):
+        au = self.ctl.engine.audio = self.ctl.audio
+        self.cmd(op="show.put", show={"id": "b", "name": "B", "fade": 0, "steps": [{"scene": "ocean", "secs": 5}, {"scene": "embers", "secs": 5}]})
+        self.cmd(op="set", music=True)
+        self.cmd(op="show.play", id="b")
+        self.clock = 1000.0
+        self.ctl.transport(True)
+        base, changes, was, beat = au.beats, [], 0, 1000.0
+        while self.clock < 1030:
+            if self.clock >= beat:                                       # 120 beats a minute
+                au.clock_beat(self.clock, .5)
+                beat += .5
+            self.run_engine(1 / 30)
+            step = self.ctl.state()["show_step"]
+            if step != was:
+                changes.append((au.beats - base) % 4)
+                was = step
+        self.assertGreaterEqual(len(changes), 4)
+        self.assertEqual(set(changes), {1})                              # always on the first beat of a bar
+
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
         self.run_engine(1)

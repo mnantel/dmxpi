@@ -17,7 +17,7 @@ What is done, what is being built, and what is still ahead. Newest work at the t
 
 All thirteen are built, with unit tests, and running on the test Pi. What has not been tried on
 real hardware yet: a physical button or sensor on a pin (the pin reading itself was checked on the
-Pi), the microphone and MIDI clock with real music, the gain slider, and a moving head.
+Pi), the microphone with real music (the MIDI clock has been seen working at 77.9 and 128 bpm), the gain slider, and a moving head.
 Item 4 is only partly done: see its note.
 
 ### Rig
@@ -75,6 +75,10 @@ Item 4 is only partly done: see its note.
 25. **Add several lights at once** — the way to patch a bar or panel with several cells: one
     light per cell, each taking its own colour in scenes.
 26. **Movement per show step** — a step can say how every moving head moves while it plays.
+27. **MIDI monitor** — Setup shows the input, the clock's tempo, the last message and a byte
+    count, live, for checking a connection.
+28. **Bar-aware shows** — with a MIDI clock and music followed, a show changes step on the first
+    beat of a bar (bars count from MIDI start).
 
 ## Later
 

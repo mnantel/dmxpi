@@ -310,6 +310,8 @@ class Controller:
 
     def transport(self, start):
         """MIDI start or stop: play or end the show chosen for it."""
+        if start:
+            self.audio.bar0 = self.audio.beats      # the next beat is the first of a bar
         sid = self.cfg["midi_show"]
         if sid and any(x["id"] == sid for x in self.cfg["shows"]):
             if start:

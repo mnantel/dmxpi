@@ -39,6 +39,7 @@ class Audio:
         self.tap_until = -1e9       # ...and until when their tempo stands in for the microphone
         self._tap_next = 0.0
         self.clock_until = -1e9     # a MIDI clock is giving the beat until then
+        self.bar0 = 0               # the beat count when the clock last started: bars are counted from there
         self.inputs = []            # names of every input found
         self.want = ""              # the input to listen to ("" = the first one)
         self.card = None            # ALSA card being listened to

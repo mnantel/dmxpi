@@ -184,10 +184,11 @@ class Engine:
         elif jump == "prev":
             target = max([i for i in ok if i < pos] or ok)
         elif jump == "next" or now >= seq["until"]:
-            if jump is None and au and self.music > .5 and now < seq["until"] + 1.5:
+            clocked = au is not None and now < au.clock_until    # a MIDI clock: change on the first beat of a bar
+            if jump is None and au and self.music > .5 and now < seq["until"] + (4 * au.period + .5 if clocked else 1.5):
                 if seq["beats"] is None:        # time is up while music plays: change on the next beat
                     seq["beats"] = au.beats
-                if seq["beats"] == au.beats:
+                if seq["beats"] == au.beats or (clocked and (au.beats - au.bar0) % 4 != 1):
                     return steps[pos], False
             if shuffled:
                 seq["bag"] = [i for i in seq["bag"] if i in ok]
