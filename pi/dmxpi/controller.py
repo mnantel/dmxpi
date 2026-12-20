@@ -204,6 +204,7 @@ class Controller:
         self.artnet.listen, self.artnet.name, self.artnet.base = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi", self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
         self.port = 0               # the web port, once it is being served
+        self.wire_net = None        # the network the Ethernet port is on, once known
         self._save_timer = None
         self._stopping = threading.Event()
         self.pins = gpio.Pins()
@@ -423,9 +424,21 @@ class Controller:
         """A unit whose address was handed out by a router can come back with another: find it by name."""
         for k, a in enumerate(list(self.cfg["units"])):
             now = time.monotonic()
-            if not a.get("name") or self.artnet.status(k) in ("ok", "looking", "there, but not following"):
+            if not a.get("name"):
                 continue
-            ip = self.artnet.named(a["name"], now)
+            # A unit with both a cable and Wi-Fi answers at two addresses. The cable is the one to
+            # use: steadier, and it is what the lighting network is. So a unit found on Wi-Fi while
+            # its cable was out goes back to the cable when it answers there again.
+            wire = getattr(self, "wire_net", None)
+            cabled = lambda ip: bool(wire) and ipaddress.ip_address(ip) in wire
+            seen = self.artnet.named_all(a["name"], now)
+            best = next((ip for ip in seen if cabled(ip)), None)
+            if self.artnet.status(k) in ("ok", "looking", "there, but not following"):
+                if not best or cabled(a["ip"]):
+                    continue
+                ip = best
+            else:
+                ip = best or (seen[0] if seen else None)
             if ip and ip != a["ip"] and not any(u["ip"] == ip for u in self.cfg["units"]):
                 print("art-net: %s moved from %s to %s" % (a["name"], a["ip"], ip), flush=True)
                 with self.lock:
@@ -529,6 +542,12 @@ class Controller:
         if st != self.net_state:
             self.net_state = st
             self._bump()
+        try:        # which network the cable is on: units are kept to it when they can be reached there
+            out = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=5).stdout
+            got = re.search(r"^\d+:\s+(?:eth|en)\S*\s+inet (\S+)", out, re.M)
+            self.wire_net = ipaddress.ip_interface(got.group(1)).network if got else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            self.wire_net = None
 
     # ---- settings
     def _load(self):

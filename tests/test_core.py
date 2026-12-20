@@ -624,6 +624,17 @@ class IdeasTest(ControllerTest):
         self.assertIn("no answer", art.status(0))
         self.ctl.follow_node()
         self.assertEqual((self.ctl.state()["units"][0]["ip"], art.targets[0]["ip"]), ("2.0.0.77", "2.0.0.77"))
+        # found on Wi-Fi while its cable was out, it goes back to the cable when it answers there again
+        import ipaddress
+        self.ctl.wire_net = ipaddress.ip_network("2.0.0.0/8")
+        self.cmd(op="set", units=[dict(self.ctl.state()["units"][0], ip="192.168.5.9", status=None) | {"name": "Other"}][:1] and [{k: v for k, v in dict(self.ctl.state()["units"][0], ip="192.168.5.9").items() if k != "status"}])
+        other = lambda ip: (dict(artnet.read_reply(artnet.reply_packet(ip, "Other"), "x")), time.monotonic())
+        art.seen = {"192.168.5.9": other("192.168.5.9")}
+        self.ctl.follow_node()
+        self.assertEqual(self.ctl.state()["units"][0]["ip"], "192.168.5.9")      # nothing better: it stays
+        art.seen["2.0.0.77"] = other("2.0.0.77")
+        self.ctl.follow_node()
+        self.assertEqual(self.ctl.state()["units"][0]["ip"], "2.0.0.77")
         for bad in ([{"ip": "nonsense"}], [{"ip": "2.0.0.1", "universe": 40000}], [{"ip": "2.0.0.1"}, {"ip": "2.0.0.1"}], "x"):
             self.assertFalse(self.cmd(op="set", units=bad)["ok"], bad)
 

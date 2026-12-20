@@ -163,6 +163,10 @@ class ArtNet:
         """The address of a node of that name that has answered lately, or None."""
         return next((ip for ip, (r, at) in self.seen.items() if r["name"] == name and now - at < fresh), None)
 
+    def named_all(self, name, now, fresh=40):
+        """Every address at which a node of that name has answered lately."""
+        return [ip for ip, (r, at) in self.seen.items() if r["name"] == name and now - at < fresh]
+
     def _run(self):
         next_poll = 0.0
         while not self._stop.is_set():
