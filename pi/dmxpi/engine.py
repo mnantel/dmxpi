@@ -376,7 +376,7 @@ class Engine:
         if abs(want_level - self.level) < .003:
             self.level = want_level
 
-        buf = bytearray(512)
+        buf = bytearray(1024)                   # the adapter's universe, then the network node's
         out = []
         for i, ((addr, prof), (col, sh)) in enumerate(zip(self.lights, frame)):
             dim = self.master * trims[i]
@@ -420,6 +420,9 @@ class Engine:
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
         self.dmx.set_universe(buf)
+        if getattr(self, "artnet", None):
+            self.artnet.send(buf[512:])
+        self.wire2 = bytes(buf[512:])
         if changed and self.on_shuffle:
             self.on_shuffle()
 

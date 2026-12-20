@@ -323,6 +323,12 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
       <button class="btn" id="name-save">Rename</button>
     </div>
+    <div class="card" id="art-card" style="display:none"><h2>Second universe (Art-Net)</h2>
+      <div class="row"><span>Node</span><span class="val" id="art-state"></span></div>
+      <div class="row"><span>Ethernet port</span><span class="val" id="art-wired">…</span></div>
+      <div class="btns"><button class="btn" id="art-set">Set up…</button></div>
+      <p class="hint">An Art-Net node on the Pi's Ethernet port gives a second DMX universe of 512 channels. Once a node is set, each light and fog machine below can be put on the adapter or on the node.</p>
+    </div>
     <div class="card" id="midi-card" style="display:none"><h2>MIDI</h2>
       <div class="row"><span>Input</span><span id="mm-dev"></span></div>
       <div class="row"><span>Clock</span><span id="mm-bpm"></span></div>
@@ -344,6 +350,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
     </div>
     <div class="card"><h2>System</h2>
       <button class="btn" id="sys-switch" style="display:none;margin-top:0">Switch controller…</button>
+      <button class="btn" id="sys-dmx" style="display:none">Show what is being sent…</button>
       <button class="btn" id="sys-logs">View log</button>
       <button class="btn" id="sys-restart">Restart controller software</button>
       <button class="btn" id="sys-reboot">Reboot the Pi</button>
@@ -1147,6 +1154,13 @@ function renderSetup() {
   $('#sys-switch').style.display = NATIVE ? '' : 'none';
   $('#safe-card').style.display = has('no_uv') ? '' : 'none';
   $('#midi-card').style.display = has('midi_mon') ? '' : 'none';
+  $('#sys-dmx').style.display = has('peek') ? '' : 'none';
+  $('#art-card').style.display = has('artnet') ? '' : 'none';
+  if (has('artnet')) {
+    const a = S.artnet || {};
+    $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + a.universe : a.status;
+    $('#art-state').classList.toggle('bad', !!a.ip && a.status !== 'ok');
+  }
   $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#no-strobe-row').style.display = $('#no-strobe-hint').style.display = has('no_strobe') ? '' : 'none';
   $('#no-strobe').classList.toggle('on', !!S.no_strobe);
@@ -1301,8 +1315,17 @@ function drawFixtures() {
   };
   $('#fx-hint').style.display = rich ? '' : 'none';
   $('#fx-del').style.display = rich ? 'none' : '';
-  const addr = (value, on) => h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 512, value, 'aria-label': 'Start address',
-    oninput: e => { on(parseInt(e.target.value, 10) || 0); $('#fx-save').disabled = false; } });
+  // 1..512 is the adapter's universe and 513..1024 the network node's; the page shows the two apart
+  const two = has('artnet') && (!!(S.artnet || {}).ip || d.addrs.some(a => a > 512) || d.fog.some(f => f.addr > 512));
+  const addr = (value, on) => {
+    let base = value > 512 ? 512 : 0;
+    const inp = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 512, value: value - base, 'aria-label': 'Start address',
+      oninput: () => { on((parseInt(inp.value, 10) || 0) + base); $('#fx-save').disabled = false; } });
+    if (!two) return inp;
+    const sel = h('select', { class: 'field', 'aria-label': 'Universe', style: 'width:auto;margin:0;padding:9px 26px 9px 9px' }, option(0, 'USB', base), option(512, 'Node', base));
+    sel.addEventListener('change', () => { base = +sel.value; on((parseInt(inp.value, 10) || 0) + base); $('#fx-save').disabled = false; });
+    return [sel, inp];
+  };
   const row = (label, picker, input, button, type) => h('div', { class: 'fx' }, label.nodeType ? label : h('span', null, label), input, button,
     picker, h('small', null, type.channels + (type.channels === 1 ? ' channel' : ' channels')));
   $('#fx').replaceChildren(
@@ -1619,6 +1642,10 @@ const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'S
 // The MIDI monitor in Setup: asks twice a second while it is on screen.
 let midiBusy = false;
 setInterval(async () => {
+  if (view === 'setup' && S && has('artnet') && !demo && Date.now() - wiredSeen > 15000 && !document.hidden) {
+    wiredSeen = Date.now();
+    send({ op: 'wired.get' }).then(r => { $('#art-wired').textContent = wiredText(r.wired); }, () => {});
+  }
   if (view !== 'setup' || !S || !has('midi_mon') || midiBusy || demo || document.hidden) return;
   midiBusy = true;
   try {
@@ -1629,6 +1656,58 @@ setInterval(async () => {
     $('#mm-bytes').textContent = r.bytes.toLocaleString();
   } catch (e) { /* try again next time */ } finally { midiBusy = false; }
 }, 500);
+// The second universe: where the node is, and the Ethernet port's own address.
+let wiredSeen = 0;
+const wiredText = w => !w ? '…' : (w.state === 'unavailable' ? 'No cable' : w.ip || 'No address yet') + (w.fixed ? ' (fixed)' : w.state === 'unavailable' ? '' : ' (automatic)');
+async function artSheet() {
+  const a = S.artnet || {}, msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking…');
+  const ip = h('input', { class: 'field', placeholder: 'Node address, for example 2.0.0.10', inputmode: 'decimal', autocomplete: 'off', value: a.ip || '' });
+  const uni = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max: 32767, value: a.universe || 0, style: 'flex:none;width:110px;text-align:center' });
+  const fixed = h('input', { class: 'field', placeholder: 'For example 2.0.0.1/8', inputmode: 'decimal', autocomplete: 'off' });
+  const look = async () => {
+    list.replaceChildren(h('p', null, 'Looking for nodes…'));
+    try {
+      const r = await send({ op: 'artnet.scan' }, 8000);
+      $('#art-wired').textContent = wiredText(r.wired); wiredLine.textContent = 'The port has: ' + wiredText(r.wired) + '.';
+      if (!fixed.value) fixed.value = r.wired.fixed || '';
+      list.replaceChildren(...(r.nodes.length ? r.nodes.map(n => h('button', { class: 'net', onclick: () => { ip.value = n.ip; } }, h('span', null, n.name || n.long || 'Art-Net node'), h('small', null, n.ip)))
+        : [h('p', null, 'No node answered. A node only answers when the Pi’s Ethernet port has an address on the node’s own network: see below.')]));
+    } catch (e) { list.replaceChildren(h('p', { class: 'err' }, e.message)); }
+  };
+  const save = async () => {
+    try { await send({ op: 'set', artnet: { ip: ip.value.trim(), universe: parseInt(uni.value, 10) || 0 } }); closeSheet(); refresh().catch(() => {}); }
+    catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  const setWired = async addr => {
+    try { msg.className = ''; msg.textContent = 'Setting the port…'; await send({ op: 'wired.set', addr }, 40000); msg.textContent = ''; await look(); }
+    catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  openSheet(h('h3', null, 'Second universe (Art-Net)'),
+    h('p', null, 'The node’s own address is on its display or in its manual. Art-Net nodes keep a fixed address, usually starting with 2 or 10.'),
+    h('div', { class: 'line' }, ip, uni), h('p', null, 'The number is the Art-Net universe the node is set to listen to, usually 0.'), list,
+    h('button', { class: 'btn', onclick: look }, 'Look for nodes again'), msg,
+    h('button', { class: 'btn primary', onclick: save }, 'Save'),
+    a.ip && h('button', { class: 'btn danger', onclick: () => { ip.value = ''; save(); } }, 'Stop using a node'),
+    h('h3', { style: 'margin-top:18px' }, 'The Pi’s Ethernet port'), wiredLine,
+    h('p', null, 'To reach the node, the port needs a fixed address on the node’s network: the same first number or numbers, a different last one. With a node at 2.0.0.10, 2.0.0.1/8 works. Wi-Fi is not affected.'),
+    fixed, h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => setWired(fixed.value.trim()) }, 'Use this address'), h('button', { class: 'btn', onclick: () => { fixed.value = ''; setWired(''); } }, 'Automatic')),
+    h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
+  look();
+}
+$('#art-set').addEventListener('click', artSheet);
+// The DMX monitor: every fixture's channel values as they go out, twice a second.
+$('#sys-dmx').addEventListener('click', () => {
+  const body = h('div'), short = { red: 'R', green: 'G', blue: 'B', white: 'W', amber: 'A', lime: 'L', uv: 'UV', dimmer: 'Dim', strobe: 'Str', pan: 'Pan', tilt: 'Tilt', power: 'On', fog: 'Fog' };
+  const draw = r => body.replaceChildren(...r.lights.map((x, i) => ['Light ' + (i + 1), x]).concat(r.fog.map((x, i) => ['Fog ' + (i + 1), x])).map(([name, x]) =>
+    h('div', { class: 'step' }, h('div', { class: 'line' }, h('b', null, name), h('span', { class: 'grow' }, (x.addr > 512 ? 'node, ' : '') + 'from channel ' + ((x.addr - 1) % 512 + 1))),
+      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px;margin-top:6px' }, x.values.map((v, k) =>
+        h('div', { style: 'background:var(--raised);border-radius:8px;padding:4px 0;text-align:center;font-variant-numeric:tabular-nums;font-size:14px' + (v ? '' : ';color:var(--dim)') },
+          h('small', { style: 'display:block;font-size:10px;color:var(--dim)' }, short[x.roles[k]] || 'ch ' + (k + 1)), String(v)))))));
+  const tick = () => send({ op: 'dmx.peek' }, 2500).then(draw, () => {});
+  const timer = setInterval(() => { if (!$('#shade').classList.contains('show') || !body.isConnected) clearInterval(timer); else tick(); }, 500);
+  openSheet(h('h3', null, 'What is being sent'), h('p', null, 'The value of every channel, 0 to 255, as it leaves for the lights.'), body, h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
+  tick();
+});
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DOES = [['on', 'Lights on'], ['off', 'Lights off'], ['toggle', 'Lights on or off (toggle)'], ['scene', 'Play a scene'], ['show', 'Start a show'], ['cue', 'Cue: a scene for a moment'], ['fog', 'Puff of fog']];
 const doText = a => a.do === 'scene' ? sceneName(a.scene) : a.do === 'show' ? 'Show: ' + ((SHOWS.find(x => x.id === a.show) || {}).name || '?')
@@ -1746,8 +1825,7 @@ function showSheet(orig) {
 // ---------------------------------------------------------------- scene editor
 const PATTERN_NAMES = { solid: 'Solid colour', fade: 'Fade through colours', rainbow: 'Rainbow', chase: 'Chase (a runner)', pulse: 'Pulse on the beat', snap: 'Snap to a new colour',
   wobble: 'Wobble (flicker, drift)', breathe: 'Breathe', sparkle: 'Sparkle', strike: 'Lightning strikes', sound: 'Follow the sound', notes: 'Played by MIDI notes', each: 'A colour per light' };
-const PARAM_NAMES = { rate: 'Speed', spread: 'Spread', width: 'Width', floor: 'Floor', decay: 'Decay', low: 'Dimmest', high: 'Brightest', level: 'Level',
-  how: 'Lights: 0 one per note, 1 all, 2 next along', pitch: 'Colour: 0 the layer’s, 1 by pitch', band: 'Band: 0 all, 1 bass, 2 mids, 3 highs' };
+const PARAM_NAMES = { rate: 'Speed', spread: 'Spread', width: 'Width', floor: 'Floor', decay: 'Decay', low: 'Dimmest', high: 'Brightest', level: 'Level' };
 const ONLY_NAMES = { all: 'All lights', odd: 'Every other light (1, 3…)', even: 'Every other light (2, 4…)', first: 'First half', second: 'Second half' };
 const SPECIAL = [['UV', [0, 0, 0, 0, 0, 1]], ['Amber', [0, 0, 0, 0, 1, 0]], ['Lime', [0, 0, 0, 1, 0, 0]], ['Warm white', [1, .55, .15, .2, 1, 0]]];
 const hexOf = c => typeof c === 'string' ? c : '#' + rgbOf(c).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
@@ -1804,6 +1882,16 @@ function sceneEditor(orig, stored) {
       if (key === 'band') {
         const sel = h('select', { class: 'field' }, ['Loudness', 'Bass', 'Mids', 'Highs'].map((t, k) => option(k, 'Follows: ' + t, L.band || 0)));
         sel.addEventListener('change', () => { L.band = +sel.value; });
+        return h('div', { class: 'line' }, sel);
+      }
+      if (key === 'how') {
+        const sel = h('select', { class: 'field' }, ['Each note has its own light', 'Every note lights all of them', 'Each note moves to the next light'].map((t, k) => option(k, t, Math.round(L.how || 0))));
+        sel.addEventListener('change', () => { L.how = +sel.value; });
+        return h('div', { class: 'line' }, sel);
+      }
+      if (key === 'pitch') {
+        const sel = h('select', { class: 'field' }, option(1, 'Coloured by pitch', L.pitch === undefined || L.pitch >= .5 ? 1 : 0), option(0, 'In the colours below', L.pitch === undefined || L.pitch >= .5 ? 1 : 0));
+        sel.addEventListener('change', () => { L.pitch = +sel.value; });
         return h('div', { class: 'line' }, sel);
       }
       if (key === 'spread' && L.pattern === 'sound') return flag('Fill the lights in order, like a level meter', L, key);

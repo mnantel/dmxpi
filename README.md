@@ -190,6 +190,9 @@ hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
   program change picks the favourite (or scene) of that number.
 - **Safety**: `set {"no_uv": bool}` keeps UV emitters dark; `set {"no_strobe": bool}` turns
   strobing off and eases every change of brightness so nothing flashes faster than about 3 Hz.
+- **Second universe**: `set {"artnet": {"ip", "universe"}}` sends addresses 513..1024 as
+  Art-Net universe `universe` to the node at `ip`; `artnet.scan` lists nodes that answer;
+  `wired.get` / `wired.set {"addr": "2.0.0.1/8" | ""}` read and set the Ethernet port's address.
 - **Colours per scene**: `set {"scene_palette": {"scene", "palette"}}` (`[]` forgets them).
 - **MIDI transport**: `set {"midi_show": id}`; MIDI start plays that show and stop ends it.
 - **Libraries**: the signed fixture and scene libraries ride in the controller bundle and are

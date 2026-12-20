@@ -5,6 +5,7 @@ to Controller.handle() and gets a JSON reply: {"ok": true, ...} or {"ok": false,
 """
 import collections
 import hmac
+import ipaddress
 import json
 import math
 import os
@@ -22,6 +23,7 @@ import datetime
 
 from . import gpio, netcfg, scenes as SC
 from .dmx import OpenDMX
+from .artnet import ArtNet
 from .audio import Audio
 from .midi import Midi
 from . import profiles
@@ -42,7 +44,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -90,6 +92,7 @@ DEFAULTS = {
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
+    "artnet": {"ip": "", "universe": 0},     # a second universe over the network: the node's address and its Art-Net universe
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
 }
@@ -178,6 +181,7 @@ class Controller:
         self.net_state = {"wifi": None, "ips": [], "host": ""}
         self.updater = Updater(self.base)
         self.dmx = OpenDMX(fps=FPS)
+        self.artnet = ArtNet()
         self.audio = Audio(on_change=lambda: self._bump())
         self.audio.want = self.cfg["mic_pick"]
         self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump(), on_cc=self.knob)
@@ -185,6 +189,8 @@ class Controller:
         self.midi.on_transport = self.transport
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.engine.midi = self.midi
+        self.engine.artnet = self.artnet
+        self.artnet.target, self.artnet.universe = self.cfg["artnet"]["ip"], self.cfg["artnet"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
         self._stopping = threading.Event()
@@ -213,6 +219,8 @@ class Controller:
         self._save_now()
         self.pins.close()
         self.engine.stop()
+        for _ in range(3):
+            self.artnet.send(bytes(512))            # leave the node's lights dark too
         self.dmx.stop()
 
     def _watch(self):
@@ -333,6 +341,54 @@ class Controller:
             raise Err("midi_cc is {controller number: one of %s}" % ", ".join(KNOBS))
         return {str(int(k)): what for k, what in v.items()}
 
+    @staticmethod
+    def _artnet(v):
+        if not isinstance(v, dict):
+            raise Err("bad network output")
+        ip, uni = v.get("ip", ""), v.get("universe", 0)
+        if ip != "":
+            try:
+                ip = str(ipaddress.IPv4Address(ip))
+            except (ValueError, TypeError):
+                raise Err("the node's address looks like 2.0.0.10")
+        if isinstance(uni, bool) or not isinstance(uni, int) or not 0 <= uni <= 32767:
+            raise Err("the Art-Net universe is 0 to 32767")
+        return {"ip": ip, "universe": uni}
+
+    def op_artnet_scan(self, m):
+        """Every Art-Net node that answers on the network, and the state of the Ethernet port."""
+        return {"nodes": self.artnet.scan(), "wired": self.net.wired()}
+
+    def op_dmx_peek(self, m):
+        """What is on the wire right now: the channel values of every light and fog machine."""
+        with self.dmx.lock:
+            wire = bytes(self.dmx.data[1:513])
+        wire += bytes(getattr(self.engine, "wire2", b"")).ljust(512, b"\0")
+        lights, fog = profiles.rig(self.cfg)
+        row = lambda addr, prof: {"addr": addr, "roles": [c if isinstance(c, str) else "" for c in prof.data["channels"]],
+                                  "values": list(wire[addr - 1:addr - 1 + prof.n])}
+        return {"lights": [row(a, p) for a, p in lights], "fog": [row(a, p) for a, p in fog]}
+
+    def op_wired_get(self, m):
+        return {"wired": self.net.wired()}
+
+    def op_wired_set(self, m):
+        """Give the Ethernet port a fixed address such as "2.0.0.1/8", or "" for automatic."""
+        addr = m.get("addr", "")
+        if addr != "":
+            try:
+                i = ipaddress.IPv4Interface(addr)
+                if not 8 <= i.network.prefixlen <= 30:
+                    raise ValueError
+                addr = str(i)
+            except (ValueError, TypeError):
+                raise Err("an address looks like 2.0.0.1/8")
+        try:
+            self.net.set_wired(addr)
+        except netcfg.NetError as e:
+            raise Err(str(e))
+        return {"wired": self.net.wired()}
+
     def op_midi_status(self, m):
         """What is coming in over MIDI right now, for checking a connection."""
         md, now = self.midi, time.monotonic()
@@ -438,6 +494,10 @@ class Controller:
                 cfg[key] = kept
             if not self._zone(cfg["tz"]):
                 cfg["tz"] = ""
+            try:
+                cfg["artnet"] = self._artnet(cfg["artnet"])
+            except Err:
+                cfg["artnet"] = {"ip": "", "universe": 0}
             try:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
@@ -658,7 +718,8 @@ class Controller:
             prof = profiles.lookup(pid, library) if isinstance(pid, str) else None
             if not prof or prof.kind != kind:
                 raise Err("%s: unknown fixture type" % label)
-            if isinstance(addr, bool) or not isinstance(addr, int) or not 1 <= addr <= 512 - prof.n + 1:
+            # 1..512 is the adapter's universe, 513..1024 the network node's; a fixture stays within one
+            if isinstance(addr, bool) or not isinstance(addr, int) or not 1 <= addr <= 1024 or (addr - 1) % 512 + prof.n > 512:
                 raise Err("%s: the address must be between 1 and %d" % (label, 512 - prof.n + 1))
             spans.append((addr, addr + prof.n - 1, label))
             if kind == "fog":
@@ -726,7 +787,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -917,6 +978,9 @@ class Controller:
                 if z["scene"]:
                     zones[z["zone"]] = z["scene"]
                 new["zones"] = zones
+            if "artnet" in m:
+                new["artnet"] = self._artnet(m["artnet"])
+                self.artnet.target, self.artnet.universe = new["artnet"]["ip"], new["artnet"]["universe"]
             if "midi_cc" in m:
                 new["midi_cc"] = self._knobs(m["midi_cc"])
             if "mic_pick" in m:

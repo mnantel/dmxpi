@@ -42,10 +42,44 @@ def _host():
     return socket.gethostname().split(".")[0] + ".local"
 
 
+WIRED = "dmxpi-wired"       # our own profile for the Ethernet port, when it has a fixed address
+
+
 class Net:
     """Real implementation for Raspberry Pi OS (Bookworm or later)."""
 
     available = True
+
+    def wired(self):
+        """The Ethernet port: {"state", "fixed": the fixed address set here or "", "ip": what it has now}."""
+        state, ip = "none", ""
+        _, out, _ = _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device"], 8)
+        for line in out.splitlines():
+            f = split_terse(line)
+            if len(f) >= 3 and f[1] == "ethernet":
+                state = f[2]
+                _, addr, _ = _run(["ip", "-4", "-o", "addr", "show", "dev", f[0]], 5)
+                ip = next((x.split()[3] for x in addr.splitlines() if len(x.split()) >= 4), "")
+                break
+        rc, out, _ = _run(["nmcli", "-g", "ipv4.addresses", "connection", "show", WIRED], 8)
+        return {"state": state, "fixed": out.strip() if rc == 0 else "", "ip": ip}
+
+    def set_wired(self, addr):
+        """Give the Ethernet port a fixed address ("a.b.c.d/prefix"), or "" to go back to automatic.
+        The fixed profile never becomes the way out to the internet, so Wi-Fi keeps working."""
+        _run(["nmcli", "connection", "delete", "id", WIRED], 10)
+        if not addr:
+            return
+        dev = next((split_terse(x)[0] for x in _run(["nmcli", "-t", "-f", "DEVICE,TYPE", "device"], 8)[1].splitlines()
+                    if split_terse(x)[1:2] == ["ethernet"]), None)
+        if not dev:
+            raise NetError("this Pi has no Ethernet port")
+        rc, _, err = _run(["nmcli", "connection", "add", "type", "ethernet", "ifname", dev, "con-name", WIRED,
+                           "ipv4.method", "manual", "ipv4.addresses", addr, "ipv4.never-default", "yes",
+                           "ipv6.method", "link-local", "connection.autoconnect", "yes", "connection.autoconnect-priority", "10"], 15)
+        if rc != 0:
+            raise NetError(_clean(err) or "could not set the address")
+        _run(["nmcli", "connection", "up", "id", WIRED], 15)     # fails with no cable in: it comes up when one is
 
     def status(self):
         ips = []
@@ -141,6 +175,13 @@ class FakeNet:
     """Stand-in for development on a machine without NetworkManager."""
 
     available = False
+    fixed = ""
+
+    def wired(self):
+        return {"state": "unavailable", "fixed": self.fixed, "ip": self.fixed.split("/")[0]}
+
+    def set_wired(self, addr):
+        self.fixed = addr
 
     def __init__(self):
         self.ssid = "Home WiFi"

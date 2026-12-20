@@ -580,6 +580,33 @@ class IdeasTest(ControllerTest):
         self.ctl._save_now()
         self.assertTrue(Controller(self.tmp.name, dev=True).state()["no_strobe"])
 
+    def test_a_second_universe_goes_out_as_art_net(self):
+        from dmxpi import artnet
+        pkt = artnet.dmx_packet(3, 7, bytes([1, 2, 3]))
+        self.assertEqual((pkt[:8], pkt[8:18], len(pkt), pkt[18:21]), (b"Art-Net\0", bytes([0x00, 0x50, 0, 14, 7, 0, 3, 0, 2, 0]), 530, bytes([1, 2, 3])))
+        reply = b"Art-Net\0" + bytes([0x00, 0x21, 2, 0, 0, 10]) + bytes(12) + b"CR011R".ljust(18, b"\0") + b"A node".ljust(64, b"\0") + bytes(100)
+        self.assertEqual(artnet.read_reply(reply, "9.9.9.9"), {"ip": "2.0.0.10", "name": "CR011R", "long": "A node"})
+        self.assertIsNone(artnet.read_reply(pkt, "9.9.9.9"))
+        sent = []
+        class Node:
+            target = "2.0.0.10"
+            def send(self, data): sent.append(bytes(data))
+        self.ctl.engine.artnet = Node()
+        # 513 is channel 1 of the node's universe; a fixture may not straddle the two, and they do not overlap
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 513])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 500])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 1020])["ok"])
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        self.run_engine(1)
+        self.assertEqual((len(sent[-1]), sent[-1][0], sent[-1][10], self.dmx.buf[0], self.dmx.buf[10]), (512, 255, 255, 255, 255))
+        self.assertEqual(sum(self.dmx.buf[17:512]), 0)
+        self.assertTrue(self.cmd(op="set", artnet={"ip": "2.0.0.10", "universe": 1})["ok"])
+        self.assertEqual(self.ctl.state()["artnet"]["ip"], "2.0.0.10")
+        for bad in ({"ip": "nope"}, {"ip": "2.0.0.10", "universe": 40000}, {"ip": "::1"}):
+            self.assertFalse(self.cmd(op="set", artnet=bad)["ok"], bad)
+        self.assertEqual(self.cmd(op="wired.set", addr="2.0.0.1/8")["wired"]["fixed"], "2.0.0.1/8")
+        self.assertFalse(self.cmd(op="wired.set", addr="2.0.0.1")["ok"] and False or self.cmd(op="wired.set", addr="bogus")["ok"])
+
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
         self.run_engine(1)

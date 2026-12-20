@@ -88,6 +88,9 @@ Item 4 is only partly done: see its note.
     brightness eased so no light flashes more than about three times a second.
 32. **Layout pass for the web page** — scene controls under the rig on wide screens and folded
     on phones, cards in columns without holes, rows lined up.
+33. **A second universe over Art-Net** — an Art-Net node on the Pi's Ethernet port gives 512
+    more channels; each light and fog machine sits on the adapter or the node. Setup finds
+    nodes and can give the Ethernet port a fixed address. Not yet tried with a real node.
 
 ## Later
 
@@ -97,3 +100,6 @@ Item 4 is only partly done: see its note.
 - A new iOS build for the App Store that carries this controller and page (the project builds).
 - First public Pi image release, and install steps on the website.
 - Wi-Fi regulatory country not sticking on the test Pi.
+- Art-Net and sACN input, so other lighting software can drive the rig through the Pi.
+- Playing shared FSEQ sequences (xLights, Falcon Player).
+- More than two universes, and other Pis as output nodes.
