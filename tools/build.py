@@ -162,7 +162,7 @@ def make_demo(version, scene_library):
                           net={"wifi": {"ssid": "Demo Wi-Fi", "signal": 82}, "ips": [], "host": "dmxpi"})
     lights, fps, seconds = 4, 4, 12
     frames = {}
-    for key in [s.key for s in SC.SCENES] + [scenedata.PREFIX + d["id"] for d in scene_library]:
+    for key in [s.key for s in SC.SCENES] + list(scenedata.BUILTIN_BY_KEY) + [scenedata.PREFIX + d["id"] for d in scene_library]:
         lib = {d["id"]: d for d in scene_library}
         scene = scenedata.make(key, lights, random.Random(7), lib)
         out = bytearray()
@@ -186,6 +186,11 @@ def main():
     if sys.argv[1:] == ["--committed"]:
         return use_committed(version)
     secret = load_key()
+    library, serial, count = make_library(secret)
+    scenes, scene_serial, scene_count = make_scenes(secret)
+    web = ROOT / "pi" / "dmxpi" / "web"          # the Pi serves the libraries to browsers, so they go in the bundle
+    write_if_changed(web / "library.json", library)
+    write_if_changed(web / "scenes.json", scenes)
     blob = make_bundle(version)
     sha = hashlib.sha256(blob).digest()
     meta = {"version": version, "size": len(blob), "sha256": sha.hex(),
@@ -193,8 +198,6 @@ def main():
     meta_bytes = (json.dumps(meta, indent=1) + "\n").encode()
     # the app also needs the public key, to check a downloaded fixture library
     app_meta = (json.dumps(dict(meta, pub=ed25519.public_key(secret).hex()), indent=1) + "\n").encode()
-    library, serial, count = make_library(secret)
-    scenes, scene_serial, scene_count = make_scenes(secret)
 
     dist = ROOT / "dist"
     if dist.exists():

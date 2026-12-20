@@ -2,7 +2,14 @@
 
 Scenes and colours are worked out as a six-colour mix, a strobe rate and a brightness per
 light; each light's definition (profiles.py) turns that into its own channels.
+
+Brightness is a chain: the master (everything), the scene's own level, and each light's trim.
+A light can also sit a scene out: "hold" keeps the colour it was given, "off" stays dark.
+
+A show is a list of steps (scene, seconds, and optionally its own brightness, energy and a
+puff of fog) that the engine walks through; see Controller.check_show for the format.
 """
+import colorsys
 import math
 import random
 import threading
@@ -13,7 +20,7 @@ from . import scenedata
 from . import scenes as SC
 
 FPS = 30
-XFADE = 1.2          # crossfade when the look changes (seconds)
+XFADE = 1.2          # crossfade when the look changes (seconds), unless the settings say otherwise
 CHANNELS = 17
 SHUTTER_OPEN = 40
 
@@ -35,12 +42,25 @@ def display_rgb(col):
     return (r / m, g / m, b / m)
 
 
+def recolour(col, pal):
+    """The same light, in the palette's colours: brightness is kept, the hue picks the place in the
+    palette, and what was white stays white."""
+    v = max(col)
+    if v <= 0:
+        return col
+    r, g, b = display_rgb(col)
+    h, s, _ = colorsys.rgb_to_hsv(r, g, b)
+    want = SC.palette(pal, h * len(pal))
+    top = max(want) or 1.0
+    return SC.scale(SC.lerp((1, 1, 1, .6, .4, 0), tuple(x / top for x in want), s), v)
+
+
 class Engine:
     def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
         self.s = settings          # the controller's live settings dict
         self.dmx = dmx
         self.lock = lock           # the controller's lock; guards settings
-        self.on_shuffle = on_shuffle
+        self.on_shuffle = on_shuffle   # called when the engine itself changes what is playing
         self.audio = audio         # optional microphone listener
         self.music = 0.0           # how much the music is steering right now, 0..1
         self.beats = 0
@@ -49,13 +69,15 @@ class Engine:
         self.rng = random.Random()
         self.scene = None
         self.t0 = 0.0
-        self.source = None         # what is being rendered: (mode, scene key, fixture count)
+        self.source = None         # what is being rendered: (mode, scene key, fixture count, roles)
         self.was_shuffle = False
         self.shuffle_at = 0.0
-        self.blend = None          # (colors snapshot, start time) while crossfading
+        self.bag = []              # shuffle: scenes still to come before any repeats
+        self.blend = None          # (colors snapshot, start time, seconds) while crossfading
         self.shown = []            # colors currently displayed, per fixture
         self.out = []              # (color, shutter, dimmer) per fixture, for the preview
         self.master = 0.0
+        self.level = 1.0           # the scene's own brightness, eased
         self.identify = {}         # fixture index -> end time
         self.running = False
         self.thread = None
@@ -65,6 +87,16 @@ class Engine:
         self.fog_req = None
         self.fog_t0 = None         # start of the automatic cycle
         self.fogging = False
+        self.seq = None            # the show being played: {"key", "pos", "until", "bag", "beats"}
+        self.jump = None           # a request from the user: "next", "prev" or a step number
+        self.step_index = -1       # which step of the show is playing (-1: no show)
+        self.step_left = 0.0       # seconds until the next step
+        self.main_key = None       # (scene, light count) the main scene was built for
+        self.zs = {}               # groups playing their own scene: name -> [scene key, light count, scene, start]
+        self.blackout = False      # everything dark until released (not remembered)
+        self.flash_until = 0.0     # everything white until then
+        self.cue = None            # a scene playing over everything for a moment: [scene, until]
+        self.cue_req = None        # (scene key, seconds, fog) asked for by a button or a trigger
 
     def start(self):
         self.running = True
@@ -82,6 +114,15 @@ class Engine:
     def fog_burst(self, seconds):
         self.fog_req = seconds     # picked up by the render loop, which owns the clock
 
+    def go(self, where):
+        self.jump = where          # likewise
+
+    def hit(self, key, seconds, fog=False):
+        self.cue_req = (key, seconds, fog)
+
+    def flash_for(self, seconds):
+        self.flash_until = time.monotonic() + seconds if seconds else 0.0
+
     def preview(self):
         """[[r, g, b, strobing]] per fixture, 0..255, as currently output."""
         res = []
@@ -90,59 +131,200 @@ class Engine:
             res.append([round(r * dim * 255), round(g * dim * 255), round(b * dim * 255), 0 if sh is None else 1])
         return res
 
+    # ---- shuffle
     def _shuffle_wait(self):
+        if self.s.get("dwell"):
+            return float(self.s["dwell"])
         w = 75 * (15 / 75) ** self.s["speed"]  # 75s when calm .. 15s at full energy
         return w * self.rng.uniform(.7, 1.3)
 
     def _shuffle_pick(self):
-        every = scenedata.listing(self.s.get("scene_lib"))
-        group = next((c["group"] for c in every if c["key"] == self.s["scene"]), None)
-        pool = [c["key"] for c in every if c["group"] == group and c["shuffle"] and c["key"] != self.s["scene"]]
-        return self.rng.choice(pool) if pool else None
+        s = self.s
+        hidden, favs = s.get("hidden") or [], s.get("favs") or []
+        every = [c for c in scenedata.listing(s.get("scene_lib")) if c["key"] not in hidden and c["key"] != s["scene"]]
+        group = next((c["group"] for c in scenedata.listing(s.get("scene_lib")) if c["key"] == s["scene"]), None)
+        pool = [c["key"] for c in every if c["key"] in favs] if s.get("shuffle_favs") and favs else []
+        pool = pool or [c["key"] for c in every if c["group"] == group and c["shuffle"]]
+        self.bag = [k for k in self.bag if k in pool]
+        if not self.bag:                       # everything has had its turn: deal again
+            self.bag = pool[:]
+            self.rng.shuffle(self.bag)
+        return self.bag.pop() if self.bag else None
+
+    # ---- shows
+    def _sequence(self, show, now):
+        """Walk the show. Returns (the step that is playing or None, whether anything changed)."""
+        s = self.s
+        steps = show["steps"]
+        ok = [i for i, st in enumerate(steps) if scenedata.known(st["scene"], s.get("scene_lib"))]
+        jump, self.jump = self.jump, None
+        seq = self.seq
+        if not ok:
+            s["show"] = ""
+            return None, True
+        if seq is None or seq["key"] != id(show):
+            seq = self.seq = {"key": id(show), "pos": -1, "until": 0.0, "bag": [], "beats": None, "dealt": False}
+        pos, target = seq["pos"], None
+        shuffled = show["order"] == "shuffle"
+        # steps marked calm or lively are preferred while the room sounds that way
+        au = self.audio
+        mood = None if not au or au.status != "ok" and not au.active(now) else "lively" if au.lively(now) else "calm"
+        fits = lambda i: mood is None or steps[i].get("mood", "any") in ("any", mood)   # noqa: E731
+        every, ok = ok, [i for i in ok if fits(i)] or ok
+        if pos >= 0 and jump is None and not fits(pos) and any(fits(i) for i in every):
+            seq["off"] = seq.get("off") or now
+            if now - seq["off"] > 8:            # the room changed and has stayed changed: move on
+                jump = "next"
+        else:
+            seq["off"] = None
+        if isinstance(jump, int):
+            target = min(every, key=lambda i: abs(i - jump))
+        elif pos < 0:
+            target = ok[0]
+        elif jump == "prev":
+            target = max([i for i in ok if i < pos] or ok)
+        elif jump == "next" or now >= seq["until"]:
+            if jump is None and au and self.music > .5 and now < seq["until"] + 1.5:
+                if seq["beats"] is None:        # time is up while music plays: change on the next beat
+                    seq["beats"] = au.beats
+                if seq["beats"] == au.beats:
+                    return steps[pos], False
+            if shuffled:
+                seq["bag"] = [i for i in seq["bag"] if i in ok]
+                if not seq["bag"]:              # every step has had its turn: deal again
+                    bag = ok[:] if seq["dealt"] else [i for i in ok if i != pos] or ok[:]
+                    self.rng.shuffle(bag)
+                    if bag[-1] == pos and len(bag) > 1:     # never the same step twice running
+                        bag[0], bag[-1] = bag[-1], bag[0]
+                    seq["bag"], seq["dealt"] = bag, True
+                target = seq["bag"].pop()
+            else:
+                later = [i for i in ok if i > pos]
+                if not later and show["order"] == "once" and jump is None:
+                    s["show"] = ""              # played through: stay on the last look
+                    return None, True
+                target = later[0] if later else ok[0]
+        if target is None:
+            return steps[pos], False
+        st = steps[target]
+        seq.update(pos=target, until=now + st["secs"], beats=None, off=None)
+        s["scene"], s["mode"] = st["scene"], "scene"
+        if st.get("fog") and s.get("fog"):
+            self.fog_until = now + s.get("fog_for", 0)
+        return st, True
 
     def tick(self, now, dt):
-        shuffled = None
+        changed = False
         with self.lock:
             s = self.s
             n = len(s["fixtures"])
+            au = self.audio
+            if au:
+                au.tick(now)
+
+            show = next((x for x in s.get("shows") or [] if x["id"] == s.get("show")), None) if s.get("show") else None
+            step = None
+            if show:
+                step, changed = self._sequence(show, now)
+                self.step_index = self.seq["pos"] if step else -1
+                self.step_left = max(self.seq["until"] - now, 0.0) if step else 0.0
+            else:
+                if s.get("show"):
+                    s["show"], changed = "", True
+                self.seq, self.jump, self.step_index, self.step_left = None, None, -1, 0.0
+            act = step["speed"] if step and step.get("speed") is not None else s["speed"]
+            fade = show["fade"] if step else s.get("fade", XFADE)
+
             # music: beats push scenes forward and pulse the brightness
             gain = 1.0
-            au = self.audio
             want = 1.0 if au and s.get("music") and au.active(now) else 0.0
             self.music += (want - self.music) * (1 - math.exp(-dt / .4))
             if au and self.music > .01:
                 if au.beats != self.beats:
                     self.beats = au.beats
                     self.push = min(self.push + .22, .6)
-                step = min(self.push, dt * 2.5)
-                self.push -= step
-                self.warp += step * self.music
+                pushed = min(self.push, dt * 2.5)
+                self.push -= pushed
+                self.warp += pushed * self.music
                 env = max(au.pulse(now), .7 * au.level)
-                gain = 1 - self.music * (.7 - .7 * env)
-            source = (s["mode"], s["scene"] if s["mode"] == "scene" else None, n)
+                gain = 1 - self.music * s.get("music_depth", .7) * (1 - env)
+
+            meta = s.get("lights") or []
+            roles = tuple(meta[i]["scenes"] if i < len(meta) else "join" for i in range(n))
+            trims = [meta[i]["level"] if i < len(meta) else 1.0 for i in range(n)]
+            playing = s["mode"] == "scene"
+            lib = s.get("scene_lib")
+            zone_of = [meta[i].get("zone", "") if i < len(meta) else "" for i in range(n)]
+            over = {z: k for z, k in (s.get("zones") or {}).items() if k and z in zone_of and scenedata.known(k, lib)} if playing else {}
+            mine = [i for i in range(n) if roles[i] == "join" and zone_of[i] not in over]      # lights on the main scene
+            source = (s["mode"], s["scene"] if playing else None, n, roles if playing else None, tuple(zone_of), tuple(sorted(over.items())))
             if source != self.source:
-                self.blend = (list(self.shown), now) if len(self.shown) == n and self.source else None
+                self.blend = (list(self.shown), now, fade) if len(self.shown) == n and self.source and fade > 0 else None
                 self.source = source
-                if s["mode"] == "scene":
-                    self.scene = scenedata.make(s["scene"], n, self.rng, s.get("scene_lib"))
+                if not playing:
+                    self.scene, self.main_key, self.zs = None, None, {}
+                elif self.main_key != (s["scene"], len(mine)) or self.scene is None:
+                    self.main_key = (s["scene"], len(mine))
+                    self.scene = scenedata.make(s["scene"], max(len(mine), 1), self.rng, lib)
                     self.t0 = now
                     self.warp = 0.0
+                for z in [z for z in self.zs if z not in over]:
+                    del self.zs[z]
+                for z, k in over.items():
+                    count = sum(1 for i in range(n) if roles[i] == "join" and zone_of[i] == z)
+                    if z not in self.zs or self.zs[z][:2] != [k, count]:
+                        self.zs[z] = [k, count, scenedata.make(k, max(count, 1), self.rng, lib), now]
+            req, self.cue_req = self.cue_req, None
+            if req and scenedata.known(req[0], lib):
+                self.cue = [scenedata.make(req[0], max(roles.count("join"), 1), self.rng, lib), now + req[1], now]
+                self.blend = (list(self.shown), now, .15) if len(self.shown) == n else None
+                if req[2] and s.get("fog"):
+                    self.fog_until = now + min(req[1], s.get("fog_for", 0) or req[1])
+            if self.cue and now >= self.cue[1]:
+                self.cue = None
+                self.blend = (list(self.shown), now, .6) if len(self.shown) == n else None
+            cue = self.cue
+            if playing:
+                if s["shuffle"] and not show:
+                    if not self.was_shuffle:
+                        self.shuffle_at = now + self._shuffle_wait()
+                    if now >= self.shuffle_at:
+                        self.shuffle_at = now + self._shuffle_wait()
+                        pick = self._shuffle_pick()
+                        if pick:
+                            s["scene"], changed = pick, True  # picked up as a source change on the next tick
+                self.was_shuffle = s["shuffle"] and not show
+                sync = au.position(now) if au and self.music > .5 else None
+                sound = [au.level] + list(au.bands) if au and au.status == "ok" and au.active(now) else None
+                levels = s.get("levels") or {}
+
+                def play(scene, t, label):
+                    scene.sync, scene.sound = sync, sound
+                    try:
+                        return scene.frame(t, act)
+                    except Exception as e:
+                        print("scene error:", label, e, flush=True)
+                        return [(SC.BLACK, None)] * n
+                if cue:                         # one scene over every light that plays scenes
+                    feeds = {None: [play(cue[0], now - cue[2], "cue"), 0, 1.0]}
                 else:
-                    self.scene = None
-            if s["mode"] == "scene":
-                if s["shuffle"] and not self.was_shuffle:
-                    self.shuffle_at = now + self._shuffle_wait()
-                self.was_shuffle = s["shuffle"]
-                if s["shuffle"] and now >= self.shuffle_at:
-                    self.shuffle_at = now + self._shuffle_wait()
-                    shuffled = self._shuffle_pick()
-                    if shuffled:
-                        s["scene"] = shuffled  # picked up as a source change on the next tick
-                try:
-                    frame = self.scene.frame(now - self.t0 + self.warp, s["speed"])
-                except Exception as e:
-                    print("scene error:", s["scene"], e, flush=True)
-                    frame = [(SC.BLACK, None)] * n
+                    feeds = {None: [play(self.scene, now - self.t0 + self.warp, s["scene"]), 0, None]}
+                    for z, (k, _, sc, t0) in self.zs.items():
+                        feeds[z] = [play(sc, now - t0 + self.warp, k), 0, levels.get(k, 1.0)]
+                pal = [tuple(c) for c in s.get("palette") or []]
+                frame, own = [], [None] * n     # own: a light's scene brightness, where it is not the main scene's
+                for i, role in enumerate(roles):
+                    if role == "join":
+                        feed = feeds[zone_of[i] if zone_of[i] in feeds else None]
+                        col, sh = feed[0][feed[1] % len(feed[0])]
+                        feed[1] += 1
+                        own[i] = feed[2]
+                        frame.append((recolour(col, pal) if pal and not cue else col, sh))
+                    elif role == "hold":
+                        frame.append((tuple(s["colors"][i]), None))
+                    else:
+                        frame.append((SC.BLACK, None))
+                want_level = step["level"] if step and step.get("level") is not None else levels.get(s["scene"], 1.0)
             else:
                 self.was_shuffle = False
                 sh = strobe_shutter(s["strobe"])
@@ -150,7 +332,11 @@ class Engine:
                 if len(self.shown) == n and not self.blend:  # glide to a newly picked colour
                     a = 1 - math.exp(-dt / .08)
                     frame = [(SC.lerp(old, c, a), sh) for old, (c, sh) in zip(self.shown, frame)]
-            target = s["master"] if s["on"] else 0.0
+                want_level = 1.0
+                own = [None] * n
+            target = s["master"] if s["on"] and not self.blackout else 0.0
+            uv_ok = not s.get("no_uv")
+            aims = [(meta[i].get("pan", .5), meta[i].get("tilt", .5), meta[i].get("extra") or {}) if i < len(meta) else (.5, .5, {}) for i in range(n)]
             key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
             if key != self.rig_key:
                 self.rig_key = key
@@ -161,13 +347,13 @@ class Engine:
             elif self.fog_t0 is None:
                 self.fog_t0 = now - length      # switched on: wait one interval before the first puff
             auto = self.fog_t0 is not None and (now - self.fog_t0) % every < length
-            cue = getattr(self.scene, "fog", None) if s["mode"] == "scene" and s["on"] and s.get("fog_cues") else None
-            if cue and (now - self.t0 + cue[1]) % cue[0] < cue[1]:
+            puff = getattr(self.scene, "fog", None) if playing and s["on"] and s.get("fog_cues") else None
+            if puff and (now - self.t0 + puff[1]) % puff[0] < puff[1]:
                 auto = True                     # the scene asks for a puff
 
         if self.blend:
-            old, t0 = self.blend
-            k = (now - t0) / XFADE
+            old, t0, secs = self.blend
+            k = (now - t0) / secs
             if k >= 1:
                 self.blend = None
             else:
@@ -175,14 +361,23 @@ class Engine:
                 frame = [(SC.lerp(oc, c, e), sh if k > .5 else None) for oc, (c, sh) in zip(old, frame)]
         self.shown = [c for c, _ in frame]
 
-        self.master += (target - self.master) * (1 - math.exp(-dt / .12))
+        self.master += (target - self.master) * (1 - math.exp(-dt / (.03 if self.blackout else .12)))
         if abs(target - self.master) < .003:
             self.master = target
+        self.level += (want_level - self.level) * (1 - math.exp(-dt / max(fade / 3, .1)))
+        if abs(want_level - self.level) < .003:
+            self.level = want_level
 
         buf = bytearray(512)
         out = []
         for i, ((addr, prof), (col, sh)) in enumerate(zip(self.lights, frame)):
-            dim = self.master * gain
+            dim = self.master * trims[i]
+            if not playing:
+                dim *= gain
+            elif roles[i] == "join":
+                dim *= gain * (self.level if own[i] is None else own[i])
+            if now < self.flash_until:
+                col, sh, dim = SC.WHITE, None, 1.0
             until = self.identify.get(i)
             if until is not None:
                 if now >= until:
@@ -190,7 +385,12 @@ class Engine:
                 else:
                     col, sh, dim = (SC.WHITE if int(now * 4) % 2 == 0 else SC.BLACK), None, max(dim, .6)
             rate = None if sh is None else (sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW)
-            buf[addr - 1:addr - 1 + prof.n] = prof.light(col, rate, dim, now)
+            pan, tilt, extra = aims[i]
+            chans = bytearray(prof.light(col, rate, dim, now, pan, tilt, uv_ok))
+            for ch, v in extra.items():         # channels with no role, set by hand for this light
+                if int(ch) in prof.held:
+                    chans[int(ch)] = v
+            buf[addr - 1:addr - 1 + prof.n] = chans
             out.append((col, sh, dim))
         self.out = out
         req, self.fog_req = self.fog_req, None
@@ -200,7 +400,7 @@ class Engine:
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
         self.dmx.set_universe(buf)
-        if shuffled and self.on_shuffle:
+        if changed and self.on_shuffle:
             self.on_shuffle()
 
     def _loop(self):

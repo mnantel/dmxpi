@@ -1,0 +1,76 @@
+# Plan: beyond the MVP
+
+What is done, what is being built, and what is still ahead. Newest work at the top of each list.
+
+## Done in 1.4
+
+- Brightness chain: master, each scene's own level, each light's trim.
+- Lights: name, trim, role while a scene plays (join, hold, off), move and remove anywhere.
+- Describe a fixture that is in no library, channel by channel.
+- Shows: steps with a scene, a duration and optional brightness, energy and fog; loop, shuffle, once.
+- Shuffle without repeats, "change every", crossfade time.
+- Scene editor: layers, half-rig targeting, try on the lights, copy, delete.
+- Sound: tempo and three bands, a `sound` layer, five sound-reactive scenes, beat-locked patterns.
+- Wide-screen layout.
+
+## 1.5: the ideas list
+
+All thirteen are built, with unit tests, and running on the test Pi. What has not been tried on
+real hardware yet: a physical button or sensor on a pin (the pin reading itself was checked on the
+Pi), the microphone and MIDI clock with real music, the gain slider, and a moving head.
+Item 4 is only partly done: see its note.
+
+### Rig
+
+1. **Groups of lights** — name a group on each light; pick a group in the Colour view; give a
+   group its own scene while the rest plays another.
+2. **Fixture and scene libraries in the browser** — shipped inside the controller bundle and
+   served by the Pi, so the web page has what the app has.
+3. **Extra channels** — a slider for every channel of a light that is not colour, dimmer or
+   strobe (programs, macros, speed), per light.
+4. **Moving heads, bars, lasers** — pan and tilt as channel roles with a position per light.
+   Multi-cell bars and on/off devices are still ahead (a bar can be added today as several RGB
+   lights at consecutive addresses; a laser as a "Single dimmer" light).
+
+### Scenes
+
+5. **Palette swap** — play any scene in a chosen set of colours.
+6. **Favourites and hiding** — favourites listed first, hidden scenes out of the way; shuffle can
+   stick to favourites.
+7. **Snapshots** — save the current colour-per-light look as a scene.
+
+### Sequencer
+
+8. **Schedules** — at a time of day, or at sunrise or sunset with an offset, on chosen weekdays:
+   lights on or off, a scene, a show.
+9. **Triggers** — a button or motion sensor on the Pi's pins runs an action, including a one-off
+   cue (a scene for a few seconds, with fog) after which whatever was playing carries on.
+10. **Music-aware shows** — a step can be marked calm or lively; the show prefers steps that fit
+    what the room sounds like.
+11. **Live buttons** — blackout, hold-to-flash and a strobe-and-fog hit, always on screen.
+
+### Microphone
+
+12. **Gain and auto-level** — the gate follows the room's own noise floor; a gain slider drives
+    the sound card's capture volume.
+13. **Tap tempo** — tap the beat when the microphone cannot find it.
+
+### Added along the way
+
+14. **MIDI** — every MIDI input on the Pi is listened to. A running MIDI clock gives the beat
+    exactly (it wins over the microphone and over taps); a note can fire a trigger.
+15. **Choice of sound input** — with more than one plugged in, pick which to listen to.
+
+## Later
+
+- MIDI: a "learn" button for note triggers; program changes that pick scenes; control changes
+  mapped to master brightness and Energy; MIDI start and stop tied to a show.
+
+- Multi-cell fixtures as several lights from one definition.
+- On/off devices (lasers, bubble machines) as their own kind, with cues like fog.
+- Movement effects for moving heads (circles, sweeps), and positions per scene.
+- Layers of a data scene that target a named group.
+- A palette per scene and per show step.
+- Bring the iOS app's native side up to date (it already shows this page).
+- First public Pi image release, and install steps on the website.
+- Wi-Fi regulatory country not sticking on the test Pi.

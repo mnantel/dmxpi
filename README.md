@@ -132,6 +132,58 @@ and pulse the brightness; in silence the lights carry on as normal. Nothing need
 configuring, and the microphone can be plugged in or pulled out at any time. Try it without
 hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
 
+## Beyond the basics (1.4)
+
+- **Brightness is a chain**: the master (everything), each scene's own level (remembered per
+  scene, `set {"scene_level": 0.5}`), and each light's trim.
+- **Lights** have a name, a brightness trim, and a role while a scene plays: `join`, `hold` (keeps
+  the colour it was given) or `off`. `fixtures.set` takes `lights` and an `order` (where each light
+  came from, `-1` for a new one), so lights can be moved or removed anywhere and keep their colour
+  and settings. Scenes run across the lights in list order.
+- **Shows** play scenes one after another: `show.put`, `show.play`, `show.go` (`next`, `prev` or a
+  step number), `show.stop`, `show.remove`, `show.list`. Each step has a scene, a duration and
+  optionally its own brightness, energy and a puff of fog; a show loops, shuffles (every step gets a
+  turn before any repeats) or plays once. With music followed, steps change on the beat. Shuffle got
+  the same no-repeat deal and a "change every" setting (`dwell`); `fade` sets the crossfade.
+- **Sound**: the microphone listener also tracks tempo and three rough bands (bass, mids, highs).
+  The `sound` pattern follows any of them, as a wash or as a level meter, and can be layered with
+  the other patterns; five such scenes are built in under "Sound reactive". While music is followed,
+  `pulse` and `snap` layers (and Disco and Pulse) take their beat from it. `preview` also returns
+  the meter (`mic`, `beat`, `bpm`, `db`).
+- **Scene editor**: the page builds scenes from layers (`scene.put` / `scene.get`), listed under
+  "My scenes". A layer can say `"only": "odd" | "even" | "first" | "second"`.
+- **Describe a fixture**: a light or fog machine that is in no library can be defined in the page,
+  channel by channel.
+- **Wide screens**: from 900 px the same page puts navigation down the left, the rig beside it and
+  the cards in columns.
+
+`hello` lists what a controller can do in `features`; the page hides what an older one lacks.
+
+## More in 1.5
+
+`PLAN.md` has the full list and what is still ahead. In protocol terms:
+
+- **Groups**: each light may carry a `zone` name. `set {"zone_scene": {"zone", "scene"}}` gives a
+  group its own scene (`""` hands it back to the main one).
+- **Palette**: `set {"palette": [colours]}` plays every scene in those colours; `[]` turns it off.
+- **Favourites and hiding**: `set {"favs": [keys], "hidden": [keys], "shuffle_favs": bool}`.
+- **Snapshots**: the `each` pattern gives light n colour n; the page saves the current look as one.
+- **Live**: `live {"blackout": bool}`, `live {"flash": seconds}`, `live {"tap": bool}` (tap tempo),
+  and `cue {"scene", "secs", "fog"}`: a scene over everything for a moment, then back.
+- **Lights**: `pan` and `tilt` channel roles with a position per light, and `extra` values for
+  channels that have no role; `light.set {"index", "pan", "tilt", "extra"}` applies at once.
+- **Schedule**: `schedule.put {"entry"}` / `schedule.remove`; entries fire at a time or at
+  sunrise/sunset (needs `set {"tz", "place": [lat, lon]}`), on chosen weekdays. The Pi has no
+  clock chip, so nothing fires until the network has set the time.
+- **Triggers**: `trigger.put {"trigger"}` / `trigger.remove` / `trigger.test`; a pin on the 40-pin
+  header (a button to ground, or a sensor that goes high) or a MIDI note runs the same actions.
+- **Shows**: a step may say `"mood": "calm" | "lively"`; the show prefers steps that fit the room.
+- **Sound**: the gate follows the room's noise floor; `set {"mic_gain": 0..100}` drives the sound
+  card's capture volume; `set {"mic_pick": name}` chooses between inputs.
+- **MIDI**: any MIDI input is read; its clock sets the beat (`preview` then says `"src": "midi"`).
+- **Libraries**: the signed fixture and scene libraries ride in the controller bundle and are
+  served at `/library.json` and `/scenes.json`, so a browser has what the app has.
+
 ## Demo mode and the icon
 
 With no controller connected, the app offers "Try it without a controller". That runs a

@@ -33,6 +33,13 @@ Patterns:
   sparkle   random glints. rate = glints a second per light; decay = seconds to fade
   strike    lightning: bursts of flashes on some of the lights. gap = [shortest, longest]
             seconds between bursts
+  each      a still look: light n takes colour n of the list (up to 16 colours)
+  sound     follows the microphone. band = 0 loudness, 1 bass, 2 mids, 3 highs; spread = 1
+            fills the lights in order like a level meter (0 = all together); floor =
+            brightness in silence. Light n takes colour n of the palette.
+
+A layer may say "only": "odd", "even", "first" or "second" to play on every other light, or on
+one half of the rig. While music is being followed, pulse and snap take their beat from it.
 
 A scene may also set "strobe" (0..1, or "energy" to follow the Energy slider), which uses
 the fixtures' own strobe, and "fog" ({"every": seconds, "for": seconds}), which the
@@ -49,7 +56,9 @@ from . import scenes as SC
 FORMAT = 1
 MAX_LAYERS = 4
 MAX_COLORS = 8
-GROUPS = ("ambient", "party", "spooky")
+MAX_EACH = 16               # the "each" pattern holds a colour per light
+GROUPS = ("ambient", "party", "spooky", "music", "mine")
+ONLY = ("all", "odd", "even", "first", "second")
 PREFIX = "lib."             # keys of data scenes, so they can never collide with built-in ones
 
 # pattern -> {parameter: (lowest, highest, default)}; "colors" and "level" are common to all
@@ -64,7 +73,17 @@ PATTERNS = {
     "breathe": {"rate": (0, 5, .17), "low": (0, 1, .2), "high": (0, 1, 1), "spread": (-1, 1, 0)},
     "sparkle": {"rate": (0, 20, .5), "decay": (.03, 5, .4)},
     "strike": {"gap": None},
+    "sound": {"band": (0, 3, 0), "spread": (0, 1, 0), "floor": (0, 1, 0)},
+    "each": {},
 }
+
+
+def spec():
+    """What a scene editor needs to know: every pattern's numbers as [lowest, highest, default]."""
+    pats = {}
+    for name, params in PATTERNS.items():
+        pats[name] = {k: [.2, 600, [3, 10]] if v is None else list(v) for k, v in params.items()}
+    return {"patterns": pats, "only": list(ONLY), "groups": list(GROUPS), "max_layers": MAX_LAYERS, "max_colors": MAX_COLORS}
 
 
 def colour(v):
@@ -103,13 +122,13 @@ def check(d):
         if not isinstance(layer, dict) or layer.get("pattern") not in PATTERNS:
             raise ValueError("%s: unknown pattern" % where)
         spec = PATTERNS[layer["pattern"]]
-        extra = set(layer) - set(spec) - {"pattern", "colors", "level"}
+        extra = set(layer) - set(spec) - {"pattern", "colors", "level", "only"}
         if extra:
             raise ValueError("%s: %s does not take %s" % (where, layer["pattern"], ", ".join(sorted(extra))))
         cols = layer.get("colors")
         if layer["pattern"] == "rainbow" and cols is None:
             cols = []
-        elif not isinstance(cols, list) or not 1 <= len(cols) <= MAX_COLORS:
+        elif not isinstance(cols, list) or not 1 <= len(cols) <= (MAX_EACH if layer["pattern"] == "each" else MAX_COLORS):
             raise ValueError("%s: needs 1 to %d colours" % (where, MAX_COLORS))
         try:
             new = {"pattern": layer["pattern"], "colors": [list(colour(c)) for c in cols],
@@ -124,6 +143,10 @@ def check(d):
                         raise ValueError("gap is [shortest, longest]")
                 elif key in layer or limits[2] is not None:
                     new[key] = _num(layer.get(key, limits[2]), limits[0], limits[1], key)
+            if layer.get("only", "all") != "all":
+                if layer["only"] not in ONLY:
+                    raise ValueError("only is one of " + ", ".join(ONLY))
+                new["only"] = layer["only"]
         except ValueError as e:
             raise ValueError("%s: %s" % (where, e))
         out["layers"].append(new)
@@ -145,6 +168,10 @@ class Layer:
         self.s, self.n, self.rng = spec, n, rng
         self.cols = [tuple(c) for c in spec["colors"]] or [SC.WHITE]
         self.p, self.last = 0.0, None
+        self.sync = self.sound = self._boff = None
+        only = spec.get("only", "all")
+        self.mask = None if only == "all" else [
+            {"odd": i % 2 == 0, "even": i % 2 == 1, "first": i < (n + 1) // 2, "second": i >= (n + 1) // 2}[only] for i in range(n)]
         self.setup()
 
     def setup(self):
@@ -158,10 +185,23 @@ class Layer:
         self.p += self.dt * self.s.get("rate", 1.0)
         return self.p
 
+    def beat(self):
+        """The beat counter for patterns that have one: the music's while it is being followed."""
+        if self.sync is None:
+            self._boff = None
+        else:
+            if self._boff is None:
+                self._boff = math.floor(self.p) - math.floor(self.sync)
+            self.p = self.sync + self._boff
+        return self.p
+
     def frame(self, t, act):
         p = self.advance(t, act)
         k = self.s["level"]
-        return [SC.scale(c, k) for c in self.draw(p, t, act)]
+        out = [SC.scale(c, k) for c in self.draw(p, t, act)]
+        if self.mask:
+            out = [c if on else SC.BLACK for c, on in zip(out, self.mask)]
+        return out
 
 
 class Solid(Layer):
@@ -195,6 +235,7 @@ class Chase(Layer):
 
 class Pulse(Layer):
     def draw(self, p, t, act):
+        p = self.beat()
         out = []
         for i in range(self.n):
             q = p - i * self.s["spread"]
@@ -205,11 +246,12 @@ class Pulse(Layer):
 
 class Snap(Layer):
     def setup(self):
-        self.beat, self.now = None, [SC.BLACK] * self.n
+        self.at, self.now = None, [SC.BLACK] * self.n
 
     def draw(self, p, t, act):
-        if int(p) != self.beat:
-            self.beat = int(p)
+        p = self.beat()
+        if int(p) != self.at:
+            self.at = int(p)
             if self.s["together"]:
                 self.now = [self.rng.choice(self.cols)] * self.n
             else:
@@ -278,8 +320,27 @@ class Strike(Layer):
         return [self.cols[0] if i in lit else SC.BLACK for i in range(self.n)]
 
 
+class Each(Layer):
+    def draw(self, p, t, act):
+        return [self.cols[i % len(self.cols)] for i in range(self.n)]
+
+
+class Sound(Layer):
+    def draw(self, p, t, act):
+        if self.sound is None:
+            x = .3 + .2 * math.sin(t * .8)          # nothing to hear: idle gently
+        else:
+            x = self.sound[int(round(self.s["band"]))]
+        spread, floor, n = self.s["spread"], self.s["floor"], self.n
+        out = []
+        for i in range(n):
+            k = x + spread * (min(max(x * n - i, 0.0), 1.0) - x)
+            out.append(SC.scale(self.cols[i % len(self.cols)], floor + (1 - floor) * k))
+        return out
+
+
 LAYERS = {"solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pulse": Pulse, "snap": Snap,
-          "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike}
+          "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike, "sound": Sound, "each": Each}
 
 
 class DataScene(SC.Scene):
@@ -296,6 +357,7 @@ class DataScene(SC.Scene):
     def frame(self, t, act):
         cols = None
         for layer in self.layers:
+            layer.sync, layer.sound = self.sync, self.sound
             got = layer.frame(t, act)
             cols = got if cols is None else [SC.add(a, b) for a, b in zip(cols, got)]
         strobe = self.d.get("strobe")
@@ -305,9 +367,31 @@ class DataScene(SC.Scene):
         return [(c, sh) for c in cols]
 
 
+# ------------------------------------------------------------------ scenes that listen
+BUILTIN = [check(d) for d in [
+    {"id": "organ", "name": "Colour Organ", "group": "music", "desc": "bass in red, mids in green, highs in blue",
+     "layers": [{"pattern": "sound", "band": 1, "colors": ["#ff0000", "#ff0030"]},
+                {"pattern": "sound", "band": 2, "colors": ["#00ff30"], "only": "even"},
+                {"pattern": "sound", "band": 3, "colors": ["#0050ff"], "only": "odd"}]},
+    {"id": "vu", "name": "Level Meter", "group": "music", "desc": "the lights fill up with the volume",
+     "layers": [{"pattern": "sound", "band": 0, "spread": 1, "colors": ["#00ff20", "#00ff20", "#ffb000", "#ff0000"]}]},
+    {"id": "basshit", "name": "Bass Hit", "group": "music", "desc": "a deep glow that flashes with the kick drum",
+     "layers": [{"pattern": "solid", "colors": [[.25, 0, .6, 0, 0, .6]], "level": .35},
+                {"pattern": "sound", "band": 1, "colors": [[1, .8, 1, .6, .3, 0]]}]},
+    {"id": "beatwheel", "name": "Beat Wheel", "group": "music", "desc": "a new colour on every beat, as loud as the room",
+     "layers": [{"pattern": "snap", "rate": 2, "colors": ["#ff0040", "#ff8000", "#00d0ff", "#8000ff", "#00ff60"], "level": .45},
+                {"pattern": "sound", "band": 0, "colors": ["#ffffff"], "level": .5}]},
+    {"id": "shimmer", "name": "Shimmer", "group": "music", "desc": "cool wash; cymbals and voices make it glitter",
+     "layers": [{"pattern": "fade", "rate": .05, "spread": .4, "colors": ["#0030ff", "#00b0a0", "#5000c0"], "level": .5},
+                {"pattern": "sound", "band": 3, "colors": ["#c0e0ff", "#ffffff"], "level": .9}]},
+]]
+BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
+
+
 # ------------------------------------------------------------------ one list of built-in and data scenes
 def listing(lib):
     out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
+    out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True} for d in BUILTIN]
     for sid in sorted(lib or {}):
         try:
             d = check(lib[sid])
@@ -318,7 +402,7 @@ def listing(lib):
 
 
 def known(key, lib):
-    if key in SC.SCENE_BY_KEY:
+    if key in SC.SCENE_BY_KEY or key in BUILTIN_BY_KEY:
         return True
     return isinstance(key, str) and key.startswith(PREFIX) and key[len(PREFIX):] in (lib or {})
 
@@ -328,6 +412,6 @@ def make(key, n, rng, lib):
     if key in SC.SCENE_BY_KEY:
         return SC.SCENE_BY_KEY[key](n, rng)
     try:
-        return DataScene(n, rng, check(lib[key[len(PREFIX):]]))
+        return DataScene(n, rng, BUILTIN_BY_KEY[key] if key in BUILTIN_BY_KEY else check(lib[key[len(PREFIX):]]))
     except (KeyError, TypeError, ValueError):
         return SC.SCENES[0](n, rng)

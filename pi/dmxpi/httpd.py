@@ -49,6 +49,8 @@ def make_server(controller, port):
             u = urlparse(self.path)
             if u.path in ("/", "/index.html"):
                 self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif u.path in ("/library.json", "/scenes.json") and (WEB / u.path[1:]).exists():
+                self._send(200, (WEB / u.path[1:]).read_bytes(), "application/json")     # the libraries the app would bring
             elif u.path == "/api/state":
                 try:
                     rev = int(parse_qs(u.query).get("rev", ["-1"])[0])

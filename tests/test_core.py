@@ -208,6 +208,376 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(st["master"], 0.33)
 
 
+class BeyondTest(ControllerTest):
+    """Per-light settings, scene brightness, shows, and scenes that listen."""
+
+    def dimmers(self):
+        return [self.dmx.buf[a - 1 + 10] for a in self.ctl.state()["fixtures"]]
+
+    def test_lights_have_names_trims_and_can_sit_scenes_out(self):
+        self.cmd(op="set", colors=[[1, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 1]], master=1.0)
+        lights = [{"name": "Door", "level": .5}, {"name": "Porch", "scenes": "hold"}, {"scenes": "off"}, {}]
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 21, 41, 61], lights=lights)["ok"])
+        self.run_engine(2)
+        self.assertEqual(self.dimmers(), [128, 255, 255, 255])          # the trim applies in colour mode too
+        self.cmd(op="set", scene="uvfull")
+        self.run_engine(4)
+        self.assertEqual(list(self.dmx.buf[0:6]), [0, 0, 0, 0, 0, 255])  # joins the scene
+        self.assertEqual(list(self.dmx.buf[20:26]), [0, 255, 0, 0, 0, 0])  # holds its own colour
+        self.assertEqual(list(self.dmx.buf[40:46]), [0] * 6)             # stays off
+        self.assertEqual(list(self.dmx.buf[60:66]), [0, 0, 0, 0, 0, 255])
+        # move the last light to the front and drop the second: colours and settings travel with them
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[61, 1, 41], order=[3, 0, 2])["ok"])
+        st = self.ctl.state()
+        self.assertEqual([x["name"] for x in st["lights"]], ["", "Door", ""])
+        self.assertEqual([x["scenes"] for x in st["lights"]], ["join", "join", "off"])
+        self.assertEqual(st["colors"], [[0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]])
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], order=[0, 1, 2, -1])["ok"])
+        self.assertEqual(self.ctl.state()["lights"][3], {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "extra": {}})
+        for bad in (dict(order=[0, 0, 1, 2]), dict(order=[0]), dict(lights=[{"scenes": "dance"}]), dict(lights=[{"level": "3"}])):
+            self.assertFalse(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], **bad)["ok"], bad)
+        self.ctl._save_now()
+        self.assertEqual(Controller(self.tmp.name, dev=True).state()["lights"][1]["name"], "Door")
+
+    def test_each_scene_has_its_own_brightness_under_the_master(self):
+        self.cmd(op="set", scene="uvfull", master=1.0)
+        self.run_engine(3)
+        self.assertEqual(self.dimmers()[0], 255)
+        self.assertTrue(self.cmd(op="set", scene_level=.5)["ok"])
+        self.run_engine(3)
+        self.assertEqual((self.dimmers()[0], self.ctl.state()["scene_level"]), (128, .5))
+        self.cmd(op="set", master=.5)
+        self.run_engine(3)
+        self.assertEqual(self.dimmers()[0], 64)                          # master x scene
+        self.cmd(op="set", scene="blitz")
+        self.run_engine(4)
+        self.assertEqual((self.dimmers()[0], self.ctl.state()["scene_level"]), (128, 1.0))   # another scene is not affected
+        self.cmd(op="set", scene="uvfull")
+        self.assertEqual(self.ctl.state()["scene_level"], .5)            # and it is remembered
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0])
+        self.run_engine(3)
+        self.assertEqual(self.dimmers()[0], 128)                         # colours only answer to the master
+
+    def test_a_show_walks_through_its_steps(self):
+        show = {"id": "night", "name": "Night", "fade": 0, "steps": [
+            {"scene": "uvfull", "secs": 5}, {"scene": "blitz", "secs": 5, "level": .25}, {"scene": "warmglow", "secs": 5, "speed": 1}]}
+        r = self.cmd(op="show.put", show=show)
+        self.assertEqual((r["ok"], r["shows"][0]["steps"][1], r["shows"][0]["order"]),
+                         (True, {"scene": "blitz", "secs": 5.0, "level": .25, "speed": None, "fog": False, "mood": "any"}, "loop"))
+        self.cmd(op="set", master=1.0, on=False)
+        self.assertTrue(self.cmd(op="show.play", id="night")["ok"])
+        seen = []
+        for _ in range(17):
+            self.run_engine(1)
+            st = self.ctl.state()
+            seen.append((st["scene"], st["show_step"]))
+        self.assertEqual(seen[0], ("uvfull", 0))
+        self.assertEqual(seen[6], ("blitz", 1))
+        self.assertEqual(self.dimmers()[0], 255)
+        self.assertEqual(seen[11], ("warmglow", 2))
+        self.assertEqual(seen[16], ("uvfull", 0))                        # and round again
+        self.assertTrue(self.ctl.state()["on"])
+        self.cmd(op="show.go", to=1)
+        self.run_engine(3)
+        self.assertEqual((self.ctl.state()["scene"], self.dimmers()[0]), ("blitz", 64))   # the step's own brightness
+        self.assertIn("left", self.cmd(op="preview"))
+        self.cmd(op="show.go", to="prev")
+        self.run_engine(.2)
+        self.assertEqual(self.ctl.state()["show_step"], 0)
+        self.cmd(op="set", scene="ocean")                                # picking a scene by hand ends the show
+        self.run_engine(8)
+        st = self.ctl.state()
+        self.assertEqual((st["show"], st["scene"], st["show_step"]), ("", "ocean", -1))
+        # once: stops on the last look; shuffle: every step gets a turn before any repeats
+        self.cmd(op="show.put", show=dict(show, order="once"))
+        self.cmd(op="show.play", id="night", step=1)
+        self.run_engine(12)
+        self.assertEqual((self.ctl.state()["show"], self.ctl.state()["scene"]), ("", "warmglow"))
+        self.cmd(op="show.put", show=dict(show, order="shuffle", steps=[{"scene": k, "secs": 2} for k in ("uvfull", "blitz", "ocean", "fade")]))
+        self.cmd(op="show.play", id="night")
+        order = []
+        for _ in range(24):
+            self.run_engine(1)
+            if not order or order[-1] != self.ctl.state()["show_step"]:
+                order.append(self.ctl.state()["show_step"])
+        for k in range(0, len(order) - 4, 4):
+            self.assertEqual(sorted(order[k:k + 4]), [0, 1, 2, 3], order)
+        self.ctl._save_now()
+        self.assertEqual(Controller(self.tmp.name, dev=True).handle({"op": "hello"})["shows"][0]["order"], "shuffle")
+        for bad in (dict(show, id="No"), dict(show, steps=[]), dict(show, steps=[{"scene": "nope", "secs": 5}]),
+                    dict(show, steps=[{"scene": "ocean", "secs": 1}]), dict(show, order="sideways"), dict(show, fade=99)):
+            self.assertFalse(self.cmd(op="show.put", show=bad)["ok"], bad)
+        self.assertFalse(self.cmd(op="show.play", id="other")["ok"])
+        self.assertTrue(self.cmd(op="show.remove", id="night")["ok"])
+        self.assertEqual((self.cmd(op="show.list")["shows"], self.ctl.state()["show"]), ([], ""))
+
+    def test_scenes_can_listen(self):
+        au = audio.Audio()
+        au.status = "ok"
+        self.ctl.audio = au
+        self.ctl.engine = Engine(self.ctl.cfg, self.dmx, self.ctl.lock, audio=au)
+        self.cmd(op="set", scene="basshit", master=1.0)
+        self.run_engine(3)
+        quiet = sum(self.dmx.buf[0:6])
+        peak, snaps, last = 0, 0, None
+        for k in range(int(8 / .032)):
+            now = 2000 + (k + 1) * .032
+            au.feed(audio.synth(int(now * audio.RATE), audio.CHUNK, 124), now)
+            self.ctl.engine.tick(now, .032)
+            peak = max(peak, sum(self.dmx.buf[0:6]))
+            snaps = max(snaps, au.bands[0])
+        self.assertGreater(peak, quiet + 200)                            # the kick drum lights it up
+        self.assertGreater(snaps, .8)                                    # because the bass band saw it
+        snaps = 0
+        self.assertAlmostEqual(60 / au.period, 124, delta=12)
+        r = self.cmd(op="preview")
+        self.assertEqual((len(r["mic"]), r["beat"]), (4, au.beats))
+        # with music followed, beat patterns change exactly once per beat heard
+        self.cmd(op="set", scene="disco", music=True)
+        beats0 = au.beats
+        for k in range(int(8 / .032)):
+            now = 2010 + (k + 1) * .032
+            au.feed(audio.synth(int(now * audio.RATE), audio.CHUNK, 124), now)
+            self.ctl.engine.tick(now, .032)
+            if k > 60:
+                cols = tuple(self.ctl.engine.scene.cols)
+                snaps += cols != last and last is not None
+                last = cols
+        self.assertAlmostEqual(snaps, 124 / 60 * (8 - 61 * .032), delta=2)
+        self.assertGreater(au.beats, beats0 + 10)
+
+    def test_layers_can_take_half_the_rig(self):
+        d = scenedata.check({"id": "halves", "name": "Halves", "group": "mine", "layers": [
+            {"pattern": "solid", "colors": ["#ff0000"], "only": "odd"}, {"pattern": "solid", "colors": ["#0000ff"], "only": "second"}]})
+        frame = scenedata.DataScene(4, random.Random(1), d).frame(0, .5)
+        self.assertEqual([c[:3] for c, _ in frame], [(1, 0, 0), (0, 0, 0), (1, 0, 1), (0, 0, 1)])
+        with self.assertRaises(ValueError):
+            scenedata.check(dict(d, layers=[{"pattern": "solid", "colors": ["#ff0000"], "only": "some"}]))
+        self.assertTrue(self.cmd(op="scene.put", scene=d)["ok"])
+        self.assertEqual(self.cmd(op="scene.get", id="halves")["scene"]["layers"][0]["only"], "odd")
+        self.assertIn("sound", self.cmd(op="hello")["scene_spec"]["patterns"])
+
+
+class IdeasTest(ControllerTest):
+    """Groups, palettes, favourites, snapshots, schedules, triggers, live buttons, tap tempo."""
+
+    def rgb(self, i):
+        a = self.ctl.state()["fixtures"][i] - 1
+        return list(self.dmx.buf[a:a + 6])
+
+    def test_a_group_can_play_its_own_scene(self):
+        lights = [{"zone": "Porch"}, {"zone": "Porch"}, {}, {}]
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 21, 41, 61], lights=lights)["ok"])
+        self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
+        self.assertTrue(self.cmd(op="set", zone_scene={"zone": "Porch", "scene": "blitz"})["ok"])
+        self.run_engine(2)
+        self.assertEqual(self.rgb(0), [255] * 6)                         # the porch strobes white + UV
+        self.assertEqual(self.rgb(2), [0, 0, 0, 0, 0, 255])              # the rest stays on blacklight
+        self.assertNotEqual(self.dmx.buf[9], 40)
+        self.assertEqual(self.dmx.buf[49], 40)
+        self.cmd(op="set", scene_level=.5)                               # the main scene's level leaves the group alone
+        self.run_engine(2)
+        self.assertEqual((self.dmx.buf[10], self.dmx.buf[50]), (255, 128))
+        self.assertEqual(self.ctl.state()["zones"], {"Porch": "blitz"})
+        self.cmd(op="set", zone_scene={"zone": "Porch", "scene": ""})
+        self.run_engine(2)
+        self.assertEqual((self.rgb(0), self.ctl.state()["zones"]), ([0, 0, 0, 0, 0, 255], {}))
+        self.assertFalse(self.cmd(op="set", zone_scene={"zone": "Porch", "scene": "nope"})["ok"])
+
+    def test_palette_favourites_and_snapshots(self):
+        self.cmd(op="set", scene="rainbow", master=1.0, fade=0)
+        self.assertTrue(self.cmd(op="set", palette=["#ff0000", "#00ff00"])["ok"])
+        for _ in range(40):
+            self.run_engine(.5)
+            for i in range(4):
+                self.assertEqual(self.rgb(i)[2], 0)                      # a rainbow with no blue in it
+        self.cmd(op="set", palette=[])
+        self.run_engine(1)
+        self.assertTrue(any(self.rgb(i)[2] for i in range(4)))
+        self.assertFalse(self.cmd(op="set", palette=["red"])["ok"])
+        # favourites: shuffle sticks to them, across groups; hidden scenes are never picked
+        self.cmd(op="set", favs=["ocean", "embers", "nope", "ocean"], hidden=["disco"], shuffle_favs=True, shuffle=True, dwell=5)
+        st = self.ctl.state()
+        self.assertEqual((st["favs"], st["hidden"]), (["ocean", "embers"], ["disco"]))
+        seen = set()
+        for _ in range(40):
+            self.run_engine(1)
+            seen.add(self.ctl.state()["scene"])
+        self.assertEqual(seen - {"rainbow"}, {"ocean", "embers"})
+        # a snapshot: one colour per light, kept as a scene
+        snap = {"id": "my-look", "name": "Look", "group": "mine", "layers": [{"pattern": "each", "colors": ["#ff0000", "#00ff00", "#0000ff"]}]}
+        self.assertTrue(self.cmd(op="scene.put", scene=snap)["ok"])
+        self.cmd(op="set", scene="lib.my-look", shuffle=False)
+        self.run_engine(2)
+        self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 0, 0]])
+
+    def test_live_buttons_and_cues(self):
+        self.cmd(op="set", scene="uvfull", master=.5, fade=0)
+        self.run_engine(1)
+        self.assertTrue(self.cmd(op="live", blackout=True)["ok"])
+        self.run_engine(1)
+        self.assertEqual((self.dmx.buf[10], self.ctl.state()["blackout"], self.ctl.state()["on"]), (0, True, True))
+        self.cmd(op="live", blackout=False)
+        self.run_engine(1)
+        self.assertEqual(self.dmx.buf[10], 128)
+        self.ctl.engine.flash_until = self.clock + 1                     # the test's clock, not the wall's
+        self.run_engine(.5)
+        self.assertEqual((self.rgb(0)[:5], self.dmx.buf[10]), ([255] * 5, 255))
+        self.run_engine(1)
+        self.assertEqual(self.rgb(0), [0, 0, 0, 0, 0, 255])
+        self.assertTrue(self.cmd(op="cue", scene="blitz", secs=2)["ok"])  # a hit, then back to what was playing
+        self.run_engine(1)
+        self.assertEqual((self.rgb(0), self.ctl.state()["scene"]), ([255] * 6, "uvfull"))
+        self.run_engine(3)
+        self.assertEqual(self.rgb(0), [0, 0, 0, 0, 0, 255])
+        self.assertFalse(self.cmd(op="cue", scene="nope")["ok"])
+
+    def test_extra_channels_and_aim(self):
+        head = {"id": "acme/head", "name": "Head", "kind": "light", "channels": ["pan", "tilt", "dimmer", "red", "green", "blue", 0, 10]}
+        r = self.cmd(op="type.put", type=head)
+        self.assertEqual([(t["held"], t["aim"]) for t in r["types"] if t["id"] == "acme/head"], [([6, 7], True)])
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1], types=["acme/head"])["ok"])
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        self.run_engine(1)
+        self.assertEqual(list(self.dmx.buf[0:8]), [128, 128, 255, 255, 0, 0, 0, 10])
+        self.assertTrue(self.cmd(op="light.set", index=0, pan=1, tilt=.25, extra={"6": 200, "3": 9})["ok"])
+        self.run_engine(1)
+        self.assertEqual(list(self.dmx.buf[0:8]), [255, 64, 255, 255, 0, 0, 200, 10])   # channel 3 is red's: not overridden
+        self.assertFalse(self.cmd(op="light.set", index=0, extra={"6": 300})["ok"])
+        self.assertFalse(self.cmd(op="light.set", index=4, pan=1)["ok"])
+
+    def test_uv_can_be_ruled_out(self):
+        self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
+        self.run_engine(1)
+        self.assertEqual(self.rgb(0), [0, 0, 0, 0, 0, 255])
+        self.assertTrue(self.cmd(op="set", no_uv=True)["ok"])
+        for look in (dict(scene="uvfull"), dict(scene="blitz"), dict(color=[0, 0, 0, 0, 0, 1]), dict(color=[1, 1, 1, 1, 1, 1], strobe=1.0)):
+            self.cmd(op="set", **look)
+            for _ in range(8):
+                self.run_engine(.25)
+                self.assertEqual([self.rgb(i)[5] for i in range(4)], [0] * 4, look)
+        self.cmd(op="set", color=[0, 0, 0, 0, 0, 1], strobe=0.0)
+        self.run_engine(1)
+        self.assertGreater(self.rgb(0)[2], 150)                          # violet from blue and red stands in
+        self.cmd(op="cue", scene="blitz", secs=1)
+        self.run_engine(.5)
+        self.assertEqual(self.rgb(0)[5], 0)
+        self.ctl._save_now()
+        self.assertTrue(Controller(self.tmp.name, dev=True).state()["no_uv"])
+        self.cmd(op="set", no_uv=False)
+        self.run_engine(1)
+        self.assertEqual(self.rgb(0)[5], 255)
+
+    def test_schedule(self):
+        import datetime
+        when = [datetime.datetime(2026, 12, 21, 23, 29, 30, tzinfo=datetime.timezone.utc)]     # a Monday, 18:29 in Toronto
+        self.ctl.clock = lambda: when[0]
+        self.assertTrue(self.cmd(op="set", tz="America/Toronto", place=[43.65, -79.38], on=False)["ok"])
+        self.assertFalse(self.cmd(op="set", tz="Mars/Olympus")["ok"])
+        r = self.cmd(op="schedule.put", entry={"id": "eve", "days": [0], "at": "18:30", "do": "scene", "scene": "ocean"})
+        self.assertEqual((r["ok"], r["clock"], r["today"]), (True, "Mon 18:29", {"eve": "18:30"}))
+        self.cmd(op="schedule.put", entry={"id": "tue", "days": [1], "at": "18:31", "do": "scene", "scene": "embers"})
+        self.cmd(op="schedule.put", entry={"id": "dusk", "sun": "sunset", "offset": 30, "do": "off"})
+        self.ctl.schedule_tick()
+        self.assertFalse(self.ctl.state()["on"])
+        for minute in (30, 31):
+            when[0] = when[0].replace(minute=minute)
+            self.ctl.schedule_tick()
+            self.ctl.schedule_tick()
+        st = self.ctl.state()
+        self.assertEqual((st["on"], st["scene"]), (True, "ocean"))        # Monday's fired; Tuesday's did not
+        dusk = self.cmd(op="show.list")["today"]["dusk"]                 # sunset in Toronto on 21 December is about 16:44
+        self.assertTrue("17:10" <= dusk <= "17:18", dusk)
+        when[0] = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)   # a Pi that does not know the time
+        self.assertIsNone(self.cmd(op="show.list")["clock"])
+        for bad in ({"id": "x", "at": "25:00", "do": "on"}, {"id": "x", "at": "10:00", "do": "dance"}, {"id": "x", "at": "10:00", "do": "show", "show": "none"},
+                    {"id": "x", "days": [], "at": "10:00", "do": "on"}, {"id": "x", "sun": "noon", "do": "on"}):
+            self.assertFalse(self.cmd(op="schedule.put", entry=bad)["ok"], bad)
+        self.assertEqual(len(self.cmd(op="schedule.remove", id="tue")["schedule"]), 2)
+        self.ctl._save_now()
+        self.assertEqual(len(Controller(self.tmp.name, dev=True).handle({"op": "hello"})["schedule"]), 2)
+
+    def test_triggers(self):
+        self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
+        t = {"id": "bell", "name": "Doorbell", "pin": 17, "quiet": 10, "do": "cue", "scene": "blitz", "secs": 2}
+        r = self.cmd(op="trigger.put", trigger=t)
+        self.assertEqual((r["ok"], r["triggers"][0]["when"]), (True, "low"))
+        self.assertFalse(self.cmd(op="trigger.put", trigger=dict(t, id="two"))["ok"])       # the pin is taken
+        self.assertFalse(self.cmd(op="trigger.put", trigger=dict(t, id="two", pin=3))["ok"])
+        self.ctl.pins_tick({17: True}, 100.0)                              # held down as it starts: ignored
+        self.assertIsNone(self.ctl.engine.cue_req)
+        self.ctl.pins_tick({17: False}, 101.0)
+        self.ctl.pins_tick({17: True}, 102.0)
+        self.assertEqual(self.ctl.engine.cue_req[0], "blitz")
+        self.run_engine(1)
+        self.assertEqual(self.rgb(0), [255] * 6)
+        self.ctl.pins_tick({17: False}, 103.0)
+        self.ctl.pins_tick({17: True}, 104.0)                              # too soon after the last one
+        self.assertIsNone(self.ctl.engine.cue_req)
+        self.ctl.pins_tick({17: False}, 113.0)
+        self.ctl.pins_tick({17: True}, 114.0)
+        self.assertIsNotNone(self.ctl.engine.cue_req)
+        self.assertTrue(self.cmd(op="trigger.test", id="bell")["ok"])
+        self.assertEqual(self.cmd(op="trigger.remove", id="bell")["triggers"], [])
+
+    def test_tap_tempo_and_moods(self):
+        au = audio.Audio()
+        self.ctl.audio = au
+        self.ctl.engine = Engine(self.ctl.cfg, self.dmx, self.ctl.lock, audio=au)
+        for k in range(4):                                               # four taps half a second apart, no microphone
+            au.tap(50 + k * .5)
+        self.assertAlmostEqual(au.period, .5, places=3)
+        for k in range(300):
+            au.tick(51.5 + k / 30)
+        self.assertAlmostEqual(au.beats, 4 + 20, delta=1)                # it keeps beating at 120 a minute
+        self.assertTrue(au.active(60) and au.lively(60))
+        au.tap_stop()
+        self.assertFalse(au.active(60))
+        # a show prefers the steps that fit the room
+        au.status = "ok"
+        show = {"id": "mix", "name": "Mix", "fade": 0, "steps": [{"scene": "ocean", "secs": 4, "mood": "calm"}, {"scene": "disco", "secs": 4, "mood": "lively"},
+                                                                 {"scene": "embers", "secs": 4, "mood": "calm"}]}
+        self.assertTrue(self.cmd(op="show.put", show=show)["ok"])
+        self.cmd(op="show.play", id="mix")
+        seen = set()
+        for _ in range(20):                                              # a silent room: only the calm steps
+            self.run_engine(1)
+            seen.add(self.ctl.state()["scene"])
+        self.assertEqual(seen, {"ocean", "embers"})
+        seen = []
+        for k in range(int(24 / .032)):                                  # music starts: it moves to the lively step and stays
+            now = self.clock + (k + 1) * .032
+            au.feed(audio.synth(int(now * audio.RATE), audio.CHUNK, 124), now)
+            self.ctl.engine.tick(now, .032)
+            seen.append(self.ctl.state()["scene"])
+        self.assertEqual(set(seen[-200:]), {"disco"})
+        self.assertFalse(self.cmd(op="show.put", show=dict(show, steps=[{"scene": "ocean", "secs": 4, "mood": "sad"}]))["ok"])
+
+    def test_midi_clock_and_notes(self):
+        from dmxpi import midi
+        au, beats, notes = audio.Audio(), [], []
+        m = midi.Midi(on_beat=lambda now, period: (beats.append(now), au.clock_beat(now, period)), on_note=lambda n, v: notes.append((n, v)))
+        tick = 60 / 77.9 / 24
+        m.feed(bytes([0xFA]), 0)
+        for k in range(24 * 8):                                          # eight beats of clock, with notes woven in
+            m.feed(bytes([0xF8]) + (bytes([0x90, 60]) if k == 30 else bytes([0xF8 & 0, 100][1:]) if k == 31 else b""), k * tick)
+        m.feed(bytes([0x90, 62, 0xF8, 90, 64, 0, 65, 1]), 8 * 24 * tick)   # a tick inside a message; running status; velocity 0 is a note off
+        self.assertEqual(len(beats), 9)
+        self.assertAlmostEqual(60 / m.period, 77.9, places=1)
+        self.assertAlmostEqual(60 / au.period, 77.9, places=1)
+        self.assertEqual(notes, [(60, 100), (62, 90), (65, 1)])
+        now = 8 * 24 * tick
+        self.assertTrue(m.running(now) and au.active(now) and not m.running(now + 2) and not au.active(now + 3))
+        # a note can fire a trigger
+        self.cmd(op="set", scene="uvfull")
+        self.assertTrue(self.cmd(op="trigger.put", trigger={"id": "pad", "note": 36, "quiet": 0, "do": "cue", "scene": "blitz", "secs": 1})["ok"])
+        self.ctl.note(40)
+        self.assertIsNone(self.ctl.engine.cue_req)
+        self.ctl.note(36)
+        self.assertEqual(self.ctl.engine.cue_req[0], "blitz")
+        self.assertFalse(self.cmd(op="trigger.put", trigger={"id": "bad", "note": 200, "do": "on"})["ok"])
+
+
 def bundle(files, version="9.9.9"):
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w:gz") as tf:
@@ -362,7 +732,7 @@ class FixtureTest(unittest.TestCase):
         P = profiles.Profile
         ok = {"id": "x/y", "name": "Y", "kind": "light", "channels": ["red", 7, "dimmer"]}
         self.assertEqual((P(ok).n, P(ok).base), (3, bytes([0, 7, 0])))
-        for bad in ({"channels": ["red", "red"]}, {"channels": ["pan"]}, {"channels": [0, 0]}, {"channels": []},
+        for bad in ({"channels": ["red", "red"]}, {"channels": ["zoom"]}, {"channels": [0, 0]}, {"channels": []},
                     {"channels": ["red", 256]}, {"channels": ["red", True]}, {"kind": "laser"}, {"id": "Bad Id"},
                     {"name": ""}, {"channels": ["strobe", "red"]}, {"kind": "fog"}, {"channels": ["x"] * 65}):
             with self.assertRaises(ValueError, msg=str(bad)):
@@ -428,10 +798,10 @@ class FixtureTest(unittest.TestCase):
     def test_custom_definitions(self):
         bar = {"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light",
                "channels": ["dimmer", "strobe", "red", "green", "blue"], "strobe": {"off": 0, "slow": 10, "fast": 250}}
-        self.assertFalse(self.cmd(op="type.put", type=dict(bar, channels=["tilt"]))["ok"])
+        self.assertFalse(self.cmd(op="type.put", type=dict(bar, channels=["gobo"]))["ok"])
         self.assertFalse(self.cmd(op="type.put", type=dict(bar, id=profiles.DEFAULT_LIGHT))["ok"])
         r = self.cmd(op="type.put", type=bar)
-        self.assertIn({"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light", "channels": 5, "custom": True}, r["types"])
+        self.assertIn({"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light", "channels": 5, "held": [], "aim": False, "custom": True}, r["types"])
         self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 6], types=["acme/bar/5ch"] * 2)["ok"])
         self.cmd(op="set", color=[0, 1, 0, 0, 0, 0], master=1.0, strobe=1.0)
         self.assertEqual(self.run_for(3)[5:10], bytes([255, 250, 0, 255, 0]))
@@ -485,8 +855,9 @@ class SceneDataTest(unittest.TestCase):
         files = sorted((ROOT / "library" / "scenes").glob("*.json"))
         self.assertGreater(len(files), 10)
         used = set()
-        for path in files:
-            d = scenedata.check(json.loads(path.read_text()))
+        for path in files + scenedata.BUILTIN:
+            d = path if isinstance(path, dict) else scenedata.check(json.loads(path.read_text()))
+            path = Path(d["id"])
             used |= {layer["pattern"] for layer in d["layers"]}
             for n in (1, 4, 9):
                 sc = scenedata.DataScene(n, random.Random(3), d)
@@ -499,7 +870,7 @@ class SceneDataTest(unittest.TestCase):
                         self.assertTrue(sh is None or SC.STROBE_SLOW <= sh <= SC.STROBE_FAST)
                         lit += sum(col)
                 self.assertGreater(lit, 1, path.name + " stays dark")
-        self.assertEqual(used, set(scenedata.PATTERNS))    # the library exercises every pattern
+        self.assertEqual(used | {"each"}, set(scenedata.PATTERNS))    # the library exercises every pattern (snapshots use "each")
 
     def test_a_scene_can_be_added_played_and_removed(self):
         tmp = tempfile.TemporaryDirectory()
@@ -702,7 +1073,7 @@ class HttpTest(unittest.TestCase):
             self.assertIn(b"<!doctype html>", r.read().lower())
         code, hello = self.post("/api/cmd", b'{"op":"hello","id":7}')
         self.assertEqual((code, hello["ok"], hello["id"]), (200, True, 7))
-        self.assertEqual(len(hello["scenes"]), len(SC.SCENES))
+        self.assertEqual(len(hello["scenes"]), len(SC.SCENES) + len(scenedata.BUILTIN))
         code, r = self.post("/api/cmd", b'{"op":"set","master":0.5}')
         self.assertTrue(r["ok"])
         with urllib.request.urlopen(self.url + "/api/state?rev=-1", timeout=5) as r:

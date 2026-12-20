@@ -8,7 +8,7 @@ A definition is plain data, so new fixtures can be added without new software:
 `channels` lists the fixture's channels in order. Each entry is a role, or a number
 (0..255) for a channel that should simply be held at that value.
 
-  light roles: red green blue white amber lime uv dimmer strobe
+  light roles: red green blue white amber lime uv dimmer strobe pan tilt
   fog roles:   fog (how hard the machine is told to pump)
 
 A light with a "strobe" channel also says how that channel works:
@@ -23,7 +23,7 @@ import re
 
 FORMAT = 1
 EMITTERS = ("red", "green", "blue", "white", "amber", "lime", "uv")
-LIGHT_ROLES = EMITTERS + ("dimmer", "strobe")
+LIGHT_ROLES = EMITTERS + ("dimmer", "strobe", "pan", "tilt")
 FOG_ROLES = ("fog",)
 MAX_CHANNELS = 64
 DEFAULT_LIGHT = "eliminator/mega-hex-l-par/17ch"
@@ -91,17 +91,21 @@ class Profile:
         self.where = seen
         self.base = bytes(c if isinstance(c, int) else 0 for c in chans)
         self.coloured = any(e in seen for e in EMITTERS)
+        self.held = [i for i, c in enumerate(chans) if not isinstance(c, str)]   # channels with no role: a light may set them itself
         self.data = {"id": pid, "name": self.name, "maker": self.maker, "kind": kind, "channels": list(chans)}
         if self.strobe:
             self.data["strobe"] = dict(zip(("off", "slow", "fast"), self.strobe))
 
     def summary(self):
-        return {"id": self.id, "name": self.name, "maker": self.maker, "kind": self.kind, "channels": self.n}
+        return {"id": self.id, "name": self.name, "maker": self.maker, "kind": self.kind, "channels": self.n,
+                "held": self.held, "aim": "pan" in self.where or "tilt" in self.where}
 
-    def light(self, col, rate, dim, now):
-        """Channel values for a six-colour mix, a strobe rate (None = steady) and a brightness."""
+    def light(self, col, rate, dim, now, pan=.5, tilt=.5, uv_ok=True):
+        """Channel values for a six-colour mix, a strobe rate (None = steady) and a brightness.
+        With uv_ok False the UV emitters stay dark, and UV is shown as the violet a light without
+        any would use."""
         r, g, b, lime, amber, uv = (min(max(c, 0.0), 1.0) for c in col)
-        has = self.where
+        has = self.where if uv_ok or "uv" not in self.where else {k: v for k, v in self.where.items() if k != "uv"}
         peak = max(r, g, b)        # a colour mixed from others should come out as bright as it was asked for
         if "lime" not in has:
             r, g, peak = r + .55 * lime, g + lime, max(peak, lime)
@@ -127,6 +131,10 @@ class Profile:
                 out[has[role]] = round(v * scale * 255)
         if "dimmer" in has:
             out[has["dimmer"]] = round(dim * 255)
+        if "pan" in has:
+            out[has["pan"]] = round(min(max(pan, 0.0), 1.0) * 255)
+        if "tilt" in has:
+            out[has["tilt"]] = round(min(max(tilt, 0.0), 1.0) * 255)
         if self.strobe:
             off, slow, fast = self.strobe
             out[has["strobe"]] = off if rate is None else round(slow + (fast - slow) * min(max(rate, 0.0), 1.0))

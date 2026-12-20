@@ -106,6 +106,45 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6p
 select.field { -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 14px; padding-right: 30px; text-overflow: ellipsis;
   background: #0f0f14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239494a0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center / 11px; }
 progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
+.row select.field { width: auto; margin: 0; }
+.live { display: flex; gap: 8px; margin-top: 6px; }
+.live .btn { flex: 1; margin: 0; padding: 10px 4px; font-size: 14px; touch-action: none; }
+.btn.hot { background: var(--bad); color: #fff; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pills .pill { flex: none; }
+.days .pill { padding: 7px 0; width: 38px; text-align: center; }
+.meter { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
+.meter .bars { flex: 1; display: grid; gap: 3px; }
+.meter .bars i { display: block; height: 5px; border-radius: 3px; background: var(--raised); position: relative; overflow: hidden; }
+.meter .bars i::after { content: ""; position: absolute; inset: 0; width: var(--v, 0%); background: var(--c, var(--accent)); border-radius: 3px; transition: width .15s linear; }
+.meter em { width: 12px; height: 12px; border-radius: 50%; background: var(--raised); flex: none; transition: background .25s; }
+.meter em.hit { background: var(--accent); transition: none; }
+.meter small { color: var(--dim); font-size: 12px; width: 62px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.scene { position: relative; cursor: pointer; }
+.scene .more { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border-radius: 50%; color: var(--dim); font-size: 20px; line-height: 1; }
+.step { border-top: 1px solid var(--line); padding: 10px 0; }
+.step:first-child { border-top: 0; }
+.line { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.line:first-child { margin-top: 0; }
+.line .field { margin: 0; padding: 9px; font-size: 14px; flex: 1; min-width: 0; }
+.line select.field { padding-right: 26px; }
+.line .n { width: 20px; color: var(--dim); font-size: 13px; flex: none; }
+.line .grow { flex: 1; font-size: 14px; color: var(--dim); }
+.icon { width: 38px; height: 38px; border-radius: 10px; background: var(--raised); flex: none; display: grid; place-items: center; font-size: 16px; }
+.layer .icon, .card .icon { background: #2c2c37; }
+.icon:disabled { opacity: .35; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.chip { width: 38px; height: 38px; border-radius: 10px; border: 2px solid rgba(255, 255, 255, .18); position: relative; overflow: hidden; flex: none; }
+.chip input { position: absolute; inset: -8px; width: 64px; height: 64px; opacity: 0; cursor: pointer; }
+.layer { background: var(--raised); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.layer .slide label, #sheet .slide label { width: 66px; }
+.layer input[type=range] { height: 34px; }
+.show { display: flex; align-items: center; gap: 10px; min-height: 58px; border-top: 1px solid var(--line); }
+.show:first-of-type { border-top: 0; }
+.show > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.show small { display: block; color: var(--dim); font-size: 12px; }
+.fx .lbl { flex: 1; text-align: left; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx .lbl small { display: block; width: auto; margin: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- tab bar */
 nav { flex: none; display: flex; background: rgba(18, 18, 23, .96); border-top: 1px solid var(--line); padding-bottom: var(--bottom); }
@@ -139,6 +178,28 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 #toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 84px); transform: translateX(-50%); z-index: 40; background: #33333d;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 86%; text-align: center; }
 #toast.show { opacity: 1; }
+
+/* ---- a computer or a tablet on its side: navigation down the left, the rig beside it, cards in columns */
+@media (min-width: 900px) {
+  body { max-width: none; display: grid; grid-template-columns: 86px minmax(300px, 360px) minmax(0, 1fr); grid-template-rows: 100%; }
+  nav { grid-column: 1; grid-row: 1; flex-direction: column; border-top: 0; border-right: 1px solid var(--line); padding: 16px 0; gap: 4px; }
+  nav button { flex: none; padding: 13px 0; }
+  #top { grid-column: 2; grid-row: 1; border-right: 1px solid var(--line); padding: 24px 22px; overflow-y: auto; }
+  #stage { gap: 18px; padding: 30px 0 22px; }
+  .par { width: 68px; height: 68px; }
+  .par b { font-size: 15px; }
+  main { grid-column: 3; grid-row: 1; min-height: 0; padding: 24px 28px 32px; }
+  .view.show { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+  .view .card { margin-top: 0; }
+  #scene-groups, #show-list { display: contents; }
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide .scenes { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  main > .card { margin: 0 0 14px; max-width: 560px; }
+  #shade { align-items: center; }
+  #sheet { border-radius: 20px; max-width: 640px; max-height: 90%; }
+  #toast { bottom: 30px; }
+  .btn:hover:not(:disabled), .scene:hover, .pill:hover, .icon:hover:not(:disabled), nav button:hover, .swatches button:hover { filter: brightness(1.15); }
+}
 </style>
 </head>
 <body>
@@ -154,6 +215,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
   </div>
   <div id="stage"></div>
   <div class="slide"><label>Brightness</label><input id="master" type="range" min="0" max="100" step="1"><output id="master-out"></output></div>
+  <div class="live" id="live" style="display:none"><button class="btn" id="lv-black">Blackout</button><button class="btn" id="lv-flash">Flash</button><button class="btn" id="lv-hit">Hit</button></div>
 </div>
 
 <main>
@@ -172,21 +234,56 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
     <div class="card">
       <div class="targets"><span id="target-text">All lights</span><button class="pill" id="all" style="margin-left:auto">Select all</button></div>
       <p class="hint">Tap the lights above to colour them individually.</p>
+      <div class="pills" id="zone-pills" style="margin-top:10px"></div>
     </div>
     <div class="card"><h2>Colours</h2><div class="swatches" id="swatches"></div></div>
     <div class="card"><h2>Mix</h2><div id="mix"></div></div>
     <div class="card"><h2>Strobe</h2>
       <div class="slide"><label>Rate</label><input id="strobe" type="range" min="0" max="100" step="1"><output id="strobe-out"></output></div>
     </div>
+    <div class="card" id="snap-card" style="display:none"><h2>Keep this look</h2>
+      <p class="hint" style="margin-top:0">Saves the colour of every light as a scene under My scenes, to use again or put in a show.</p>
+      <button class="btn" id="snap">Save as a scene…</button>
+    </div>
   </section>
 
   <section class="view" id="v-scenes">
-    <div class="card">
+    <div class="card"><h2>Playing</h2>
+      <div class="slide" id="level-row" style="display:none"><label>Scene</label><input id="scene-level" type="range" min="0" max="100" step="1" style="--track:linear-gradient(90deg,#26262e,#fff3d6)"><output id="scene-level-out"></output></div>
       <div class="slide"><label>Energy</label><input id="speed" type="range" min="0" max="100" step="1"><output id="speed-out"></output></div>
-      <div class="row" style="border-top:0"><span>Shuffle scenes in this group</span><button class="switch" id="shuffle" aria-label="Shuffle"></button></div>
-      <div class="row" id="music-row" style="display:none"><span>Follow the music</span><button class="switch" id="music" aria-label="Follow the music"></button></div>
+      <p class="hint" id="level-hint" style="display:none;margin:0 0 6px">Scene sets how bright this one scene is, and is remembered for it. Brightness, by the lights, dims everything.</p>
+      <div class="pills" id="zone-row" style="display:none;margin:4px 0 10px"></div>
+      <div class="row"><span>Shuffle scenes in this group</span><button class="switch" id="shuffle" aria-label="Shuffle"></button></div>
+      <div class="row" id="favs-row" style="display:none"><span>Shuffle among favourites instead</span><button class="switch" id="shuffle-favs" aria-label="Shuffle among favourites"></button></div>
+      <div class="row" id="dwell-row" style="display:none"><span>Change every</span><select class="field" id="dwell">
+        <option value="0">Automatic</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">Minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
+      <div class="row" id="fade-row" style="display:none"><span>Change of scene</span><select class="field" id="fade">
+        <option value="0">Cut</option><option value="0.5">Quick fade</option><option value="1.2">Fade</option><option value="3">Slow fade (3 s)</option><option value="6">Very slow (6 s)</option><option value="10">Glacial (10 s)</option></select></div>
+    </div>
+    <div class="card" id="pal-card" style="display:none"><h2>Colours</h2>
+      <div class="pills" id="pal-pills"></div>
+      <div class="chips" id="pal-chips"></div>
+      <p class="hint">Plays every scene in these colours instead of its own.</p>
+    </div>
+    <div class="card" id="music-card" style="display:none"><h2>Music</h2>
+      <div class="row"><span>Follow the music</span><button class="switch" id="music" aria-label="Follow the music"></button></div>
+      <p class="hint" id="midi-line" style="display:none;margin:0 0 8px"></p>
+      <div class="slide" id="depth-row" style="display:none"><label>Pulse</label><input id="music-depth" type="range" min="0" max="100" step="1"><output id="music-depth-out"></output></div>
+      <div class="meter" id="meter" style="display:none"><em></em><div class="bars"><i></i><i style="--c:#ff453a"></i><i style="--c:#30d158"></i><i style="--c:#0a84ff"></i></div><small id="bpm"></small></div>
+      <div class="row" id="mics-row" style="display:none"><span>Listen to</span><select class="field" id="mics"></select></div>
+      <div class="slide" id="gain-row" style="display:none"><label>Mic gain</label><input id="mic-gain" type="range" min="0" max="100" step="1"><output id="mic-gain-out"></output></div>
+      <div class="btns" id="tap-row" style="display:none"><button class="btn" id="tap">Tap the beat</button><button class="btn" id="tap-stop" style="display:none">Back to listening</button></div>
+      <p class="hint">Scenes with a beat change on the beat, and the brightness pulses with it. The bars show what the microphone hears: overall, bass, mids, highs. With no music it shows the input level in dB: if that stays under about −45 while music plays, move the microphone closer or turn its gain up.</p>
     </div>
     <div id="scene-groups"></div>
+  </section>
+
+  <section class="view" id="v-shows">
+    <div class="card" id="show-now" style="display:none"><h2>Now playing</h2>
+      <div class="show" style="border-top:0"><span><b id="show-title"></b><small id="show-step"></small></span><small id="show-left" style="font-size:20px;color:var(--text);font-variant-numeric:tabular-nums"></small></div>
+      <div class="btns"><button class="btn" id="show-prev">Previous</button><button class="btn" id="show-next">Next</button><button class="btn danger" id="show-stop">Stop</button></div>
+    </div>
+    <div id="show-list"></div>
   </section>
 
   <section class="view" id="v-setup">
@@ -202,14 +299,18 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
     </div>
     <div class="card"><h2>Lights and fog</h2>
       <div id="fx"></div>
-      <p class="hint">Pick each fixture's type, and give it the start address set in its own menu. Every fixture needs its own block of channels.</p>
+      <p class="hint">Pick each fixture's type, and give it the start address set in its own menu. Every fixture needs its own block of channels.<span id="fx-hint" style="display:none"> Tap a light's name to rename it, trim its brightness, keep it out of scenes, or move it: scenes run across the lights in this order.</span></p>
       <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-del">Remove last light</button></div>
       <button class="btn" id="fog-add">Add fog machine</button>
-      <button class="btn primary" id="fx-save" disabled>Save addresses</button>
+      <button class="btn primary" id="fx-save" disabled>Save lights</button>
     </div>
     <div class="card"><h2>Name</h2>
       <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
       <button class="btn" id="name-save">Rename</button>
+    </div>
+    <div class="card" id="safe-card" style="display:none"><h2>Safety</h2>
+      <div class="row"><span>Never use UV</span><button class="switch" id="no-uv" aria-label="Never use UV"></button></div>
+      <p class="hint">Keeps every light's UV emitters dark, whatever a scene, a colour or a show asks for. Where UV was wanted you get violet from the other colours instead.</p>
     </div>
     <div class="card"><h2>Security</h2>
       <div class="row"><span>PIN lock</span><span class="val" id="s-pin"></span></div>
@@ -231,6 +332,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 <nav>
   <button data-view="color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.4" fill="currentColor"/><circle cx="7.8" cy="13.5" r="1.4" fill="currentColor"/><circle cx="16.2" cy="13.5" r="1.4" fill="currentColor"/></svg>Colour<em></em></button>
   <button data-view="scenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9L17 19l-5-3.1L7 19l1.4-5.8L4 9.3l5.8-.7z"/></svg>Scenes<em></em></button>
+  <button data-view="shows" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14.5v5l4-2.5z" fill="currentColor"/></svg>Shows<em></em></button>
   <button data-view="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>Setup</button>
 </nav>
 
@@ -265,6 +367,20 @@ let fxDraft = null;      // edited addresses, while unsaved
 let upd = null;          // update progress from the app
 let token = '';          // proof to the controller that this page knows the PIN (web only)
 let lock = null;         // PIN prompt on screen: {name, msg, busy, resolve, reject}
+let PLAN = { schedule: [], triggers: [], clock: null, today: {} };   // things that happen by themselves
+let zoneSel = '';        // scenes view: the group of lights a picked scene goes to ('' = everything)
+let showHidden = false;
+const zonesOf = st => [...new Set((st.lights || []).map(l => l.zone).filter(Boolean))];
+const refresh = () => send({ op: 'get' }).then(r => applyState(r.state));
+const act = body => send(body).then(refresh).catch(fail);
+const takePlan = r => { if (r.shows) SHOWS = r.shows; if (r.schedule) PLAN = { schedule: r.schedule, triggers: r.triggers || [], clock: r.clock || null, today: r.today || {} }; };
+let SHOWS = [], showsRev = null;   // the controller's shows, and the revision of the list we hold
+const has = f => !!(INFO && (INFO.features || []).includes(f));   // what this controller can do beyond the basics
+const BLANK = () => ({ name: '', level: 1, scenes: 'join', zone: '', pan: .5, tilt: .5, extra: {} });
+const lightName = i => (S.lights[i] && S.lights[i].name) || 'Light ' + (i + 1);
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const rnd = () => Math.random().toString(36).slice(2, 8);
+const option = (v, label, cur) => h('option', { value: v, selected: String(v) === String(cur) }, label);
 
 // ---------------------------------------------------------------- helpers
 function h(tag, attrs, ...kids) {
@@ -279,6 +395,7 @@ function h(tag, attrs, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
   return e;
 }
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));   // like replaceChildren, minus the falses
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pct = v => Math.round(v * 100);
 function rgbOf(c) {   // rough screen colour of a red/green/blue/lime/amber/uv mix
@@ -413,7 +530,8 @@ async function unlock(r) {
 // It answers the same commands, and plays back scenes recorded from the real controller code.
 let demo = null;
 function startDemo() {
-  demo = { hello: JSON.parse(JSON.stringify(DEMO.hello)), t0: Date.now(), fogUntil: 0 };
+  demo = { hello: JSON.parse(JSON.stringify(DEMO.hello)), t0: Date.now(), fogUntil: 0, levels: {}, defs: {}, stepUntil: 0 };
+  demo.hello.shows = demo.hello.shows || [];
   $('#demo-card').style.display = '';
   setLink('connected', 'Demo');
   hello().catch(fail);
@@ -430,24 +548,56 @@ function demoReply(b) {
   const H = demo.hello, st = H.state, ok = extra => Object.assign({ ok: true }, extra), no = err => ({ ok: false, err });
   const changed = () => { st.rev++; };
   switch (b.op) {
-    case 'hello': return ok(Object.assign({}, H, { state: st }));
-    case 'get': return ok({ state: st });
+    case 'hello': return ok(Object.assign({}, H, { state: JSON.parse(JSON.stringify(st)) }));
+    case 'get': return ok({ state: JSON.parse(JSON.stringify(st)) });
     case 'set':
-      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues']) if (k in b) st[k] = b[k];
-      if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); }
+      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv',
+        'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place']) if (k in b) st[k] = b[k];
+      if (b.zone_scene) { st.zones = Object.assign({}, st.zones); if (b.zone_scene.scene) st.zones[b.zone_scene.zone] = b.zone_scene.scene; else delete st.zones[b.zone_scene.zone]; }
+      if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); st.scene_level = b.scene in demo.levels ? demo.levels[b.scene] : 1; }
+      if ('scene_level' in b) st.scene_level = demo.levels[st.scene] = b.scene_level;
       if ('colors' in b) { st.colors = b.colors; st.mode = 'color'; }
+      if ('scene' in b || 'colors' in b || 'mode' in b) { st.show = ''; st.show_step = -1; }
       if ('strobe' in b && !('mode' in b)) st.mode = 'color';
       if ('mode' in b) st.mode = b.mode;
       changed();
       return ok();
-    case 'preview': return ok({ px: demoPixels(), fog: Date.now() < demo.fogUntil });
+    case 'preview': {
+      const t = Date.now() / 1000, beat = Math.floor(t * 2), k = Math.exp(-(t * 2 - beat) * 3), out = { px: demoPixels(), fog: Date.now() < demo.fogUntil };
+      if (st.mic === 'ok') Object.assign(out, { mic: [40 + 50 * k, 100 * k, 35 + 25 * Math.sin(t * 1.7), 30 + 30 * Math.sin(t * 5.1)].map(Math.round), beat, bpm: 120 });
+      const playing = st.show && H.shows.find(x => x.id === st.show);
+      if (playing) {
+        let left = (demo.stepUntil - Date.now()) / 1000;
+        if (left <= 0 || st.show_step < 0) demoStep(playing, st.show_step + 1), left = playing.steps[st.show_step].secs;
+        out.left = Math.round(left);
+      }
+      return ok(out);
+    }
+    case 'show.list': return ok({ shows: H.shows, schedule: H.schedule || [], triggers: H.triggers || [], clock: new Date().toLocaleString('en', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ''), today: {} });
+    case 'live': if ('blackout' in b) st.blackout = b.blackout; if ('tap' in b) st.tapping = !!b.tap; if ('flash' in b) demo.flashUntil = Date.now() + 1000 * b.flash; changed(); return ok();
+    case 'cue': return ok();
+    case 'light.set': return ok();
+    case 'schedule.put': H.schedule = (H.schedule || []).filter(x => x.id !== b.entry.id).concat([b.entry]); st.shows_rev++; changed(); return demoReply({ op: 'show.list' });
+    case 'schedule.remove': H.schedule = (H.schedule || []).filter(x => x.id !== b.id); st.shows_rev++; changed(); return demoReply({ op: 'show.list' });
+    case 'trigger.put': H.triggers = (H.triggers || []).filter(x => x.id !== b.trigger.id).concat([b.trigger]); st.shows_rev++; changed(); return demoReply({ op: 'show.list' });
+    case 'trigger.remove': H.triggers = (H.triggers || []).filter(x => x.id !== b.id); st.shows_rev++; changed(); return demoReply({ op: 'show.list' });
+    case 'trigger.test': return ok();
+    case 'show.put': H.shows = H.shows.filter(x => x.id !== b.show.id).concat([b.show]); st.shows_rev++; changed(); return ok({ shows: H.shows });
+    case 'show.remove': H.shows = H.shows.filter(x => x.id !== b.id); if (st.show === b.id) { st.show = ''; st.show_step = -1; } st.shows_rev++; changed(); return ok({ shows: H.shows });
+    case 'show.play': st.show = b.id; st.on = true; demoStep(H.shows.find(x => x.id === b.id), b.step || 0); return ok();
+    case 'show.stop': st.show = ''; st.show_step = -1; changed(); return ok();
+    case 'show.go': { const p = H.shows.find(x => x.id === st.show); if (!p) return no('no show is playing');
+      demoStep(p, b.to === 'next' ? st.show_step + 1 : b.to === 'prev' ? st.show_step - 1 : b.to); return ok(); }
+    case 'scene.get': { const def = demo.defs[b.id] || SCENELIB.find(x => x.id === b.id); return def ? ok({ scene: JSON.parse(JSON.stringify(def)) }) : no('unknown scene'); }
     case 'identify': return ok();
     case 'fixtures.set':
       st.fixtures = b.addrs.slice();
       st.profiles = (b.types || st.profiles).slice(0, st.fixtures.length);
       while (st.profiles.length < st.fixtures.length) st.profiles.push(st.profiles[st.profiles.length - 1]);
       st.fog = (b.fog || st.fog).map(f => Object.assign({}, f));
-      st.colors = st.fixtures.map((_, i) => st.colors[i] || st.colors[st.colors.length - 1]);
+      { const order = b.order || st.fixtures.map((_, i) => i), was = st.colors;
+        st.lights = b.lights || order.map(i => (st.lights || [])[i] || BLANK());
+        st.colors = order.map(i => was[i] || was[was.length - 1]); }
       changed();
       return ok();
     case 'name.set': st.name = String(b.name || '').trim().slice(0, 20) || st.name; changed(); return ok();
@@ -459,7 +609,8 @@ function demoReply(b) {
     }
     case 'scene.put': {
       const d = b.scene, key = LIBKEY + d.id;
-      if (!H.scenes.some(s => s.key === key)) H.scenes.push({ key, name: d.name, group: d.group, desc: d.desc, shuffle: true, custom: true });
+      demo.defs[d.id] = d;
+      H.scenes = H.scenes.filter(s => s.key !== key).concat([{ key, name: d.name, group: d.group, desc: d.desc, shuffle: true, custom: true }]);
       return ok({ scenes: H.scenes });
     }
     case 'scene.remove':
@@ -475,14 +626,28 @@ function demoReply(b) {
     default: return no('Not available in the demo');
   }
 }
+function demoStep(playing, to) {   // move the pretend show to a step
+  const st = demo.hello.state, n = playing.steps.length;
+  st.show_step = ((to % n) + n) % n;
+  const step = playing.steps[st.show_step];
+  demo.stepUntil = Date.now() + 1000 * step.secs;
+  st.scene = step.scene; st.mode = 'scene'; st.scene_level = step.level === null ? (step.scene in demo.levels ? demo.levels[step.scene] : 1) : step.level;
+  demo.t0 = Date.now();
+  st.rev++;
+}
 function demoPixels() {
-  const st = demo.hello.state, level = st.on ? st.master : 0;
-  if (st.mode !== 'scene') return st.colors.map(c => rgbOf(c).map(v => Math.round(255 * v * level)).concat(st.strobe > 0 ? 1 : 0));
+  const st = demo.hello.state, trim = i => ((st.lights || [])[i] || BLANK()).level, level = st.on && !st.blackout ? st.master : 0;
+  if (Date.now() < (demo.flashUntil || 0)) return st.fixtures.map(() => [255, 255, 255, 0]);
+  const still = (c, i) => rgbOf(c).map(v => Math.round(255 * v * level * trim(i)));
+  if (st.mode !== 'scene') return st.colors.map((c, i) => still(c, i).concat(st.strobe > 0 ? 1 : 0));
   const rec = DEMO.frames[st.scene] || DEMO.frames[demo.hello.scenes[0].key], per = DEMO.lights * 6, count = rec.length / per;
   const at = Math.floor((Date.now() - demo.t0) / 1000 * DEMO.fps * (.4 + 1.2 * st.speed)) % count;
+  const own = st.scene_level === undefined ? 1 : st.scene_level;
   return st.fixtures.map((_, i) => {
-    const o = at * per + (i % DEMO.lights) * 6;
-    return [0, 2, 4].map(k => Math.round(parseInt(rec.substr(o + k, 2), 16) * level)).concat(0);
+    const role = ((st.lights || [])[i] || BLANK()).scenes, o = at * per + (i % DEMO.lights) * 6;
+    if (role === 'off') return [0, 0, 0, 0];
+    if (role === 'hold') return still(st.colors[i], i).concat(0);
+    return [0, 2, 4].map(k => Math.round(parseInt(rec.substr(o + k, 2), 16) * level * own * trim(i))).concat(0);
   });
 }
 $('#demo-exit').addEventListener('click', stopDemo);
@@ -493,7 +658,11 @@ let seq = 0, misses = 0;   // misses: commands in a row that got no reply
 const updating = () => !!upd && (upd.phase === 'sending' || upd.phase === 'installing');
 const cid = Math.random().toString(36).slice(2, 6);
 function raw(body, timeout) {
-  if (demo) return Promise.resolve(demoReply(body));
+  if (demo) {   // the pretend controller answers at once, and tells the page when its state moved
+    const st = demo.hello.state, rev = st.rev, out = demoReply(body);
+    if (st.rev !== rev) setTimeout(() => demo && applyState(JSON.parse(JSON.stringify(demo.hello.state))), 0);
+    return Promise.resolve(out);
+  }
   if (NATIVE) {
     return new Promise((res, rej) => {
       if (link !== 'connected') return rej(new Error('Not connected'));
@@ -559,6 +728,11 @@ function applyState(st) {
   }
   S = st;
   S.profiles = S.profiles || []; S.fog = S.fog || [];   // absent on controllers older than 1.2
+  S.lights = S.fixtures.map((_, i) => (S.lights || [])[i] || BLANK());   // absent before 1.4
+  if (has('shows') && S.shows_rev !== showsRev) {        // someone changed the shows: fetch them
+    showsRev = S.shows_rev;
+    send({ op: 'show.list' }).then(r => { takePlan(r); render(); }, () => { showsRev = null; });
+  }
   if (S.colors.length !== S.fixtures.length) S.colors = S.fixtures.map((_, i) => S.colors[i] || [0, 0, 0, 0, 0, 0]);
   if (sel.size && [...sel].some(i => i >= S.fixtures.length)) sel = new Set();
   render();
@@ -571,6 +745,11 @@ async function hello() {
     let r = await send({ op: 'hello' });
     if (r.locked) r = await unlock(r);
     INFO = r;
+    SHOWS = r.shows || [];
+    PLAN = { schedule: r.schedule || [], triggers: r.triggers || [], clock: null, today: {} };
+    showsRev = null;         // fetch the list once more: it comes with the controller's clock
+    if (has('plan') && r.state && !r.state.tz) { try { send({ op: 'set', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).catch(() => {}); } catch (e) { /* no zone */ } }
+    if (!NATIVE && !demo) loadLibraries();
     buildScenes();
     applyState(r.state);
   } finally { greeting = false; }
@@ -648,6 +827,8 @@ setInterval(async () => {
   try {
     const r = await send({ op: 'preview' }, 2500);
     paintStage(r.px);
+    paintMeter(r);
+    if ('left' in r) $('#show-left').textContent = clock(r.left);
     fogging = !!r.fog;
     $('#fog-now').textContent = fogging ? 'Fogging… tap to stop' : 'Fog now';
   } catch (e) { /* next tick */ }
@@ -713,6 +894,28 @@ function paintStage(px) {
   }
 }
 
+// In a browser, the libraries the app would bring come from the controller itself.
+let librariesLoaded = false;
+async function loadLibraries() {
+  if (librariesLoaded) return;
+  librariesLoaded = true;
+  for (const [file, key, give] of [['library.json', 'fixtures', 'dmxpiLibrary'], ['scenes.json', 'scenes', 'dmxpiScenes']]) {
+    try {
+      const r = await fetch('/' + file);
+      if (r.ok) window[give]({ [key]: JSON.parse((await r.json()).body)[key] });
+    } catch (e) { /* an older controller has none */ }
+  }
+}
+let lastBeat = null;
+function paintMeter(r) {
+  if (!r.mic) return;
+  const bars = $('#meter .bars').children;
+  r.mic.forEach((v, i) => bars[i] && bars[i].style.setProperty('--v', v + '%'));
+  $('#meter em').classList.toggle('hit', lastBeat !== null && r.beat !== lastBeat);
+  lastBeat = r.beat;
+  $('#bpm').textContent = r.bpm ? r.bpm + (r.src && r.src !== 'mic' ? ' ' + r.src : ' bpm') : 'db' in r ? r.db + ' dB' : 'quiet';
+}
+
 function render() {
   if (!S) return;
   document.body.classList.toggle('off', !S.on);
@@ -721,7 +924,8 @@ function render() {
   const st = $('#status');
   const dmxOk = S.dmx === 'ok';
   st.className = dmxOk ? 'ok' : 'bad';
-  st.lastElementChild.textContent = dmxOk ? (S.on ? (S.mode === 'scene' ? sceneName(S.scene) : 'Colour') : 'Off')
+  const playing = S.show && SHOWS.find(x => x.id === S.show);
+  st.lastElementChild.textContent = dmxOk ? (S.on ? (S.mode === 'scene' ? (playing ? playing.name + ': ' : '') + sceneName(S.scene) : 'Colour') : 'Off')
     : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
   $('#power').classList.toggle('on', S.on);
   slider('master', pct(S.master), pct(S.master) + '%');
@@ -736,28 +940,71 @@ function render() {
   if (stage.children.length !== n) {
     stage.replaceChildren(...S.fixtures.map((_, i) => h('button', { class: 'par', onclick: () => togglePar(i) }, h('b', null, String(i + 1)))));
   }
-  [...stage.children].forEach((p, i) => p.classList.toggle('sel', view === 'color' && sel.has(i)));
+  [...stage.children].forEach((p, i) => { p.classList.toggle('sel', view === 'color' && sel.has(i)); p.title = lightName(i); });
 
   // colour view
   const first = sel.size ? Math.min(...sel) : 0;
   const cur = S.colors[first] || [0, 0, 0, 0, 0, 0];
   CHANNELS.forEach((_, k) => slider('ch' + k, pct(cur[k]), pct(cur[k]) + '%'));
   slider('strobe', pct(S.strobe), S.strobe > 0 ? pct(S.strobe) + '%' : 'Off');
-  $('#target-text').textContent = sel.size ? 'Light ' + [...sel].sort((a, b) => a - b).map(i => i + 1).join(', ') : 'All lights';
+  const picked = [...sel].sort((a, b) => a - b);
+  $('#target-text').textContent = !sel.size ? 'All lights' : picked.some(i => S.lights[i].name) ? picked.map(lightName).join(', ') : 'Light ' + picked.map(i => i + 1).join(', ');
   $('#all').classList.toggle('on', !sel.size);
 
   // scenes view
   slider('speed', pct(S.speed), pct(S.speed) + '%');
   $('#shuffle').classList.toggle('on', S.shuffle);
-  $('#music-row').style.display = S.mic === 'ok' ? '' : 'none';
+  $('#music-card').style.display = S.mic === 'ok' || has('tap') ? '' : 'none';
+  $('#live').style.display = has('live') ? '' : 'none';
+  $('#lv-black').classList.toggle('hot', !!S.blackout);
+  $('#snap-card').style.display = has('editor') ? '' : 'none';
+  const zones = has('groups') ? zonesOf(S) : [];
+  if (zoneSel && !zones.includes(zoneSel)) zoneSel = '';
+  $('#zone-pills').replaceChildren(...zones.map(z => h('button', { class: 'pill', onclick: () => { sel = new Set(S.lights.map((l, i) => l.zone === z ? i : -1).filter(i => i >= 0)); render(); } }, z)));
+  $('#zone-row').style.display = zones.length ? '' : 'none';
+  fill($('#zone-row'), h('button', { class: 'pill' + (zoneSel ? '' : ' on'), onclick: () => { zoneSel = ''; render(); } }, 'Everything'),
+    ...zones.map(z => h('button', { class: 'pill' + (zoneSel === z ? ' on' : ''), onclick: () => { zoneSel = z; render(); } }, z + ((S.zones || {})[z] ? ': ' + sceneName(S.zones[z]) : ''))),
+    zoneSel && (S.zones || {})[zoneSel] && h('button', { class: 'pill', onclick: () => act({ op: 'set', zone_scene: { zone: zoneSel, scene: '' } }) }, '✕ Same as the rest'));
+  $('#favs-row').style.display = has('favs') && (S.favs || []).length && S.shuffle ? '' : 'none';
+  $('#shuffle-favs').classList.toggle('on', !!S.shuffle_favs);
+  drawPalette();
+  const mics = S.mics || [], micSel = $('#mics');
+  $('#mics-row').style.display = mics.length > 1 ? '' : 'none';
+  if (document.activeElement !== micSel && micSel.dataset.sig !== mics.join('|') + '>' + S.mic_name) {
+    micSel.dataset.sig = mics.join('|') + '>' + S.mic_name;
+    micSel.replaceChildren(...mics.map(name => option(name, name, S.mic_name)));
+  }
+  $('#gain-row').style.display = S.mic_gain != null ? '' : 'none';
+  if (S.mic_gain != null) slider('mic-gain', S.mic_gain, S.mic_gain + '%');
+  $('#tap-row').style.display = has('tap') ? '' : 'none';
+  $('#tap-stop').style.display = S.tapping ? '' : 'none';
+  const midi = $('#midi-line');
+  midi.style.display = S.midi && S.midi !== 'none' ? '' : 'none';
+  midi.textContent = S.midi === 'clock' ? 'The beat is coming from the MIDI clock on ' + S.midi_name + '.' : 'MIDI input: ' + S.midi_name + '. No clock is running on it; when one is, it sets the beat.';
+  const lookSig = JSON.stringify([S.favs, S.hidden, showHidden, S.mic === 'ok']);
+  if (INFO && lookSig !== scenesDrawn) { scenesDrawn = lookSig; buildScenes(); return; }
   $('#music').classList.toggle('on', !!S.music);
-  for (const el of document.querySelectorAll('.scene')) el.classList.toggle('on', S.mode === 'scene' && el.dataset.key === S.scene);
+  const lv = S.scene_level === undefined ? 1 : S.scene_level;
+  $('#level-row').style.display = $('#level-hint').style.display = has('levels') && S.mode === 'scene' ? '' : 'none';
+  slider('scene-level', pct(lv), pct(lv) + '%');
+  $('#dwell-row').style.display = has('shows') && S.shuffle ? '' : 'none';
+  $('#fade-row').style.display = has('shows') ? '' : 'none';
+  for (const k of ['dwell', 'fade']) { const el = $('#' + k); if (document.activeElement !== el && S[k] !== undefined) el.value = String(S[k]); }
+  $('#depth-row').style.display = has('meter') && S.music ? '' : 'none';
+  $('#meter').style.display = has('meter') ? '' : 'none';
+  if (S.music_depth !== undefined) slider('music-depth', pct(S.music_depth), pct(S.music_depth) + '%');
+  const lit = zoneSel && (S.zones || {})[zoneSel] || S.scene;
+  for (const el of document.querySelectorAll('.scene')) el.classList.toggle('on', S.mode === 'scene' && el.dataset.key === lit);
 
+  if (view === 'shows' && !has('shows')) return show('color');
   for (const b of document.querySelectorAll('nav button')) {
     b.classList.toggle('on', b.dataset.view === view);
-    b.classList.toggle('live', S.on && ((b.dataset.view === 'color' && S.mode === 'color') || (b.dataset.view === 'scenes' && S.mode === 'scene')));
+    if (b.dataset.view === 'shows') b.style.display = has('shows') ? '' : 'none';
+    b.classList.toggle('live', S.on && ((b.dataset.view === 'color' && S.mode === 'color') || (b.dataset.view === 'scenes' && S.mode === 'scene' && !S.show)
+      || (b.dataset.view === 'shows' && S.mode === 'scene' && !!S.show)));
     if (b.dataset.view === 'setup') b.classList.toggle('dot', updateAvailable() || !dmxOk);
   }
+  renderShows();
   renderSetup();
 }
 const sceneName = key => ((INFO && INFO.scenes.find(s => s.key === key)) || { name: key }).name;
@@ -769,14 +1016,64 @@ const LIBKEY = 'lib.';
 function buildScenes() {
   const extra = INFO.scenes.filter(s => s.custom).length;
   const canAdd = INFO.scene_format && SCENELIB.length;
-  $('#scene-groups').replaceChildren(...INFO.groups.map(g => h('div', { class: 'card' }, h('h2', null, g.name),
-    h('div', { class: 'scenes' }, INFO.scenes.filter(s => s.group === g.key).map(s =>
-      h('button', { class: 'scene', 'data-key': s.key, onclick: () => set({ scene: s.key, mode: 'scene', on: true }) },
-        h('strong', null, s.name), h('small', null, s.desc)))))),
+  const edit = has('editor');
+  const pick = key => {
+    if (zoneSel) return act({ op: 'set', zone_scene: { zone: zoneSel, scene: key }, on: true });
+    const p = { scene: key, mode: 'scene', on: true }; if (S.show) { S.show = ''; S.show_step = -1; } set(p);
+  };
+  const favs = (S && S.favs) || [], hidden = (S && S.hidden) || [], menus = has('favs');
+  const shown = INFO.scenes.filter(s => showHidden || !hidden.includes(s.key));
+  const groups = (favs.length ? [{ key: '*', name: 'Favourites' }] : []).concat(INFO.groups);
+  fill($('#scene-groups'), ...groups.map(g => {
+    const list = g.key === '*' ? shown.filter(s => favs.includes(s.key)) : shown.filter(s => s.group === g.key), mine = g.key === 'mine';
+    if (!list.length && !(mine && edit)) return null;
+    return h('div', { class: 'card wide' }, h('h2', null, g.name),
+      g.key === 'music' && S && S.mic !== 'ok' && h('p', { class: 'hint', style: 'margin:0 0 10px' }, 'These follow a USB microphone. Without one they just idle.'),
+      h('div', { class: 'scenes' }, list.map(s =>
+        h('div', { class: 'scene', role: 'button', 'data-key': s.key, onclick: () => pick(s.key) },
+          h('strong', null, s.name), h('small', null, s.desc),
+          (menus || edit && s.custom) && h('button', { class: 'more', 'aria-label': 'More about ' + s.name, onclick: e => { e.stopPropagation(); menus ? sceneMenu(s) : editScene(s.key.slice(LIBKEY.length)); } }, '\u22ef')))),
+      mine && h('p', { class: 'hint', style: list.length ? '' : 'margin-top:0' }, 'Build a scene from layers of colour and movement. Tap \u22ef on one to change it.'),
+      mine && h('button', { class: 'btn', onclick: () => sceneEditor(null) }, 'New scene\u2026'));
+  }).filter(Boolean),
+    hidden.length && h('div', { class: 'card' }, h('button', { class: 'btn', style: 'margin-top:0', onclick: () => { showHidden = !showHidden; render(); } },
+      showHidden ? 'Put hidden scenes away' : 'Show hidden scenes (' + hidden.length + ')')),
     (canAdd || extra) && h('div', { class: 'card' }, h('h2', null, 'More scenes'),
       h('p', { class: 'hint', style: 'margin-top:0' }, canAdd ? 'Add scenes from the library to this controller.' : 'Extra scenes stored on this controller.'),
       h('button', { class: 'btn', onclick: sceneSheet }, canAdd ? 'Browse the scene library…' : 'Manage extra scenes…')));
   render();
+}
+let scenesDrawn = '';
+function sceneMenu(s) {
+  const favs = S.favs || [], hidden = S.hidden || [], fav = favs.includes(s.key), hid = hidden.includes(s.key);
+  const flip = (list, k, on) => on ? list.filter(x => x !== k) : list.concat([k]);
+  openSheet(h('h3', null, s.name), h('p', null, s.desc),
+    h('button', { class: 'btn', onclick: () => { closeSheet(); set({ favs: flip(favs, s.key, fav) }); } }, fav ? 'Remove from favourites' : 'Add to favourites'),
+    h('button', { class: 'btn', onclick: () => { closeSheet(); set({ hidden: flip(hidden, s.key, hid) }); } }, hid ? 'Stop hiding it' : 'Hide this scene'),
+    has('live') && h('button', { class: 'btn', onclick: () => { closeSheet(); send({ op: 'cue', scene: s.key, secs: 5 }).catch(fail); } }, 'Play it for 5 seconds, then carry on'),
+    has('editor') && s.custom && h('button', { class: 'btn', onclick: () => editScene(s.key.slice(LIBKEY.length)) }, 'Edit…'),
+    h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
+}
+const PALETTES = [['Halloween', ['#ff5a00', '#7a00ff', '#00ff40']], ['Christmas', ['#ff0000', '#00c020', '#ffffff']], ['Ice', ['#00c8ff', '#0030ff', '#ffffff']],
+  ['Fire', ['#ff1e00', '#ff8a00', '#ffd000']], ['Love', ['#ff0040', '#ff60a0', '#a000ff']], ['Forest', ['#00a030', '#a0ff00', '#ffb000']]];
+let palDrawn = '';
+function drawPalette() {
+  $('#pal-card').style.display = has('palette') ? '' : 'none';
+  const pal = S.palette || [], sig = JSON.stringify(pal);
+  if (!has('palette') || sig === palDrawn) return;
+  palDrawn = sig;
+  const same = list => JSON.stringify(list.map(c => hexOf(c))) === JSON.stringify(pal.map(c => hexOf(c)));
+  fill($('#pal-pills'), h('button', { class: 'pill' + (pal.length ? '' : ' on'), onclick: () => set({ palette: [] }) }, 'Scene’s own'),
+    ...PALETTES.map(([name, list]) => h('button', { class: 'pill' + (same(list) ? ' on' : ''), onclick: () => set({ palette: list }) }, name)),
+    !pal.length && h('button', { class: 'pill', onclick: () => set({ palette: ['#ff0000', '#0000ff'] }) }, 'My own…'));
+  $('#pal-chips').replaceChildren(...(pal.length ? pal.map((c, k) => {
+    const inp = h('input', { type: 'color', value: hexOf(c), 'aria-label': 'Colour ' + (k + 1) });
+    const chip = h('div', { class: 'chip', style: 'background:' + hexOf(c) }, inp);
+    inp.addEventListener('input', () => { chip.style.background = inp.value; });
+    inp.addEventListener('change', () => set({ palette: pal.map((x, j) => j === k ? inp.value : hexOf(x)) }));
+    return chip;
+  }).concat([h('button', { class: 'icon', disabled: pal.length >= 6, 'aria-label': 'Add a colour', onclick: () => set({ palette: pal.map(hexOf).concat(['#ffffff']) }) }, '+'),
+    h('button', { class: 'icon', disabled: pal.length <= 1, 'aria-label': 'Remove the last colour', onclick: () => set({ palette: pal.map(hexOf).slice(0, -1) }) }, '−')]) : []));
 }
 function sceneSheet() {
   const list = h('div'), msg = h('p');
@@ -817,6 +1114,8 @@ function renderSetup() {
   $('#s-ssh-row').style.display = ssh ? '' : 'none';
   if (ssh) $('#s-ssh').textContent = 'ssh ' + ssh + '@' + (ips[0] || net.host || 'the Pi');
   $('#sys-switch').style.display = NATIVE ? '' : 'none';
+  $('#safe-card').style.display = has('no_uv') ? '' : 'none';
+  $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#s-pin').textContent = S.pin ? 'On' : 'Off';
   $('#pin-set').textContent = S.pin ? 'Change PIN…' : 'Set a PIN…';
   $('#pin-clear').style.display = S.pin ? '' : 'none';
@@ -872,6 +1171,36 @@ $('#fog-every').addEventListener('change', e => set({ fog_every: +e.target.value
 $('#fog-for').addEventListener('change', e => set({ fog_for: +e.target.value }));
 $('#fog-now').addEventListener('click', () => send({ op: 'fog.burst', seconds: fogging ? 0 : S.fog_for }).catch(fail));
 bind('speed', v => set({ speed: v }));
+bind('scene-level', v => set({ scene_level: v }));
+bind('music-depth', v => set({ music_depth: v }));
+bind('mic-gain', v => set({ mic_gain: Math.round(v * 100) }));
+$('#mics').addEventListener('change', e => act({ op: 'set', mic_pick: e.target.value }));
+$('#no-uv').addEventListener('click', () => S && set({ no_uv: !S.no_uv }));
+$('#shuffle-favs').addEventListener('click', () => S && set({ shuffle_favs: !S.shuffle_favs }));
+$('#tap').addEventListener('pointerdown', e => { e.preventDefault(); send({ op: 'live', tap: true }).catch(fail); });
+$('#tap-stop').addEventListener('click', () => act({ op: 'live', tap: false }));
+$('#lv-black').addEventListener('click', () => S && act({ op: 'live', blackout: !S.blackout }));
+$('#lv-hit').addEventListener('click', () => send({ op: 'cue', scene: 'blitz', secs: 3, fog: true }).catch(fail));
+{ const b = $('#lv-flash'); let held = false;   // white for as long as it is held
+  const go = on => { if (on === held) return; held = on; b.classList.toggle('hot', on); send({ op: 'live', flash: on ? 10 : 0 }).catch(() => {}); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); go(true); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => go(false)); }
+$('#snap').addEventListener('click', () => {
+  const name = h('input', { class: 'field', placeholder: 'Name', maxlength: 30, autocomplete: 'off', autocapitalize: 'words' }), msg = h('p');
+  openSheet(h('h3', null, 'Keep this look'), name, msg, h('button', { class: 'btn primary', onclick: async () => {
+    if (!name.value.trim()) return;
+    try {
+      INFO.scenes = (await send({ op: 'scene.put', scene: { id: 'my-' + rnd(), name: name.value.trim(), group: 'mine', desc: 'a saved look', layers: [{ pattern: 'each', colors: S.colors }] } })).scenes;
+      scenesDrawn = ''; closeSheet(); toast('Saved under My scenes'); render();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  } }, 'Save'), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+  name.focus();
+});
+$('#dwell').addEventListener('change', e => set({ dwell: +e.target.value }));
+$('#fade').addEventListener('change', e => set({ fade: +e.target.value }));
+$('#show-prev').addEventListener('click', () => send({ op: 'show.go', to: 'prev' }).catch(fail));
+$('#show-next').addEventListener('click', () => send({ op: 'show.go', to: 'next' }).catch(fail));
+$('#show-stop').addEventListener('click', () => send({ op: 'show.stop' }).catch(fail));
 $('#power').addEventListener('click', () => S && set({ on: !S.on }));
 $('#shuffle').addEventListener('click', () => S && set({ shuffle: !S.shuffle }));
 $('#music').addEventListener('click', () => S && set({ music: !S.music }));
@@ -880,7 +1209,8 @@ $('#music').addEventListener('click', () => S && set({ music: !S.music }));
 const allTypes = () => (INFO && INFO.types) || [];
 const typeOf = id => allTypes().find(t => t.id === id) || { channels: 1, name: id };
 function draft() {   // the fixture setup being edited, until it is saved
-  if (!fxDraft) fxDraft = { addrs: S.fixtures.slice(), types: S.profiles.slice(), fog: S.fog.map(f => Object.assign({}, f)) };
+  if (!fxDraft) fxDraft = { addrs: S.fixtures.slice(), types: S.profiles.slice(), fog: S.fog.map(f => Object.assign({}, f)),
+    lights: S.lights.map(l => Object.assign({}, l)), order: S.fixtures.map((_, i) => i) };
   return fxDraft;
 }
 function nextFree(d) {   // first channel after everything already set up
@@ -923,17 +1253,26 @@ function chooseType(kind, current, on) {
   q.addEventListener('input', draw);
   draw();
   openSheet(h('h3', null, kind === 'fog' ? 'Fog machine type' : 'Light type'), items.length > 8 && q, msg, list,
+    has('editor') && h('button', { class: 'btn', onclick: () => typeSheet(kind, on) }, 'Not listed? Describe it yourself\u2026'),
     h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
 }
 function drawFixtures() {
-  const dirty = !!fxDraft, d = fxDraft || { addrs: S.fixtures, types: S.profiles, fog: S.fog };
+  const dirty = !!fxDraft, d = fxDraft || { addrs: S.fixtures, types: S.profiles, fog: S.fog, lights: S.lights, order: S.fixtures.map((_, i) => i) };
+  const rich = has('lights');
+  const label = i => {
+    const L = d.lights[i] || BLANK(), notes = [L.zone, L.level < .995 && pct(L.level) + '%', L.scenes === 'hold' && 'keeps its colour in scenes', L.scenes === 'off' && 'off in scenes'].filter(Boolean);
+    return rich ? h('button', { class: 'lbl', onclick: () => lightSheet(i) }, (L.name || 'Light ' + (i + 1)) + ' \u203a', h('small', null, (L.name ? 'Light ' + (i + 1) + (notes.length ? ' \u00b7 ' : '') : '') + notes.join(' \u00b7 ')))
+      : 'Light ' + (i + 1);
+  };
+  $('#fx-hint').style.display = rich ? '' : 'none';
+  $('#fx-del').style.display = rich ? 'none' : '';
   const addr = (value, on) => h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 512, value, 'aria-label': 'Start address',
     oninput: e => { on(parseInt(e.target.value, 10) || 0); $('#fx-save').disabled = false; } });
-  const row = (label, picker, input, button, type) => h('div', { class: 'fx' }, h('span', null, label), input, button,
+  const row = (label, picker, input, button, type) => h('div', { class: 'fx' }, label.nodeType ? label : h('span', null, label), input, button,
     picker, h('small', null, type.channels + (type.channels === 1 ? ' channel' : ' channels')));
   $('#fx').replaceChildren(
-    ...d.addrs.map((a, i) => row('Light ' + (i + 1), typePicker('light', d.types[i], v => { draft().types[i] = v; }), addr(a, v => { draft().addrs[i] = v; }),
-      h('button', { class: 'btn small', disabled: dirty || i >= S.fixtures.length, onclick: () => send({ op: 'identify', index: i }).catch(fail) }, 'Flash'), typeOf(d.types[i]))),
+    ...d.addrs.map((a, i) => row(label(i), typePicker('light', d.types[i], v => { draft().types[i] = v; }), addr(a, v => { draft().addrs[i] = v; }),
+      h('button', { class: 'btn small', disabled: d.order[i] < 0 || d.order[i] >= S.fixtures.length, onclick: () => send({ op: 'identify', index: d.order[i] }).catch(fail) }, 'Flash'), typeOf(d.types[i]))),
     ...d.fog.map((f, i) => row('Fog ' + (i + 1), typePicker('fog', f.profile, v => { draft().fog[i].profile = v; }), addr(f.addr, v => { draft().fog[i].addr = v; }),
       h('button', { class: 'btn small', onclick: () => { draft().fog.splice(i, 1); drawFixtures(); } }, 'Remove'), typeOf(f.profile))));
   $('#fx-save').disabled = !dirty;
@@ -946,11 +1285,12 @@ $('#fx-add').addEventListener('click', () => {
   const d = draft(), at = nextFree(d);
   d.types.push(d.types[d.types.length - 1]);
   d.addrs.push(at);
+  d.lights.push(BLANK()); d.order.push(-1);
   drawFixtures();
 });
 $('#fx-del').addEventListener('click', () => {
   const d = draft();
-  d.addrs.pop(); d.types.pop();
+  d.addrs.pop(); d.types.pop(); d.lights.pop(); d.order.pop();
   drawFixtures();
 });
 $('#fog-add').addEventListener('click', () => {
@@ -960,7 +1300,8 @@ $('#fog-add').addEventListener('click', () => {
 });
 $('#fx-save').addEventListener('click', async () => {
   try {
-    await send({ op: 'fixtures.set', addrs: fxDraft.addrs, types: fxDraft.types, fog: fxDraft.fog });
+    await send(Object.assign({ op: 'fixtures.set', addrs: fxDraft.addrs, types: fxDraft.types, fog: fxDraft.fog },
+      has('lights') && { lights: fxDraft.lights, order: fxDraft.order }));
     fxDraft = null; sel = new Set();
     toast('Fixtures saved');
     applyState((await send({ op: 'get' })).state);
@@ -1082,6 +1423,336 @@ function joinSheet(ssid, secure, manual) {
 }
 $('#wifi-btn').addEventListener('click', wifiSheet);
 
+
+// ---------------------------------------------------------------- one light's own settings
+function lightSheet(i) {
+  const d = draft(), L = d.lights[i], n = d.addrs.length;
+  const name = h('input', { class: 'field', placeholder: 'Name, for example: Front door', maxlength: 20, autocomplete: 'off', autocapitalize: 'words', value: L.name });
+  name.addEventListener('input', () => { L.name = name.value; });
+  const out = h('output', null, pct(L.level) + '%');
+  const lvl = h('input', { type: 'range', min: 5, max: 100, step: 1, value: pct(L.level), style: '--track:linear-gradient(90deg,#26262e,#fff3d6)' });
+  lvl.addEventListener('input', () => { L.level = lvl.value / 100; out.textContent = lvl.value + '%'; });
+  const role = h('select', { class: 'field' }, option('join', 'Plays along', L.scenes), option('hold', 'Keeps the colour it was given', L.scenes), option('off', 'Stays off', L.scenes));
+  role.addEventListener('change', () => { L.scenes = role.value; });
+  const zone = h('input', { class: 'field', placeholder: 'Group, for example: Porch (optional)', maxlength: 16, autocomplete: 'off', autocapitalize: 'words', value: L.zone || '', list: 'zone-list' });
+  zone.addEventListener('input', () => { L.zone = zone.value.trim(); });
+  const names = h('datalist', { id: 'zone-list' }, [...new Set(d.lights.map(x => x.zone).filter(Boolean))].map(z => h('option', { value: z })));
+  const type = typeOf(d.types[i]), was = d.order[i];
+  const now = body => { if (was >= 0 && was < S.fixtures.length) send(Object.assign({ op: 'light.set', index: was }, body)).catch(() => {}); };   // lights that exist move at once
+  const knob = (label, value, max, on) => { const o = h('output', null, String(value)), e = h('input', { type: 'range', min: 0, max, step: 1, value });
+    e.addEventListener('input', () => { o.textContent = e.value; on(+e.value); }); return h('div', { class: 'slide' }, h('label', null, label), e, o); };
+  const aim = has('extras') && type.aim ? [knob('Pan', Math.round((L.pan === undefined ? .5 : L.pan) * 100), 100, v => { L.pan = v / 100; now({ pan: L.pan }); }),
+    knob('Tilt', Math.round((L.tilt === undefined ? .5 : L.tilt) * 100), 100, v => { L.tilt = v / 100; now({ tilt: L.tilt }); })] : [];
+  const extra = has('extras') && (type.held || []).length ? [h('p', null, 'Channels that are not colour, dimmer or strobe: built-in programs, macros, speed and so on. See the fixture’s manual for what each does.'),
+    ...type.held.map(ch => knob('Ch ' + (ch + 1), (L.extra || {})[ch] === undefined ? '–' : L.extra[ch], 255, v => { L.extra = Object.assign({}, L.extra, { [ch]: v }); now({ extra: { [ch]: v } }); }))] : [];
+  const done = () => { closeSheet(); drawFixtures(); };
+  const move = to => { for (const k of ['addrs', 'types', 'lights', 'order']) { const a = d[k]; [a[i], a[to]] = [a[to], a[i]]; } done(); };
+  openSheet(h('h3', null, 'Light ' + (i + 1)), name,
+    h('div', { class: 'slide', style: 'margin-top:8px' }, h('label', null, 'Brightness'), lvl, out),
+    h('p', null, 'Trims this one light, to even out a rig where some are closer or stronger than others.'),
+    h('div', { class: 'row' }, h('span', null, 'While a scene plays'), role),
+    has('groups') && zone, has('groups') && names,
+    has('groups') && h('p', null, 'Lights in a group can be picked together, and a group can play its own scene.'), aim, extra,
+    h('div', { class: 'btns' }, h('button', { class: 'btn', disabled: i === 0, onclick: () => move(i - 1) }, 'Move earlier'),
+      h('button', { class: 'btn', disabled: i === n - 1, onclick: () => move(i + 1) }, 'Move later')),
+    h('button', { class: 'btn danger', disabled: n <= 1, onclick: () => { for (const k of ['addrs', 'types', 'lights', 'order']) d[k].splice(i, 1); done(); } }, 'Remove this light'),
+    h('button', { class: 'btn primary', onclick: done }, 'Done'),
+    h('p', { class: 'hint' }, 'Nothing changes on the controller until you press Save lights.'));
+}
+
+// A fixture that is in no library: say what each of its channels does.
+function typeSheet(kind, on) {
+  const ROLES = kind === 'fog' ? [['fog', 'Fog output']] : [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue'], ['white', 'White'], ['amber', 'Amber'], ['lime', 'Lime'],
+    ['uv', 'UV'], ['dimmer', 'Dimmer (brightness)'], ['strobe', 'Strobe / shutter'], ['pan', 'Pan (turn)'], ['tilt', 'Tilt (nod)']];
+  const d = { chans: kind === 'fog' ? ['fog'] : ['red', 'green', 'blue'], strobe: { off: 0, slow: 16, fast: 255 } };
+  const name = h('input', { class: 'field', placeholder: 'Make and model', maxlength: 60, autocomplete: 'off' });
+  const list = h('div'), msg = h('p');
+  const byte = (value, fn, ph) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max: 255, value, placeholder: ph, style: 'flex:none;width:76px;text-align:center' });
+    e.addEventListener('input', () => fn(Math.min(255, Math.max(0, parseInt(e.value, 10) || 0)))); return e; };
+  const draw = () => {
+    list.replaceChildren(...d.chans.map((c, i) => {
+      const fixed = typeof c === 'number';
+      const sel = h('select', { class: 'field' }, ROLES.map(([v, t]) => option(v, t, c)), option('#', 'Held at a fixed value', fixed ? '#' : c));
+      sel.addEventListener('change', () => { d.chans[i] = sel.value === '#' ? 0 : sel.value; draw(); });
+      return h('div', { class: 'line' }, h('span', { class: 'n' }, String(i + 1)), sel, fixed && byte(c, v => { d.chans[i] = v; }),
+        h('button', { class: 'icon', disabled: d.chans.length <= 1, 'aria-label': 'Remove channel', onclick: () => { d.chans.splice(i, 1); draw(); } }, '✕'));
+    }), d.chans.includes('strobe') && h('div', null, h('p', null, 'Strobe channel values: light steady, slowest flash, fastest flash (see the fixture’s manual).'),
+      h('div', { class: 'line' }, ...['off', 'slow', 'fast'].map(k => byte(d.strobe[k], v => { d.strobe[k] = v; })))));
+  };
+  draw();
+  const save = async () => {
+    const title = name.value.trim();
+    if (!title) { msg.className = 'err'; msg.textContent = 'Give it a name.'; return; }
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'fixture';
+    const def = { id: 'custom/' + slug + '-' + d.chans.length + 'ch', name: title, maker: 'Custom', kind, channels: d.chans };
+    if (d.chans.includes('strobe')) def.strobe = d.strobe;
+    try {
+      INFO.types = (await send({ op: 'type.put', type: def })).types;
+      on(def.id);
+      closeSheet();
+      draft();
+      drawFixtures();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  openSheet(h('h3', null, kind === 'fog' ? 'Describe a fog machine' : 'Describe a light'),
+    h('p', null, 'List the fixture’s channels in order, as its manual does, in the channel mode it is set to. Channels that are not colour, dimmer or strobe (programs, speed, sound mode) are usually best held at 0.'),
+    name, list, h('button', { class: 'btn', disabled: false, onclick: () => { if (d.chans.length < 64) { d.chans.push(0); draw(); } } }, 'Add a channel'),
+    msg, h('button', { class: 'btn primary', onclick: save }, 'Save and use'), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+}
+
+// ---------------------------------------------------------------- shows: scenes one after another
+const ORDERS = { loop: 'Loops', shuffle: 'Shuffled', once: 'Plays once' };
+let showsDrawn = '';
+function renderShows() {
+  if (!has('shows') || view !== 'shows') return;
+  const playing = SHOWS.find(x => x.id === S.show);
+  $('#show-now').style.display = playing ? '' : 'none';
+  if (playing) {
+    const st = playing.steps[S.show_step];
+    $('#show-title').textContent = playing.name;
+    $('#show-step').textContent = st ? `Step ${S.show_step + 1} of ${playing.steps.length} · ${sceneName(st.scene)}` : 'Starting…';
+  }
+  const sig = JSON.stringify([SHOWS, S.show, PLAN, S.tz, S.place]);
+  if (sig === showsDrawn) return;
+  showsDrawn = sig;
+  const total = x => { const t = x.steps.reduce((n, st) => n + st.secs, 0); return t >= 90 ? Math.round(t / 60) + ' min' : Math.round(t) + ' s'; };
+  fill($('#show-list'), h('div', { class: 'card' }, h('h2', null, 'Shows'),
+    SHOWS.map(x => h('div', { class: 'show' },
+      h('span', null, x.name, h('small', null, `${x.steps.length} ${x.steps.length === 1 ? 'step' : 'steps'} · ${total(x)} · ${ORDERS[x.order]}`)),
+      h('button', { class: 'btn small', onclick: () => showSheet(x) }, 'Edit'),
+      x.id === S.show ? h('button', { class: 'btn small', onclick: () => send({ op: 'show.stop' }).catch(fail) }, 'Stop')
+        : h('button', { class: 'btn small primary', onclick: () => send({ op: 'show.play', id: x.id }).catch(fail) }, 'Play'))),
+    h('p', { class: 'hint', style: SHOWS.length ? '' : 'margin-top:0' }, 'A show plays scenes one after another: each for as long as you say, at its own brightness and energy if you like. With music followed, it changes scene on the beat.'),
+    h('button', { class: 'btn', disabled: SHOWS.length >= (INFO.max_shows || 12), onclick: () => showSheet(null) }, 'New show…')),
+    has('plan') && h('div', { class: 'card' }, h('h2', null, 'Schedule'),
+      PLAN.schedule.map(e => h('div', { class: 'show', style: e.on ? '' : 'opacity:.5' },
+        h('span', null, (e.sun ? (e.sun === 'sunset' ? 'Sunset' : 'Sunrise') + (e.offset ? (e.offset > 0 ? ' +' : ' −') + Math.abs(e.offset) + ' min' : '') + (PLAN.today[e.id] ? ' (' + PLAN.today[e.id] + ')' : '') : e.at) + ' · ' + doText(e),
+          h('small', null, e.days.length === 7 ? 'Every day' : e.days.map(k => DAYS[k]).join(' '))),
+        h('button', { class: 'btn small', onclick: () => planSheet(false, e) }, 'Edit'))),
+      h('p', { class: 'hint', style: PLAN.schedule.length ? '' : 'margin-top:0' }, PLAN.clock ? 'The controller’s clock says ' + PLAN.clock + (S.tz ? ' (' + S.tz.replace(/_/g, ' ') + ').' : '.')
+        : 'The Pi does not know the time yet: it has no clock of its own and needs Wi-Fi to set it. The schedule waits until it does.'),
+      h('button', { class: 'btn', disabled: PLAN.schedule.length >= (INFO.max_plan || 16), onclick: () => planSheet(false, null) }, 'Add to the schedule…')),
+    has('plan') && ((INFO.pins || []).length || has('midi')) && h('div', { class: 'card' }, h('h2', null, 'Triggers'),
+      PLAN.triggers.map(t => h('div', { class: 'show', style: t.on ? '' : 'opacity:.5' },
+        h('span', null, (t.name || 'Trigger') + ' · ' + doText(t), h('small', null, t.note !== undefined ? 'MIDI note ' + t.note : 'Pin GPIO' + t.pin + (t.when === 'high' ? ', sensor' : ', button'))),
+        h('button', { class: 'btn small', onclick: () => send({ op: 'trigger.test', id: t.id }).catch(fail) }, 'Test'),
+        h('button', { class: 'btn small', onclick: () => planSheet(true, t) }, 'Edit'))),
+      h('p', { class: 'hint', style: PLAN.triggers.length ? '' : 'margin-top:0' }, 'A button or a motion sensor wired to the Pi, or a note from a MIDI keyboard or pad, can switch the lights, start a show, or fire a cue: a scene for a few seconds, after which whatever was playing carries on.'),
+      h('button', { class: 'btn', disabled: PLAN.triggers.length >= (INFO.max_plan || 16), onclick: () => planSheet(true, null) }, 'New trigger…')));
+}
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DOES = [['on', 'Lights on'], ['off', 'Lights off'], ['toggle', 'Lights on or off (toggle)'], ['scene', 'Play a scene'], ['show', 'Start a show'], ['cue', 'Cue: a scene for a moment'], ['fog', 'Puff of fog']];
+const doText = a => a.do === 'scene' ? sceneName(a.scene) : a.do === 'show' ? 'Show: ' + ((SHOWS.find(x => x.id === a.show) || {}).name || '?')
+  : a.do === 'cue' ? sceneName(a.scene) + ' for ' + a.secs + ' s' : (DOES.find(x => x[0] === a.do) || [0, a.do])[1];
+function planSheet(trigger, orig) {   // a schedule entry or a trigger: when, and what it does
+  const d = orig ? JSON.parse(JSON.stringify(orig)) : Object.assign({ id: (trigger ? 'trig-' : 'at-') + rnd(), on: true, do: trigger ? 'cue' : 'on' },
+    trigger ? { name: '', pin: (INFO.pins || [17])[6] || 17, when: 'low', quiet: 5 } : { days: [0, 1, 2, 3, 4, 5, 6], at: '18:00' });
+  const sub = h('div'), msg = h('p'), head = h('div');
+  const sel = (opts, cur, on, style) => { const e = h('select', { class: 'field', style }, opts.map(([v, t]) => option(v, t, cur))); e.addEventListener('change', () => on(e.value)); return e; };
+  const num = (cur, lo, hi, on, ph) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'decimal', min: lo, max: hi, step: 'any', value: cur === undefined ? '' : cur, placeholder: ph, style: 'flex:none;width:110px;text-align:center' });
+    e.addEventListener('input', () => on(e.value === '' ? undefined : parseFloat(e.value))); return e; };
+  const drawSub = () => sub.replaceChildren(...[
+    (d.do === 'scene' || d.do === 'cue') && h('div', { class: 'line' }, sceneSelect(d.scene || (d.scene = S.scene), v => { d.scene = v; })),
+    d.do === 'show' && (SHOWS.length ? h('div', { class: 'line' }, sel(SHOWS.map(x => [x.id, x.name]), d.show || (d.show = SHOWS[0].id), v => { d.show = v; })) : h('p', { class: 'err' }, 'Make a show first.')),
+    (d.do === 'cue' || d.do === 'fog') && h('div', { class: 'line' }, h('span', { class: 'grow' }, 'For how many seconds'), num(d.secs || (d.secs = 4), 1, 60, v => { d.secs = v; })),
+    d.do === 'cue' && S.fog.length && (() => { const b = h('button', { class: 'switch' + (d.fog ? ' on' : ''), 'aria-label': 'Fog', onclick: () => { d.fog = !d.fog; b.classList.toggle('on', d.fog); } });
+      return h('div', { class: 'line' }, h('span', { class: 'grow' }, 'With a puff of fog'), b); })()].filter(Boolean));
+  const drawHead = () => head.replaceChildren(...(trigger ? [
+    (() => { const e = h('input', { class: 'field', placeholder: 'Name, for example: Doorbell', maxlength: 20, autocomplete: 'off', value: d.name }); e.addEventListener('input', () => { d.name = e.value; }); return e; })(),
+    h('div', { class: 'line', style: 'margin-top:10px' }, sel((INFO.pins || []).map(p => ['p' + p, 'Pin GPIO' + p]).concat(has('midi') ? [['note', 'A MIDI note']] : []), d.note !== undefined ? 'note' : 'p' + d.pin,
+      v => { if (v === 'note') { d.note = d.note === undefined ? 60 : d.note; delete d.pin; } else { d.pin = +v.slice(1); delete d.note; } drawHead(); }),
+      d.note !== undefined ? num(d.note, 0, 127, v => { d.note = v; }, '0–127') : sel([['low', 'Button to ground'], ['high', 'Sensor (goes high)']], d.when || 'low', v => { d.when = v; })),
+    d.note === undefined && h('p', null, 'A button goes between the pin and a ground pin; nothing else is needed. A motion sensor’s output goes to the pin.'),
+    h('div', { class: 'line' }, h('span', { class: 'grow' }, 'Then ignore it for'), sel([[0, 'No time'], [2, '2 seconds'], [5, '5 seconds'], [15, '15 seconds'], [60, 'a minute'], [300, '5 minutes']], d.quiet, v => { d.quiet = +v; })),
+  ] : [
+    h('div', { class: 'pills days' }, DAYS.map((name, k) => { const b = h('button', { class: 'pill' + (d.days.includes(k) ? ' on' : ''), onclick: () => { d.days = d.days.includes(k) ? d.days.filter(x => x !== k) : d.days.concat([k]); b.classList.toggle('on'); } }, name.slice(0, 2)); return b; })),
+    h('div', { class: 'line', style: 'margin-top:10px' }, sel([['', 'At a time'], ['sunset', 'At sunset'], ['sunrise', 'At sunrise']], d.sun || '', v => { if (v) { d.sun = v; d.offset = d.offset || 0; delete d.at; } else { delete d.sun; d.at = d.at || '18:00'; } drawHead(); }),
+      d.sun ? sel([[-120, '2 hours before'], [-60, '1 hour before'], [-30, '30 min before'], [-15, '15 min before'], [0, 'On the dot'], [15, '15 min after'], [30, '30 min after'], [60, '1 hour after'], [120, '2 hours after']], d.offset || 0, v => { d.offset = +v; })
+        : (() => { const e = h('input', { class: 'field', type: 'time', value: d.at }); e.addEventListener('input', () => { d.at = e.value; }); return e; })()),
+    d.sun && h('div', null, h('p', null, 'Sunrise and sunset need to know roughly where the controller is: latitude and longitude, in degrees (west and south are negative).'),
+      h('div', { class: 'line' }, num((S.place || [])[0], -66, 66, v => { place[0] = v; }, 'Latitude'), num((S.place || [])[1], -180, 180, v => { place[1] = v; }, 'Longitude'))),
+  ]).filter(Boolean));
+  const place = (S.place || []).slice();
+  drawHead(); drawSub();
+  const save = async () => {
+    try {
+      if (!trigger && d.sun) { if (place[0] === undefined || place[1] === undefined) throw new Error('Enter the latitude and longitude.'); await send({ op: 'set', place }); }
+      takePlan(await send(trigger ? { op: 'trigger.put', trigger: d } : { op: 'schedule.put', entry: d }));
+      closeSheet(); refresh().catch(() => {});
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  const on = h('button', { class: 'switch' + (d.on ? ' on' : ''), 'aria-label': 'Enabled', onclick: () => { d.on = !d.on; on.classList.toggle('on', d.on); } });
+  openSheet(h('h3', null, trigger ? (orig ? 'Edit trigger' : 'New trigger') : (orig ? 'Edit schedule entry' : 'Add to the schedule')), head,
+    h('div', { class: 'line', style: 'margin-top:10px' }, sel(DOES.filter(x => x[0] !== 'fog' || S.fog.length), d.do, v => { d.do = v; drawSub(); })), sub,
+    h('div', { class: 'line', style: 'margin-top:10px' }, h('span', { class: 'grow' }, 'Enabled'), on), msg,
+    h('button', { class: 'btn primary', onclick: save }, 'Save'),
+    orig && h('button', { class: 'btn danger', onclick: () => send({ op: trigger ? 'trigger.remove' : 'schedule.remove', id: d.id }).then(r => { takePlan(r); closeSheet(); render(); }, fail) }, 'Delete'),
+    h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+}
+const DURS = [[10, '10 sec'], [20, '20 sec'], [30, '30 sec'], [60, '1 min'], [120, '2 min'], [300, '5 min'], [600, '10 min'], [1800, '30 min']];
+function sceneSelect(cur, on) {
+  const sel = h('select', { class: 'field' }, INFO.groups.map(g => {
+    const list = INFO.scenes.filter(x => x.group === g.key);
+    return list.length ? h('optgroup', { label: g.name }, list.map(x => option(x.key, x.name, cur))) : null;
+  }));
+  sel.addEventListener('change', () => on(sel.value));
+  return sel;
+}
+function showSheet(orig) {
+  const d = orig ? JSON.parse(JSON.stringify(orig)) : { id: 'show-' + rnd(), name: '', order: 'loop', fade: 1.2,
+    steps: [{ scene: S.scene, secs: 60, level: null, speed: null, fog: false }] };
+  const name = h('input', { class: 'field', placeholder: 'Name, for example: Friday night', maxlength: 30, autocomplete: 'off', autocapitalize: 'words', value: d.name });
+  const order = h('select', { class: 'field' }, Object.keys(ORDERS).map(k => option(k, { loop: 'In order, round and round', shuffle: 'Shuffled', once: 'Once through, then stay on the last' }[k], d.order)));
+  const fade = h('select', { class: 'field' }, [[0, 'Cut'], [.5, 'Quick fade'], [1.2, 'Fade'], [3, 'Slow fade (3 s)'], [6, 'Very slow (6 s)'], [10, 'Glacial (10 s)']].map(([v, t]) => option(v, t, d.fade)));
+  const list = h('div'), msg = h('p');
+  const part = (cur, none, word, on) => {   // a step's own brightness or energy, or "as it is"
+    const sel = h('select', { class: 'field' }, option('', none, cur === null ? '' : 'x'), [10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(v => option(v, word + ' ' + v + '%', cur === null ? 'x' : Math.round(cur * 10) * 10)));
+    sel.addEventListener('change', () => on(sel.value === '' ? null : sel.value / 100));
+    return sel;
+  };
+  const draw = () => list.replaceChildren(...d.steps.map((st, i) => {
+    const dur = h('select', { class: 'field' }, DURS.map(([v, t]) => option(v, t, st.secs)), !DURS.some(([v]) => v === st.secs) && option(st.secs, st.secs + ' sec', st.secs));
+    dur.addEventListener('change', () => { st.secs = +dur.value; });
+    const fog = h('button', { class: 'switch' + (st.fog ? ' on' : ''), 'aria-label': 'Fog', onclick: () => { st.fog = !st.fog; fog.classList.toggle('on', st.fog); } });
+    const swap = to => { [d.steps[i], d.steps[to]] = [d.steps[to], d.steps[i]]; draw(); };
+    return h('div', { class: 'step' },
+      h('div', { class: 'line' }, h('span', { class: 'n' }, String(i + 1)), sceneSelect(st.scene, v => { st.scene = v; }),
+        h('button', { class: 'icon', disabled: i === 0, 'aria-label': 'Move up', onclick: () => swap(i - 1) }, '↑'),
+        h('button', { class: 'icon', disabled: i === d.steps.length - 1, 'aria-label': 'Move down', onclick: () => swap(i + 1) }, '↓'),
+        h('button', { class: 'icon', disabled: d.steps.length <= 1, 'aria-label': 'Remove step', onclick: () => { d.steps.splice(i, 1); draw(); } }, '✕')),
+      h('div', { class: 'line' }, h('span', { class: 'n' }), dur, part(st.level, 'Usual level', 'Level', v => { st.level = v; }), part(st.speed, 'Energy as set', 'Energy', v => { st.speed = v; })),
+      has('moods') && (S.mic === 'ok' || st.mood && st.mood !== 'any') ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
+        const m = h('select', { class: 'field' }, [['any', 'Whatever the room sounds like'], ['calm', 'Only while it is quiet'], ['lively', 'Only while there is a beat']].map(([v, t]) => option(v, t, st.mood || 'any')));
+        m.addEventListener('change', () => { st.mood = m.value; }); return m; })()) : null,
+      S.fog.length ? h('div', { class: 'line' }, h('span', { class: 'n' }), h('span', { class: 'grow' }, 'Puff of fog as it starts'), fog) : null);
+  }));
+  draw();
+  const save = async play => {
+    d.name = name.value.trim(); d.order = order.value; d.fade = +fade.value;
+    if (!d.name) { msg.className = 'err'; msg.textContent = 'Give the show a name.'; return; }
+    try {
+      takePlan(await send({ op: 'show.put', show: d }));
+      if (play) await send({ op: 'show.play', id: d.id });
+      closeSheet();
+      render();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  openSheet(h('h3', null, orig ? 'Edit show' : 'New show'), name,
+    h('div', { class: 'line' }, order, fade),
+    h('p', null, 'Each step: a scene, how long it stays, and if you like its own brightness and energy.'), list,
+    h('button', { class: 'btn', onclick: () => { if (d.steps.length < (INFO.max_steps || 40)) { d.steps.push(Object.assign({}, d.steps[d.steps.length - 1], { fog: false })); draw(); } } }, 'Add a step'),
+    msg, h('div', { class: 'btns' }, h('button', { class: 'btn primary', onclick: () => save(false) }, 'Save'), h('button', { class: 'btn primary', onclick: () => save(true) }, 'Save and play')),
+    orig && h('button', { class: 'btn danger', onclick: () => send({ op: 'show.remove', id: d.id }).then(r => { takePlan(r); closeSheet(); render(); }, fail) }, 'Delete show'),
+    h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+}
+
+// ---------------------------------------------------------------- scene editor
+const PATTERN_NAMES = { solid: 'Solid colour', fade: 'Fade through colours', rainbow: 'Rainbow', chase: 'Chase (a runner)', pulse: 'Pulse on the beat', snap: 'Snap to a new colour',
+  wobble: 'Wobble (flicker, drift)', breathe: 'Breathe', sparkle: 'Sparkle', strike: 'Lightning strikes', sound: 'Follow the sound' };
+const PARAM_NAMES = { rate: 'Speed', spread: 'Spread', width: 'Width', floor: 'Floor', decay: 'Decay', low: 'Dimmest', high: 'Brightest', level: 'Level' };
+const ONLY_NAMES = { all: 'All lights', odd: 'Every other light (1, 3…)', even: 'Every other light (2, 4…)', first: 'First half', second: 'Second half' };
+const SPECIAL = [['UV', [0, 0, 0, 0, 0, 1]], ['Amber', [0, 0, 0, 0, 1, 0]], ['Lime', [0, 0, 0, 1, 0, 0]], ['Warm white', [1, .55, .15, .2, 1, 0]]];
+const hexOf = c => typeof c === 'string' ? c : '#' + rgbOf(c).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+async function editScene(id) {
+  try { sceneEditor((await send({ op: 'scene.get', id })).scene, true); } catch (e) { fail(e); }
+}
+function sceneEditor(orig, stored) {
+  const SP = INFO.scene_spec;
+  const d = orig ? JSON.parse(JSON.stringify(orig)) : { id: 'my-' + rnd(), name: '', group: 'mine', desc: '',
+    layers: [{ pattern: 'fade', colors: ['#ff2a00', '#7a00ff'], level: 1, rate: .1, spread: .3 }] };
+  let tried = false;
+  const name = h('input', { class: 'field', placeholder: 'Name', maxlength: 30, autocomplete: 'off', autocapitalize: 'words', value: d.name });
+  const desc = h('input', { class: 'field', placeholder: 'A few words about it (optional)', maxlength: 80, autocomplete: 'off', value: d.desc || '' });
+  const group = h('select', { class: 'field' }, INFO.groups.map(g => option(g.key, 'Listed under: ' + g.name, d.group)));
+  const strobe = h('select', { class: 'field' }, [['', 'No strobe'], ['.3', 'Slow strobe'], ['.65', 'Strobe'], ['1', 'Fast strobe'], ['energy', 'Strobe, as fast as Energy']].map(([v, t]) =>
+    option(v, t, d.strobe === undefined ? '' : d.strobe === 'energy' ? 'energy' : d.strobe < .5 ? '.3' : d.strobe < .9 ? '.65' : '1')));
+  const body = h('div'), msg = h('p');
+  const range = (label, lo, hi, cur, on) => {
+    const show = v => hi - lo > 20 ? Math.round(v) : (Math.round(v * 100) / 100);
+    const out = h('output', { style: 'width:46px' }, String(show(cur)));
+    const bent = lo >= 0 && hi > 1;   // long ranges: give the low end, where most useful values are, more of the slider
+    const el = h('input', { type: 'range', min: 0, max: 200, step: 1, value: Math.round(200 * Math.pow((cur - lo) / (hi - lo), bent ? .5 : 1)) });
+    el.addEventListener('input', () => { const v = lo + (hi - lo) * Math.pow(el.value / 200, bent ? 2 : 1); out.textContent = String(show(v)); on(Math.round(v * 1000) / 1000); });
+    return h('div', { class: 'slide' }, h('label', null, label), el, out);
+  };
+  const flag = (label, L, key) => { const b = h('button', { class: 'switch' + (L[key] ? ' on' : ''), 'aria-label': label, onclick: () => { L[key] = L[key] ? 0 : 1; b.classList.toggle('on', !!L[key]); } });
+    return h('div', { class: 'line' }, h('span', { class: 'grow' }, label), b); };
+  const draw = () => body.replaceChildren(...d.layers.map((L, i) => {
+    const params = SP.patterns[L.pattern] || {};
+    const pat = h('select', { class: 'field' }, Object.keys(SP.patterns).map(k => option(k, PATTERN_NAMES[k] || k, L.pattern)));
+    pat.addEventListener('change', () => { d.layers[i] = { pattern: pat.value, colors: L.colors.length ? L.colors : ['#ffffff'], level: L.level === undefined ? 1 : L.level, only: L.only }; draw(); });
+    const only = h('select', { class: 'field' }, SP.only.map(k => option(k, ONLY_NAMES[k] || k, L.only || 'all')));
+    only.addEventListener('change', () => { L.only = only.value; });
+    const add = h('select', { class: 'field', style: 'flex:none;width:auto', 'aria-label': 'Add a colour' }, option('', 'Add…', ''), option('#', 'A colour', ''), SPECIAL.map(([t], k) => option(k, t, '')));
+    add.addEventListener('change', () => { if (L.colors.length < SP.max_colors) L.colors.push(add.value === '#' ? '#ffffff' : SPECIAL[+add.value][1].slice()); draw(); });
+    const chips = L.pattern === 'rainbow' ? null : h('div', { class: 'chips' }, L.colors.map((c, k) => {
+      const inp = h('input', { type: 'color', value: hexOf(c), 'aria-label': 'Colour ' + (k + 1) });
+      const chip = h('div', { class: 'chip', style: 'background:' + hexOf(c) }, inp);
+      inp.addEventListener('input', () => { L.colors[k] = inp.value; chip.style.background = inp.value; });
+      return chip;
+    }), L.colors.length < SP.max_colors && add,
+      h('button', { class: 'icon', disabled: L.colors.length <= 1, 'aria-label': 'Remove the last colour', onclick: () => { L.colors.pop(); draw(); } }, '−'));
+    const nums = Object.keys(params).map(key => {
+      const [lo, hi, def] = params[key];
+      if (key === 'gap') {
+        const g = L.gap || (L.gap = def.slice());
+        const box = k => { const e = h('input', { class: 'field', type: 'number', inputmode: 'decimal', min: lo, max: hi, value: g[k], style: 'flex:none;width:76px;text-align:center' });
+          e.addEventListener('input', () => { g[k] = parseFloat(e.value) || lo; }); return e; };
+        return h('div', { class: 'line' }, h('span', { class: 'grow' }, 'Seconds between strikes: from'), box(0), h('span', { class: 'grow', style: 'flex:none' }, 'to'), box(1));
+      }
+      if (key === 'bounce') return flag('Bounce off the ends', L, key);
+      if (key === 'together') return flag('All lights take the same colour', L, key);
+      if (key === 'band') {
+        const sel = h('select', { class: 'field' }, ['Loudness', 'Bass', 'Mids', 'Highs'].map((t, k) => option(k, 'Follows: ' + t, L.band || 0)));
+        sel.addEventListener('change', () => { L.band = +sel.value; });
+        return h('div', { class: 'line' }, sel);
+      }
+      if (key === 'spread' && L.pattern === 'sound') return flag('Fill the lights in order, like a level meter', L, key);
+      const cur = L[key] === undefined ? (def === null ? 0 : def) : L[key];
+      return range(PARAM_NAMES[key] || key, lo, hi, cur, v => { L[key] = v; });
+    });
+    return h('div', { class: 'layer' },
+      h('div', { class: 'line' }, pat, h('button', { class: 'icon', disabled: d.layers.length <= 1, 'aria-label': 'Remove layer', onclick: () => { d.layers.splice(i, 1); draw(); } }, '✕')),
+      h('div', { class: 'line' }, only), chips,
+      range('Level', 0, 1, L.level === undefined ? 1 : L.level, v => { L.level = v; }), nums);
+  }));
+  draw();
+  const built = () => {
+    const out = { id: d.id, name: name.value.trim() || 'Untitled', group: group.value, desc: desc.value.trim(), layers: d.layers.map(L => {
+      const c = Object.assign({}, L);
+      if (!c.only || c.only === 'all') delete c.only;
+      if (c.pattern === 'rainbow') delete c.colors;
+      if (c.gap && c.gap[0] > c.gap[1]) c.gap = [c.gap[1], c.gap[0]];
+      return c;
+    }) };
+    if (strobe.value) out.strobe = strobe.value === 'energy' ? 'energy' : +strobe.value;
+    if (d.fog) out.fog = d.fog;
+    return out;
+  };
+  const put = async (def, play) => {
+    INFO.scenes = (await send({ op: 'scene.put', scene: def })).scenes;
+    buildScenes();
+    if (play) set({ scene: LIBKEY + def.id, mode: 'scene', on: true });
+  };
+  const oops = e => { msg.className = 'err'; msg.textContent = e.message; };
+  const act = fn => async () => { msg.textContent = ''; try { await fn(); } catch (e) { oops(e); } };
+  const cancel = act(async () => {   // undo whatever "Try it" left on the controller
+    if (tried && stored) await put(orig, false);
+    else if (tried) { INFO.scenes = (await send({ op: 'scene.remove', id: d.id })).scenes; buildScenes(); }
+    closeSheet();
+  });
+  openSheet(h('h3', null, stored ? 'Edit scene' : 'New scene'),
+    h('p', null, 'A scene is up to ' + SP.max_layers + ' layers added together: say, a slow wash with sparkles on top.'),
+    name, desc, h('div', { class: 'line', style: 'margin-top:10px' }, group, strobe), body,
+    h('button', { class: 'btn', onclick: () => { if (d.layers.length < SP.max_layers) { d.layers.push({ pattern: 'sparkle', colors: ['#ffffff'], level: .6 }); draw(); } } }, 'Add a layer'),
+    msg, h('button', { class: 'btn', onclick: act(async () => { await put(built(), true); tried = true; }) }, 'Try it on the lights'),
+    h('button', { class: 'btn primary', onclick: act(async () => { if (!name.value.trim()) throw new Error('Give the scene a name.'); await put(built(), true); closeSheet(); }) }, 'Save'),
+    stored && h('button', { class: 'btn', onclick: act(async () => { if (tried) await put(orig, false);
+      await put(Object.assign(built(), { id: 'my-' + rnd(), name: (name.value.trim() || 'Untitled').slice(0, 25) + ' copy' }), true); closeSheet(); }) }, 'Save as a copy'),
+    stored && h('button', { class: 'btn danger', onclick: act(async () => { INFO.scenes = (await send({ op: 'scene.remove', id: d.id })).scenes; buildScenes(); closeSheet(); }) }, 'Delete scene'),
+    h('button', { class: 'btn', onclick: cancel }, 'Cancel'));
+}
+
 // ---------------------------------------------------------------- navigation
 function show(v) {
   view = v;
@@ -1103,10 +1774,11 @@ if (NATIVE && DEMO && AUTODEMO) setTimeout(async () => {
   startDemo();
   demo.hello.name = demo.hello.state.name = 'Stage Left';
   if (fog !== 'fog') demo.hello.state.fog = [];
+  applyState(JSON.parse(JSON.stringify(demo.hello.state)));
   $('#demo-card').style.display = 'none';
   await new Promise(r => setTimeout(r, 400));
   if (scene) await send({ op: 'set', scene }).catch(() => {});
-  if (['color', 'scenes', 'setup'].includes(v)) show(v);
+  if (['color', 'scenes', 'shows', 'setup'].includes(v)) show(v);
   if (sheet === 'library') sceneSheet();
 }, 0);
 })();

@@ -73,10 +73,12 @@ class Scene:
     key = name = desc = ""
     group = "ambient"  # ambient | party | spooky
     shuffle = True     # eligible for shuffle
+    sync = None        # set by the engine while music is followed: beats heard, as a rising number
+    sound = None       # set by the engine while a microphone hears something: [loudness, bass, mids, highs]
 
     def __init__(self, n, rng):
         self.n, self.rng = n, rng
-        self._lt, self._p = None, 0.0
+        self._lt, self._p, self._boff = None, 0.0, None
         self.setup()
 
     def setup(self):
@@ -87,6 +89,17 @@ class Scene:
         if self._lt is not None:
             self._p += (t - self._lt) * rate
         self._lt = t
+        return self._p
+
+    def beats(self, t, rate):
+        """A beat counter: the music's while it is being followed, otherwise `rate` beats a second."""
+        own = self.clock(t, rate)
+        if self.sync is None:
+            self._boff = None
+            return own
+        if self._boff is None:
+            self._boff = math.floor(own) - math.floor(self.sync)
+        self._p = self.sync + self._boff      # so its own clock carries on from here afterwards
         return self._p
 
     def frame(self, t, act):
@@ -165,7 +178,7 @@ class Disco(Scene):
         self.cols = [BLACK] * self.n
 
     def frame(self, t, act):
-        b = int(self.clock(t, (85 + 75 * act) / 60))
+        b = int(self.beats(t, (85 + 75 * act) / 60))
         if b != self.beat:
             self.beat = b
             base = self.rng.random()
@@ -180,7 +193,7 @@ class Pulse(Scene):
         self.h = self.rng.random()
 
     def frame(self, t, act):
-        p = self.clock(t, (70 + 70 * act) / 60)
+        p = self.beats(t, (70 + 70 * act) / 60)
         h = self.h + int(p) * .13
         return [(scale(hue(h), .12 + .88 * math.exp(-(p % 1) * 3.5)), None)] * self.n
 
@@ -504,4 +517,4 @@ SCENES = [WarmGlow, ColorFade, Ocean, Sunset, Aurora,
           Embers, Candles, UVHaze, UVFull, Fog, Ghosts, DeadAir, Brew, Heartbeat, Lightning,
           PumpkinChase, BloodDrip, Possessed, StrobePanic, Thunderclap, Blitz, StrobeBouts]
 SCENE_BY_KEY = {s.key: s for s in SCENES}
-GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky")]
+GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky"), ("music", "Sound reactive"), ("mine", "My scenes")]

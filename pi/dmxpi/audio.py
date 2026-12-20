@@ -15,7 +15,8 @@ from array import array
 
 RATE = 16000
 CHUNK = 512                 # samples per analysis step: 32 ms
-NOISE = 0.004               # below this (of full scale) the room counts as silent
+NOISE = 0.004               # the most (of full scale) that can still count as a silent room
+TAP_HOLD = 300              # seconds a tapped tempo carries on for
 REFRACTORY = 0.24           # shortest time between two beats: 250 beats a minute
 
 
@@ -25,8 +26,24 @@ class Audio:
         self.status = "none"        # none | ok
         self.device = ""
         self.level = 0.0            # loudness 0..1, relative to the loudest recent sound
+        self.loud = 0.0             # loudness as the microphone gives it, 0..1 of full scale
         self.beats = 0              # count of beats heard
         self.beat_at = -1e9
+        self.period = 0.5           # seconds between beats, as far as it can tell
+        self.bands = [0.0, 0.0, 0.0]   # bass, mids, highs: 0..1, each against its own recent peak
+        self._tops = [0.0, 0.0, 0.0]
+        self.noise = NOISE          # what counts as silence here: follows the room's own floor
+        self._floor = None
+        self._recent = collections.deque(maxlen=24)   # when the last beats fell
+        self.taps = []              # tap tempo: when the user tapped
+        self.tap_until = -1e9       # ...and until when their tempo stands in for the microphone
+        self._tap_next = 0.0
+        self.clock_until = -1e9     # a MIDI clock is giving the beat until then
+        self.inputs = []            # names of every input found
+        self.want = ""              # the input to listen to ("" = the first one)
+        self.card = None            # ALSA card being listened to
+        self.gain_ctl = None        # its capture volume control, if it has one
+        self.gain = None            # 0..100
         self.heard_at = -1e9
         self._peak = 0.0
         self._bass = collections.deque(maxlen=44)   # about 1.4 s of history
@@ -47,28 +64,87 @@ class Audio:
         mean = sum(a) / n               # cheap microphones sit on a DC offset
         loud = math.sqrt(max(sum(x * x for x in a) / n - mean * mean, 0.0)) / 32768
         # summing runs of 16 samples keeps what is below about 500 Hz: kick drum and bass
+        self.loud = loud
+        # a quiet microphone in a quiet room still deserves to be heard: the gate sits a little
+        # above the quietest the input has been lately (it drops at once, and creeps back up)
+        self._floor = loud if self._floor is None else min(loud, self._floor * math.exp(dt / 4) + 1e-5)
+        noise = self.noise = min(max(4 * self._floor, NOISE / 6), NOISE)
         runs = [sum(a[i:i + 16]) - 16 * mean for i in range(0, n - 15, 16)]
         bass = math.sqrt(sum(x * x for x in runs) / len(runs)) / (16 * 32768)
 
+        # three rough bands, cheaply: the bass above, the mids as what runs of 4 samples keep beyond
+        # that (to about 2 kHz), and the highs as how much the signal changes from sample to sample
+        runs4 = [a[i] + a[i + 1] + a[i + 2] + a[i + 3] - 4 * mean for i in range(0, n - 3, 4)]
+        mid = math.sqrt(max(sum(x * x for x in runs4) / len(runs4) / (16 * 32768 * 32768) - bass * bass, 0.0))
+        high = math.sqrt(sum((a[i] - a[i - 1]) ** 2 for i in range(1, n)) / (n - 1)) / 65536
+        for k, v in enumerate((bass, mid, high)):
+            self._tops[k] = max(v, self._tops[k] * math.exp(-dt / 6))
+            top = max(self._tops[k], noise)
+            x = min(max((v - noise / 4) / (top - noise / 4), 0.0), 1.0) if loud > 2 * noise else 0.0
+            self.bands[k] += (x - self.bands[k]) * (1.0 if x > self.bands[k] else 1 - math.exp(-dt / .18))
+
         self._peak = max(loud, self._peak * math.exp(-dt / 8))
-        top = max(self._peak, 4 * NOISE)
-        level = min(max((loud - NOISE) / (top - NOISE), 0.0), 1.0)
+        top = max(self._peak, 4 * noise)
+        level = min(max((loud - noise) / (top - noise), 0.0), 1.0)
         k = 1.0 if level > self.level else 1 - math.exp(-dt / .25)
         self.level += (level - self.level) * k
-        if loud > 2 * NOISE:
+        if loud > 2 * noise:
             self.heard_at = now
 
         avg = sum(self._bass) / len(self._bass) if self._bass else 0.0
-        if (len(self._bass) >= 8 and bass > 1.5 * avg and bass > self._prev and bass > NOISE / 2
-                and loud > 2 * NOISE and now - self.beat_at >= REFRACTORY):
-            self.beat_at = now
-            self.beats += 1
+        if (len(self._bass) >= 8 and bass > 1.5 * avg and bass > self._prev and bass > noise / 2
+                and loud > 2 * noise and now - self.beat_at >= REFRACTORY and now >= self.tap_until and now >= self.clock_until):
+            gap = now - self.beat_at
+            if REFRACTORY <= gap <= 1.5:        # a plausible tempo: lean towards it
+                self.period += (gap - self.period) * .25
+            self._beat(now)
         self._bass.append(bass)
         self._prev = bass
 
+    def _beat(self, now):
+        self.beat_at = now
+        self.beats += 1
+        self._recent.append(now)
+
+    def lively(self, now):
+        """True while there is a steady beat: six or more in the last eight seconds."""
+        return self.active(now) and sum(1 for t in self._recent if now - t < 8) >= 6
+
+    # ---- tap tempo: the user's own beat, for when the microphone cannot find it
+    def tap(self, now):
+        self.taps = [t for t in self.taps if now - t < 2.5][-5:] + [now]
+        self._beat(now)
+        if len(self.taps) >= 2:
+            self.period = (self.taps[-1] - self.taps[0]) / (len(self.taps) - 1)
+            self.tap_until = now + TAP_HOLD
+        self._tap_next = now + self.period
+
+    def clock_beat(self, now, period):
+        """A beat from a MIDI clock: exact, so it wins over the microphone and over taps."""
+        if period:
+            self.period = period
+        self.clock_until = now + 2 * max(self.period, REFRACTORY)
+        self.tap_until = -1e9
+        self._beat(now)
+
+    def tap_stop(self):
+        self.taps, self.tap_until = [], -1e9
+
+    def tick(self, now):
+        """Called every frame: keeps a tapped tempo beating."""
+        if now < self.tap_until and now >= self._tap_next:
+            self._tap_next += self.period
+            if self._tap_next < now:
+                self._tap_next = now + self.period
+            self._beat(now)
+
     def active(self, now):
         """True while there is something to follow."""
-        return self.status == "ok" and now - self.heard_at < 2.5
+        return now < self.tap_until or now < self.clock_until or (self.status == "ok" and now - self.heard_at < 2.5)
+
+    def position(self, now):
+        """Beats heard so far as a number that keeps rising: whole on each beat, gliding in between."""
+        return self.beats + min(max(now - self.beat_at, 0.0) / max(self.period, REFRACTORY), .97)
 
     def pulse(self, now):
         """1 on a beat, fading to 0."""
@@ -89,19 +165,56 @@ class Audio:
             self.status, self.device = status, device
             if status != "ok":
                 self.level = 0.0
+                self.bands = [0.0, 0.0, 0.0]
             print("microphone:", device or "none", flush=True)
             if self.on_change:
                 self.on_change()
 
-    @staticmethod
-    def find():
-        """(alsa device, name) of the first capture device, or None."""
+    def find(self):
+        """(alsa device, name) of the capture device to use (the chosen one, else the first), or None."""
         try:
             out = subprocess.run(["arecord", "-l"], capture_output=True, text=True, timeout=5).stdout
         except (OSError, subprocess.SubprocessError):
             return None
-        m = re.search(r"^card (\d+): .*?\[(.*?)\], device (\d+):", out, re.M)
-        return ("plughw:%s,%s" % (m.group(1), m.group(3)), m.group(2)) if m else None
+        found = [("plughw:%s,%s" % (c, d), name) for c, name, d in re.findall(r"^card (\d+): .*?\[(.*?)\], device (\d+):", out, re.M)]
+        names = [name for _, name in found]
+        if names != self.inputs:
+            self.inputs = names
+            if self.on_change:
+                self.on_change()
+        return next((f for f in found if f[1] == self.want), found[0] if found else None)
+
+    def choose(self, name):
+        """Listen to another input from now on."""
+        self.want = name
+        p = self._proc
+        if p and name != self.device:
+            p.terminate()
+
+    # ---- the sound card's own capture volume, where it has one
+    def _mixer(self, *args):
+        return subprocess.run(["amixer", "-c", self.card] + list(args), capture_output=True, text=True, timeout=5).stdout
+
+    def find_gain(self):
+        self.gain_ctl = self.gain = None
+        try:
+            for block in re.split(r"\n(?=Simple mixer control)", self._mixer()):
+                m = re.match(r"Simple mixer control '([^']+)',(\d+)", block)
+                got = re.search(r"Capture \d+ \[(\d+)%\]", block)
+                if m and got and "cvolume" in block:
+                    self.gain_ctl, self.gain = "%s,%s" % (m.group(1), m.group(2)), int(got.group(1))
+                    return
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def set_gain(self, percent):
+        if not self.gain_ctl:
+            raise ValueError("this microphone has no gain control")
+        try:
+            self._mixer("-q", "sset", self.gain_ctl, "%d%%" % percent, "cap")
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ValueError("could not set the gain: %s" % e)
+        self.gain = percent
 
     def _run(self):
         if os.environ.get("DMXPI_FAKE_MIC"):
@@ -109,9 +222,12 @@ class Audio:
         while not self._stop.is_set():
             found = self.find()
             if found:
+                self.card = found[0].split(":")[1].split(",")[0]
+                self.find_gain()
                 self._capture(*found)
+                self.gain_ctl = self.gain = None
             self._set("none")
-            self._stop.wait(3)
+            self._stop.wait(.5 if found and self.want and self.want != found[1] else 3)
 
     def _capture(self, dev, name):
         try:
