@@ -17,6 +17,8 @@ import time
 
 class Midi:
     def __init__(self, on_beat=None, on_note=None, on_change=None, on_cc=None):
+        self.count = 0                  # bytes received since the controller started
+        self.heard = None               # the last thing that came in, in words: (text, time)
         self.on_transport = None        # (True on start or continue, False on stop)
         self.on_pc = None               # (program number): a program change
         self.on_cc = on_cc              # (controller number, value 0..127)
@@ -37,8 +39,11 @@ class Midi:
 
     # ---- the byte stream (also driven directly by the tests)
     def feed(self, data, now):
+        self.count += len(data)
         for b in data:
             if b >= 0xF8:                           # realtime: may arrive in the middle of anything
+                if b in (0xFA, 0xFB, 0xFC):
+                    self.heard = ({0xFA: "Start", 0xFB: "Continue", 0xFC: "Stop"}[b], now)
                 if b == 0xF8:
                     self._tick(now)
                 elif b == 0xFA:                     # start: the next tick is a downbeat
@@ -57,6 +62,12 @@ class Midi:
                     self._msg, self._need = self._msg[:1], 1 if kind in (0xC0, 0xD0) else 2
                 self._msg.append(b)
                 self._need -= 1
+                if self._need == 0 and self._msg[0] < 0xF0:
+                    kind, ch = self._msg[0] & 0xF0, (self._msg[0] & 0x0F) + 1
+                    what = {0x80: "Note %d off", 0x90: "Note %d, velocity %d", 0xA0: "Pressure on note %d: %d", 0xB0: "Controller %d: %d",
+                            0xC0: "Program %d", 0xD0: "Pressure %d", 0xE0: "Pitch bend"}[kind]
+                    args = tuple(self._msg[1:1 + what.count("%d")]) if kind != 0xC0 else (self._msg[1] + 1,)
+                    self.heard = ("%s (channel %d)" % (what % args, ch), now)
                 if self._need == 0 and self._msg[0] & 0xF0 == 0x90 and self._msg[2] > 0:
                     self.last = ("note", self._msg[1], now)
                     if self.on_note:

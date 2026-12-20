@@ -74,12 +74,13 @@ Item 4 is only partly done: see its note.
 24. **MIDI start and stop run a show** — choose which show in the MIDI card.
 25. **Add several lights at once** — the way to patch a bar or panel with several cells: one
     light per cell, each taking its own colour in scenes.
+26. **Movement per show step** — a step can say how every moving head moves while it plays.
 
 ## Later
 
 
 - Multi-cell fixtures from one definition (today: add one light per cell).
-- Positions and movement per scene for moving heads (today they are per light).
-- Bring the iOS app's native side up to date (it already shows this page).
+- Aim (pan and tilt positions) per scene or show step for moving heads; movement per step is done.
+- A new iOS build for the App Store that carries this controller and page (the project builds).
 - First public Pi image release, and install steps on the website.
 - Wi-Fi regulatory country not sticking on the test Pi.

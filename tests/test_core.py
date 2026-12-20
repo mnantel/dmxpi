@@ -460,6 +460,18 @@ class IdeasTest(ControllerTest):
         self.assertGreater(max(p for p, _ in seen) - min(p for p, _ in seen), 200)
         self.assertGreater(max(t for _, t in seen) - min(t for _, t in seen), 200)
         self.assertEqual(self.dmx.buf[9], 255)                           # the switch is on with the lights
+        # a show step can say how the heads move, whatever each is set to
+        self.cmd(op="show.put", show={"id": "m", "name": "M", "steps": [{"scene": "ocean", "secs": 60, "move": "still"}]})
+        self.assertFalse(self.cmd(op="show.put", show={"id": "n", "name": "N", "steps": [{"scene": "ocean", "secs": 60, "move": "hop"}]})["ok"])
+        self.cmd(op="show.play", id="m")
+        self.run_engine(1)
+        seen = set()
+        for _ in range(20):
+            self.run_engine(.25)
+            seen.add((self.dmx.buf[0], self.dmx.buf[1]))
+        self.assertEqual(seen, {(128, 128)})
+        self.cmd(op="show.stop")
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0])
         self.cmd(op="set", strobe=1.0)
         for _ in range(20):
             self.run_engine(.05)
@@ -617,6 +629,9 @@ class IdeasTest(ControllerTest):
         st = self.ctl.state()
         self.assertEqual((st["master"], st["speed"], st["mode"]), (1.0, 0.0, "scene"))
         self.assertFalse(self.cmd(op="set", midi_cc={"21": "pin"})["ok"])
+        st = self.cmd(op="midi.status")
+        self.assertEqual((st["heard"], st["clock"]), ("Controller 22: 0 (channel 1)", False))
+        self.assertGreater(st["bytes"], 5)
         # a program change picks a scene: favourites first
         self.ctl.midi.feed(bytes([0xC0, 2]), 7.0)
         self.assertEqual(self.ctl.state()["scene"], self.cmd(op="hello")["scenes"][2]["key"])

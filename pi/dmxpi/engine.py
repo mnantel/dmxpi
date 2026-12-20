@@ -387,7 +387,7 @@ class Engine:
                     col, sh, dim = (SC.WHITE if int(now * 4) % 2 == 0 else SC.BLACK), None, max(dim, .6)
             rate = None if sh is None else (sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW)
             pan, tilt, extra = aims[i]
-            move = meta[i].get("move", "still") if i < len(meta) else "still"
+            move = step["move"] if step and step.get("move") else meta[i].get("move", "still") if i < len(meta) else "still"
             if move != "still":                 # a moving head sways around where it is aimed
                 a, p = .5 * meta[i].get("swing", .5), self.move_p + .5 * i
                 pan += a * {"circle": math.cos(p), "sweep": math.sin(p), "eight": math.sin(p)}.get(move, 0)

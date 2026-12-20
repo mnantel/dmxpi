@@ -308,6 +308,13 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
       <button class="btn" id="name-save">Rename</button>
     </div>
+    <div class="card" id="midi-card" style="display:none"><h2>MIDI</h2>
+      <div class="row"><span>Input</span><span id="mm-dev"></span></div>
+      <div class="row"><span>Clock</span><span id="mm-bpm"></span></div>
+      <div class="row"><span>Last message</span><span id="mm-heard"></span></div>
+      <div class="row"><span>Bytes received</span><span id="mm-bytes"></span></div>
+      <p class="hint">Live while this tab is open. If the byte count never moves, nothing is reaching the Pi: check that the cable goes from the sender's MIDI OUT to this input's MIDI IN, and that the sender has clock output switched on.</p>
+    </div>
     <div class="card" id="safe-card" style="display:none"><h2>Safety</h2>
       <div class="row"><span>Never use UV</span><button class="switch" id="no-uv" aria-label="Never use UV"></button></div>
       <p class="hint">Keeps every light's UV emitters dark, whatever a scene, a colour or a show asks for. Where UV was wanted you get violet from the other colours instead.</p>
@@ -1118,6 +1125,7 @@ function renderSetup() {
   if (ssh) $('#s-ssh').textContent = 'ssh ' + ssh + '@' + (ips[0] || net.host || 'the Pi');
   $('#sys-switch').style.display = NATIVE ? '' : 'none';
   $('#safe-card').style.display = has('no_uv') ? '' : 'none';
+  $('#midi-card').style.display = has('midi_mon') ? '' : 'none';
   $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#s-pin').textContent = S.pin ? 'On' : 'Off';
   $('#pin-set').textContent = S.pin ? 'Change PIN…' : 'Set a PIN…';
@@ -1584,6 +1592,19 @@ async function learn(kind, button, on) {
   } catch (e) { fail(e); } finally { button.disabled = false; button.textContent = was; }
 }
 const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'Scene brightness'], ['fog_level', 'Fog output']];
+// The MIDI monitor in Setup: asks twice a second while it is on screen.
+let midiBusy = false;
+setInterval(async () => {
+  if (view !== 'setup' || !S || !has('midi_mon') || midiBusy || demo || document.hidden) return;
+  midiBusy = true;
+  try {
+    const r = await send({ op: 'midi.status' }, 2500);
+    $('#mm-dev').textContent = r.device || 'None found';
+    $('#mm-bpm').textContent = r.clock ? r.bpm.toFixed(1) + ' bpm' : 'No clock';
+    $('#mm-heard').textContent = r.heard ? r.heard + (r.heard_age < 2 ? ', just now' : r.heard_age < 120 ? ', ' + Math.round(r.heard_age) + ' s ago' : ', a while ago') : 'Nothing yet';
+    $('#mm-bytes').textContent = r.bytes.toLocaleString();
+  } catch (e) { /* try again next time */ } finally { midiBusy = false; }
+}, 500);
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DOES = [['on', 'Lights on'], ['off', 'Lights off'], ['toggle', 'Lights on or off (toggle)'], ['scene', 'Play a scene'], ['show', 'Start a show'], ['cue', 'Cue: a scene for a moment'], ['fog', 'Puff of fog']];
 const doText = a => a.do === 'scene' ? sceneName(a.scene) : a.do === 'show' ? 'Show: ' + ((SHOWS.find(x => x.id === a.show) || {}).name || '?')
@@ -1669,6 +1690,9 @@ function showSheet(orig) {
       has('moods') && (S.mic === 'ok' || st.mood && st.mood !== 'any') ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
         const m = h('select', { class: 'field' }, [['any', 'Whatever the room sounds like'], ['calm', 'Only while it is quiet'], ['lively', 'Only while there is a beat']].map(([v, t]) => option(v, t, st.mood || 'any')));
         m.addEventListener('change', () => { st.mood = m.value; }); return m; })()) : null,
+      has('step_move') && S.profiles.some(id => typeOf(id).aim) ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
+        const m = h('select', { class: 'field' }, option('', 'Moving lights: as each is set', st.move || ''), (INFO.moves || []).map(k => option(k, 'Moving lights: ' + (MOVE_NAMES[k] || k).toLowerCase(), st.move || '')));
+        m.addEventListener('change', () => { if (m.value) st.move = m.value; else delete st.move; }); return m; })()) : null,
       has('knobs') ? h('div', { class: 'line' }, h('span', { class: 'n' }), (() => {
         const cur = st.palette ? JSON.stringify(st.palette.map(hexOf)) : '', known = PALETTES.map(([name, list]) => [JSON.stringify(list), 'In ' + name + ' colours']);
         const m = h('select', { class: 'field' }, option('', 'In the colours that are set', cur), known.map(([v, t]) => option(v, t, cur)), cur && !known.some(([v]) => v === cur) && option(cur, 'In its own palette', cur));

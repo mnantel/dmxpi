@@ -42,7 +42,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -329,6 +329,14 @@ class Controller:
             raise Err("midi_cc is {controller number: one of %s}" % ", ".join(KNOBS))
         return {str(int(k)): what for k, what in v.items()}
 
+    def op_midi_status(self, m):
+        """What is coming in over MIDI right now, for checking a connection."""
+        md, now = self.midi, time.monotonic()
+        clock = md.running(now) and md.period > 0
+        return {"device": md.device, "status": md.status, "bytes": md.count, "clock": clock,
+                "bpm": round(60 / md.period, 1) if clock else 0,
+                "heard": md.heard[0] if md.heard else "", "heard_age": round(now - md.heard[1], 1) if md.heard else None}
+
     def op_midi_last(self, m):
         """The last note or knob that came in, and how long ago: for "learn"."""
         last = self.midi.last
@@ -605,6 +613,10 @@ class Controller:
                     "fog": bool(st.get("fog")), "mood": st.get("mood", "any")})
                 if st.get("palette"):
                     out["steps"][-1]["palette"] = Controller._palette(st["palette"])
+                if st.get("move"):                  # how the moving heads move during this step
+                    if st["move"] not in MOVES:
+                        raise ValueError("lights move: " + ", ".join(MOVES))
+                    out["steps"][-1]["move"] = st["move"]
                 if st.get("mood", "any") not in ("any", "calm", "lively"):
                     raise Err("mood is any, calm or lively")
             except Err as e:
