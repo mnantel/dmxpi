@@ -319,6 +319,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="row"><span>Address</span><span class="val" id="s-ip"></span></div>
       <div class="row"><span>Version</span><span class="val" id="s-ver"></span></div>
       <div class="row"><span>Microphone</span><span class="val" id="s-mic"></span></div>
+      <div class="row" id="s-via-row" style="display:none"><span>This app reaches it by</span><span class="val" id="s-via"></span></div>
       <div class="row" id="s-ssh-row" style="display:none"><span>Debug</span><span class="val" id="s-ssh"></span></div>
       <button class="btn" id="wifi-btn">Wi-Fi settings…</button>
     </div>
@@ -843,6 +844,9 @@ if (NATIVE) {
           try { await hello(); return; } catch (e) { await sleep(600); }
         }
       })();
+    } else if (m.t === 'via') {      // which way the app is talking; it changes by itself
+      $('#s-via-row').style.display = '';
+      $('#s-via').textContent = m.via === 'net' ? 'The network' : 'Bluetooth';
     } else if (m.t === 'devices') {
       devices = m.list || [];
       renderLink();
@@ -895,8 +899,13 @@ setInterval(async () => {
 }, NATIVE ? 330 : 220);
 
 // ---------------------------------------------------------------- render
+let typedAddr = '';
 function renderLink() {
   const cover = $('#cover');
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#cover') && document.activeElement.tagName === 'INPUT' && !lock && link === 'scanning') {
+    const list = cover.querySelector('.list');      // do not take the box away from someone typing an address
+    if (list) { list.replaceChildren(...devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) }, (d.name || 'Controller') + (d.net ? ' \u00b7 network' : ' \u00b7 Bluetooth')))); return; }
+  }
   $('#banner').classList.toggle('show', !NATIVE && link !== 'connected' && !!S && !lock);
   if (!lock && (link === 'connected' || (!NATIVE && S))) { cover.classList.remove('show'); return; }
   const kids = [];
@@ -920,9 +929,16 @@ function renderLink() {
     kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Connecting…'), h('p', null, linkName || 'Controller'),
       h('button', { class: 'btn', style: 'max-width:240px', onclick: () => NATIVE.postMessage({ t: 'forget' }) }, 'Choose another'));
   } else {
+    // controllers on the network come first: that way is faster than Bluetooth, and reaches further
+    const addr = h('input', { class: 'field', placeholder: 'Or its address, like 192.168.1.40', inputmode: 'url', autocomplete: 'off', autocapitalize: 'none', style: 'max-width:240px;text-align:center;margin-top:18px', value: typedAddr });
+    addr.addEventListener('input', () => { typedAddr = addr.value; });
+    const go = () => { if (addr.value.trim()) NATIVE.postMessage({ t: 'connect', id: 'net:' + addr.value.trim() }); };
+    addr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     kids.push(h('div', { class: 'spinner' }), h('h2', null, 'Looking for controllers…'),
-      h('p', null, 'Power the Pi and stay within a few metres.'),
-      h('div', { class: 'list' }, devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) }, d.name || 'Controller'))));
+      h('p', null, 'Power the Pi and stay within a few metres, or be on the same network.'),
+      h('div', { class: 'list' }, devices.map(d => h('button', { class: 'btn', onclick: () => NATIVE.postMessage({ t: 'connect', id: d.id }) },
+        (d.name || 'Controller') + (d.net ? ' \u00b7 network' : ' \u00b7 Bluetooth')))),
+      addr, h('button', { class: 'btn', style: 'max-width:240px', onclick: go }, 'Connect'));
   }
   if (NATIVE && DEMO && !lock && link !== 'connecting') {
     kids.push(h('button', { class: 'btn', style: 'max-width:240px;margin-top:26px', onclick: startDemo }, 'Try it without a controller'));

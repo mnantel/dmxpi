@@ -113,8 +113,15 @@ Item 4 is only partly done: see its note.
 42. iOS project at 1.5.0 build 2: demo mode covers units and the monitors, new App Store text and
     screenshots, slimmer phone header.
 
+43. `tools/bench.py`: how many lights a computer can run. A Pi 3B works out 64 lights in a quarter
+    of a frame and about 100 comfortably.
+44. The app reaches a controller over the network as well as Bluetooth, uses the network when it
+    can and falls back by itself. Controllers announce themselves by Bonjour. Tried in the
+    simulator against a real Pi over the network; the Bluetooth side of the switch-over needs a phone.
+
 ## Later
 
+- Raise the 16-light limit (64 looks right), with a header that copes with many lights, and a load figure in Setup.
 - The Enttec adapter runs at about 20 frames a second; a shorter, still safe wait after each frame could raise that. Needs testing by eye on real lights.
 - Units: passing a follower's MIDI notes, knobs and start/stop to the leader; lining up timing between the adapter and network units.
 

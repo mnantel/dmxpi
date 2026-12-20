@@ -203,6 +203,7 @@ class Controller:
         self.artnet.set_targets(self.cfg["units"])
         self.artnet.listen, self.artnet.name, self.artnet.base = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi", self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
+        self.port = 0               # the web port, once it is being served
         self._save_timer = None
         self._stopping = threading.Event()
         self.pins = gpio.Pins()
@@ -401,6 +402,11 @@ class Controller:
             self.program(a)
         elif kind == "transport":
             self.transport(bool(a))
+
+    def announce(self):
+        """Tell the network this controller is here, under its name, for the app to find."""
+        if self.port and not self.dev:
+            netcfg.advertise(self.cfg["name"] or "DMXPi", self.port)
 
     def _leader(self):
         who = getattr(self.engine, "taken", "")
@@ -1008,10 +1014,10 @@ class Controller:
     def op_hello(self, m, sess=None):
         pin = self.cfg["pin"]
         if pin and sess is not None and not sess.authed:
-            return {"name": self.cfg["name"], "id": self.id, "version": __version__, "proto": PROTO,
+            return {"name": self.cfg["name"], "id": self.id, "controller": self.id, "version": __version__, "proto": PROTO,
                     "locked": True, "salt": pin["salt"], "iters": pin["iters"], "nonce": self._challenge()}
         return {
-            "name": self.cfg["name"], "id": self.id, "version": __version__, "proto": PROTO,
+            "name": self.cfg["name"], "id": self.id, "controller": self.id, "version": __version__, "proto": PROTO,
             "locked": False, "iters": KDF_ITERS,
             "max_fixtures": MAX_FIXTURES, "max_fog": MAX_FOG, "format": profiles.FORMAT,
             "types": profiles.catalogue(self.cfg["library"]),
@@ -1445,6 +1451,7 @@ class Controller:
         self._bump(save=True)
         if self.on_rename:
             self.on_rename(name)
+        self.announce()
 
     # ---- network
     def op_wifi_scan(self, m):

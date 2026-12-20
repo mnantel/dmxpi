@@ -1,4 +1,5 @@
 """Network status and Wi-Fi setup through NetworkManager (nmcli)."""
+import os
 import shutil
 import socket
 import subprocess
@@ -173,6 +174,32 @@ def _clean(text):
     text = (text or "").strip().splitlines()
     line = text[-1] if text else ""
     return line[7:] if line.startswith("Error: ") else line
+
+
+def advertise(name, port, path="/etc/avahi/services/dmxpi.service"):
+    """Announce this controller on the network (Bonjour, by way of Avahi), so the app can list it
+    without Bluetooth. Avahi reads the file again whenever it changes. Returns True if it wrote it."""
+    import socket
+    from xml.sax.saxutils import escape
+    host = socket.gethostname().split(".")[0] + ".local"
+    text = ('<?xml version="1.0" standalone="no"?>\n<!DOCTYPE service-group SYSTEM "avahi-service.dtd">\n'
+            '<service-group>\n  <name>%s</name>\n  <service>\n    <type>_dmxpi._tcp</type>\n    <port>%d</port>\n'
+            '    <txt-record>host=%s</txt-record>\n  </service>\n</service-group>\n' % (escape(name), port, escape(host)))
+    try:
+        if not os.path.isdir(os.path.dirname(path)):
+            return False
+        try:
+            if open(path).read() == text:
+                return False
+        except OSError:
+            pass
+        with open(path + ".tmp", "w") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
+        return True
+    except OSError as e:
+        print("could not announce on the network:", e, flush=True)
+        return False
 
 
 class FakeNet:

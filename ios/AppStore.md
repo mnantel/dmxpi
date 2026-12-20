@@ -65,6 +65,7 @@ Primary: Utilities. Secondary: Music.
     • Lead Art-Net nodes and other DMXPi controllers as one rig
     • Safety switches for UV and fast flashing
     • A new layout, and a monitor showing exactly what is sent to the lights
+    • Uses your Wi-Fi when the controller is on it, for a faster link, and Bluetooth when it is not
 
 ## Keywords
 
@@ -95,6 +96,8 @@ Free, all countries.
     TO REVIEW WITHOUT THE HARDWARE: on the first screen ("Looking for controllers…"), tap "Try it without a controller". This opens a built-in demo with four pretend lights, a fog machine and a microphone. Colours, brightness, scenes, the fixture and scene libraries, fog and Wi-Fi setup all respond. A card at the top labels it as a demo, with an Exit button.
 
     A video of the app driving real lights: <ADD LINK>
+
+    The app reaches the controller over Bluetooth LE, and over the local network when both are on one (it asks for local network access for this, and finds the controller by Bonjour). It switches between the two by itself.
 
     Why this is an app and not a website: it uses Core Bluetooth to find and control the controller with no network at all, sets up the controller's Wi-Fi, and delivers controller software updates over Bluetooth.
 

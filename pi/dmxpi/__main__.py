@@ -26,6 +26,8 @@ def main():
     ctl.start()
 
     httpd = make_server(ctl, port)
+    ctl.port = port
+    ctl.announce()
     threading.Thread(target=httpd.serve_forever, name="http", daemon=True).start()
 
     ble = ble_mod.BLE(ctl)

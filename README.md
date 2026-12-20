@@ -75,6 +75,14 @@ not exist in the simulator, so it only shows "No Bluetooth" there.
 Every Xcode build runs `tools/build.py`, so the app always carries the current controller
 build. When the connected Pi runs something older, Setup shows **Update available**.
 
+The app has two ways to a controller and uses whichever works, without asking. Bluetooth needs
+no network. Once connected that way, the controller tells the app its addresses, and the app
+moves to the network when it can reach it there (it is faster, and carries a big rig's state
+easily); if the network drops, it carries on over Bluetooth. Controllers on the same network
+are also listed directly (they announce themselves by Bonjour as `_dmxpi._tcp`), and an
+address can be typed. Setup shows which way is in use. `ios/DMXPi/NetLink.swift` is the network
+side; `Bridge.swift` chooses between the two.
+
 ## PIN lock
 
 Setup > Security sets a PIN. After that every phone and browser has to enter it once (it is
@@ -131,6 +139,31 @@ Plug in any USB microphone, or a USB sound card fed from a mixer's line output, 
 and pulse the brightness; in silence the lights carry on as normal. Nothing needs
 configuring, and the microphone can be plugged in or pulled out at any time. Try it without
 hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
+
+## More than one controller
+
+One controller can lead others over its Ethernet port, so a rig is not limited to one DMX
+cable. In Setup > Units on the leader, "Add a unit" finds what is on the network:
+
+- **An Art-Net node** (tried with a PKnight CR011R): set the node to turn Art-Net into DMX,
+  and note its Net, Subnet and Universe. The leader sends it one universe.
+- **Another DMXPi** with its own adapter: adding it tells it to follow, and it then plays
+  what the leader sends on its own adapter. On its own page it can be set to stay dark or
+  to play its own scenes when no one is leading.
+
+Each unit is a universe of 512 channels, up to seven besides the leader's own adapter, and
+each light is put on a unit by name next to its address. A leader needs no adapter of its own.
+
+Plug the units and the leader into one switch. If that network has a router, addresses are
+handed out and nothing more is needed; on a switch by itself, give each unit a fixed address
+in the same range (2.x.x.x with mask 255.0.0.0 is the convention) and set the leader's port
+to match in the same sheet. Keep that range different from your Wi-Fi's.
+
+The microphone and the MIDI cable can stay on a follower: it tells its leader what it hears
+(level, beat, tempo and bar) and passes on notes, knobs, program changes and start/stop.
+
+The safety settings apply on every controller a frame passes through. `dmx.health` reports
+how evenly frames are made, arrive and leave, for finding a stutter.
 
 ## Beyond the basics (1.4)
 
@@ -258,7 +291,7 @@ from `…0003`, carrying frames `[kind][3-byte length][body]` (kind 1 JSON, 2 up
   the web UI is plain http, so someone recording the radio or the network can still see a
   Wi-Fi password as it is sent, and can try to guess a short PIN from a recorded unlock.
   Use a long PIN where that matters.
-- One fixture type (Mega Hex L Par, 17 channels), up to 16 fixtures.
+- Up to 16 lights and 4 fog machines in all, however many units they are spread over.
 
 ## Licence
 
