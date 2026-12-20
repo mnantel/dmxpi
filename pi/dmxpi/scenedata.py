@@ -40,9 +40,19 @@ Patterns:
             brightness in silence. Light n takes colour n of the palette; with shift = 1
             the colour instead slides from the first of the palette to the last as it gets louder.
 
+  formula   your own sums, worked out for every light on every frame (see formula.py for what
+            they may use). bright = the brightness, 0 to 1; mix = where in the palette the
+            colour is taken from, 0 for the first colour to 1 for the last, or with wheel = 1
+            where on the colour wheel. rate = beats a second while no music is followed.
+            {"pattern": "formula", "colors": ["#ff0000", "#0000ff"], "bright": "pulse(beat - x, 4)", "mix": "x"}
+
 A layer may say "group": a name, to play only on the lights the user has put in that group.
 A layer may say "only": "odd", "even", "first" or "second" to play on every other light, or on
 one half of the rig. While music is being followed, pulse and snap take their beat from it.
+
+A scene may name one or two sliders of its own, "knobs": {"a": "Width", "b": "Tilt"}: they
+appear on the Live screen while it plays, can be driven by a MIDI knob, and its formulas
+read them as a and b (0 to 1).
 
 A scene may also set "strobe" (0..1, or "energy" to follow the Energy slider), which uses
 the fixtures' own strobe, and "fog" ({"every": seconds, "for": seconds}), which the
@@ -54,6 +64,7 @@ is what the format number is for.
 import math
 import re
 
+from . import formula
 from . import scenes as SC
 
 FORMAT = 1
@@ -78,10 +89,15 @@ PATTERNS = {
     "strike": {"gap": None},
     "sound": {"band": (0, 3, 0), "spread": (0, 1, 0), "floor": (0, 1, 0), "shift": (0, 1, 0)},
     "each": {},
+    "formula": {"rate": (.05, 10, 2), "wheel": (0, 1, 0)},
     # MIDI notes: "how" 0 = a light per note, 1 = every light, 2 = the next light along;
     # "pitch" 1 = coloured by pitch, 0 = in the layer's own colours
     "notes": {"how": (0, 2, 0), "decay": (.03, 5, .4), "pitch": (0, 1, 1)},
 }
+
+
+# pattern -> {parameter: default}, for the parameters that are formulas
+TEXTS = {"formula": {"bright": "wave(t / 4 + x)", "mix": "x"}}
 
 
 def spec():
@@ -89,7 +105,8 @@ def spec():
     pats = {}
     for name, params in PATTERNS.items():
         pats[name] = {k: [.2, 600, [3, 10]] if v is None else list(v) for k, v in params.items()}
-    return {"patterns": pats, "only": list(ONLY), "groups": list(GROUPS), "max_layers": MAX_LAYERS, "max_colors": MAX_COLORS}
+    return {"texts": TEXTS, "names": list(formula.NAMES), "funcs": {k: v[0] for k, v in formula.FUNCS.items()},
+            "patterns": pats, "only": list(ONLY), "groups": list(GROUPS), "max_layers": MAX_LAYERS, "max_colors": MAX_COLORS}
 
 
 def colour(v):
@@ -128,7 +145,8 @@ def check(d):
         if not isinstance(layer, dict) or layer.get("pattern") not in PATTERNS:
             raise ValueError("%s: unknown pattern" % where)
         spec = PATTERNS[layer["pattern"]]
-        extra = set(layer) - set(spec) - {"pattern", "colors", "level", "only", "group"}
+        texts = TEXTS.get(layer["pattern"], {})
+        extra = set(layer) - set(spec) - set(texts) - {"pattern", "colors", "level", "only", "group"}
         if extra:
             raise ValueError("%s: %s does not take %s" % (where, layer["pattern"], ", ".join(sorted(extra))))
         cols = layer.get("colors")
@@ -149,6 +167,13 @@ def check(d):
                         raise ValueError("gap is [shortest, longest]")
                 elif key in layer or limits[2] is not None:
                     new[key] = _num(layer.get(key, limits[2]), limits[0], limits[1], key)
+            for key, default in texts.items():
+                text = layer.get(key, default)
+                try:
+                    formula.build(text)
+                except ValueError as e:
+                    raise ValueError("%s: %s" % (key, e))
+                new[key] = text.strip()
             if layer.get("only", "all") != "all":
                 if layer["only"] not in ONLY:
                     raise ValueError("only is one of " + ", ".join(ONLY))
@@ -161,6 +186,13 @@ def check(d):
         except ValueError as e:
             raise ValueError("%s: %s" % (where, e))
         out["layers"].append(new)
+    if "knobs" in d:
+        knobs = d["knobs"]
+        if not isinstance(knobs, dict) or set(knobs) - {"a", "b"} or any(
+                not isinstance(v, str) or not 1 <= len(v.strip()) <= 14 or not v.isprintable() for v in knobs.values()):
+            raise ValueError("knobs is {a: a name, b: a name}, each up to 14 characters")
+        if knobs:
+            out["knobs"] = {k: knobs[k].strip() for k in sorted(knobs)}
     if "strobe" in d:
         out["strobe"] = "energy" if d["strobe"] == "energy" else _num(d["strobe"], 0, 1, "strobe")
     if "fog" in d:
@@ -360,6 +392,35 @@ class Sound(Layer):
         return out
 
 
+class Formula(Layer):
+    knobs = (.5, .5)
+
+    def setup(self):
+        self.bright, self.mix, self.secs = formula.build(self.s["bright"]), formula.build(self.s["mix"]), 0.0
+
+    def draw(self, p, t, act):
+        self.secs += self.dt
+        idle = .3 + .2 * math.sin(t * .8)           # nothing to hear: breathe gently
+        snd = self.sound or [idle] * 4
+        n, cols, wheel = self.n, self.cols, self.s["wheel"] >= .5
+        env = {"t": self.secs, "beat": self.beat(), "n": float(n), "energy": float(act), "a": self.knobs[0], "b": self.knobs[1],
+               "level": snd[0], "bass": snd[1], "mid": snd[2], "high": snd[3]}
+        out = []
+        for i in range(n):
+            env["i"], env["x"] = float(i), i / (n - 1) if n > 1 else 0.0
+            k, m = min(max(self.bright(env), 0.0), 1.0), self.mix(env)
+            if wheel:
+                col = SC.hue(m)
+            elif len(cols) > 1:
+                at = min(max(m, 0.0), 1.0) * (len(cols) - 1)
+                a = min(int(at), len(cols) - 2)
+                col = SC.lerp(cols[a], cols[a + 1], at - a)
+            else:
+                col = cols[0]
+            out.append(SC.scale(col, k))
+        return out
+
+
 class Notes(Layer):
     notes = None
 
@@ -376,7 +437,7 @@ class Notes(Layer):
 
 
 LAYERS = {"notes": Notes, "solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pulse": Pulse, "snap": Snap,
-          "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike, "sound": Sound, "each": Each}
+          "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike, "sound": Sound, "each": Each, "formula": Formula}
 
 
 class DataScene(SC.Scene):
@@ -393,7 +454,7 @@ class DataScene(SC.Scene):
     def frame(self, t, act):
         cols = None
         for layer in self.layers:
-            layer.sync, layer.sound, layer.notes = self.sync, self.sound, self.notes
+            layer.sync, layer.sound, layer.notes, layer.knobs = self.sync, self.sound, self.notes, self.knobs
             got = layer.frame(t, act)
             cols = got if cols is None else [SC.add(a, b) for a, b in zip(cols, got)]
         strobe = self.d.get("strobe")
@@ -442,6 +503,10 @@ BUILTIN = [check(d) for d in [
     {"id": "offbeat", "name": "Offbeat", "group": "music", "desc": "gold on the beat, violet in between, on alternate lights",
      "layers": [{"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": [[1, .6, 0, 0, 1, 0]], "only": "odd"},
                 {"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": ["#7000ff"], "only": "even"}]},
+    {"id": "ripple", "name": "Ripple", "group": "ambient", "desc": "teal to violet, rolling along the lights (made of formulas: share it to see how)",
+     "layers": [{"pattern": "formula", "colors": ["#00c0a0", "#2040ff", "#9000ff"],
+                 "bright": ".25 + .75 * wave(t / 5 - x * (.2 + 1.2 * a))", "mix": "wave(t / 11 + x * b)"}],
+     "knobs": {"a": "Ripples", "b": "Colours"}},
     {"id": "limelight", "name": "Limelight", "group": "music", "desc": "plain warm white that swells with the music: for a band, not a party",
      "layers": [{"pattern": "sound", "band": 0, "floor": .35, "colors": [[1, .62, .28, 0, .7, 0]]}]},
 ]]
@@ -449,12 +514,21 @@ BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
 
 
 # ------------------------------------------------------------------ one list of built-in and data scenes
+def on_beat(d):
+    """Whether a scene described as data takes its timing from the beat (as against the sound itself, or nothing)."""
+    return any(layer["pattern"] in ("pulse", "snap") or layer["pattern"] == "chase" and layer.get("beat")
+               or layer["pattern"] == "formula" and re.search(r"\bbeat\b", layer["bright"] + " " + layer["mix"]) for layer in d["layers"])
+
+
 def listing(lib):
     out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
     for c, s in zip(out, SC.SCENES):
         if issubclass(s, SC.NoteScene):
             c["midi"] = True            # dark unless notes are being played
-    out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True} for d in BUILTIN]
+        if "beats" in s.frame.__code__.co_names:
+            c["beat"] = True            # steps on the beat while music is followed
+    out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True, "data": True, **({"knobs": d["knobs"]} if "knobs" in d else {}),
+             **({"beat": True} if on_beat(d) else {})} for d in BUILTIN]
     for sid in sorted(lib or {}):
         try:
             d = check(lib[sid])
@@ -463,6 +537,10 @@ def listing(lib):
         out.append({"key": PREFIX + sid, "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": "strobe" not in d, "custom": True})
         if any(layer["pattern"] == "notes" for layer in d["layers"]):
             out[-1]["midi"] = True
+        if "knobs" in d:
+            out[-1]["knobs"] = d["knobs"]
+        if on_beat(d):
+            out[-1]["beat"] = True
     return out
 
 

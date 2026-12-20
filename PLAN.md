@@ -122,8 +122,14 @@ Item 4 is only partly done: see its note.
 45. A Live screen: big Blackout / Flash / Hit / Next / Tap / Fog, brightness and energy, favourites and
     shows as large buttons, and nothing else. The phone stays awake while it is up.
 
+46. Formula layers (`formula.py`: checked sums, never run as Python), and Share / Import for scenes as text.
+
+47. Your own Live buttons (`pads`), sliders of a scene's own (`knobs`, read by formulas as a and b), and
+    following the beat at half or double (`beat_mult`).
+
 ## Later
 
+- A plugins folder on the Pi for scenes written in Python, put there by the owner only (never from the app or an import).
 - Raise the 16-light limit (64 looks right), with a header that copes with many lights, and a load figure in Setup.
 - The Enttec adapter runs at about 20 frames a second; a shorter, still safe wait after each frame could raise that. Needs testing by eye on real lights.
 - Units: passing a follower's MIDI notes, knobs and start/stop to the leader; lining up timing between the adapter and network units.

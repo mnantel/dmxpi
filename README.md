@@ -83,6 +83,26 @@ are also listed directly (they announce themselves by Bonjour as `_dmxpi._tcp`),
 address can be typed. Setup shows which way is in use. `ios/DMXPi/NetLink.swift` is the network
 side; `Bridge.swift` chooses between the two.
 
+### Formulas, and sharing scenes
+
+A layer can be the `formula` pattern: two small sums, worked out for every light on every frame,
+one for brightness and one for where in the palette the colour comes from.
+
+    {"pattern": "formula", "colors": ["#ff0000", "#0000ff"], "bright": "pulse(beat - x, 4)", "mix": "x"}
+
+They may use time, the beat, the light's place in the rig, and what the microphone hears, with a
+short list of functions (`pi/dmxpi/formula.py` has the list). A formula is checked piece by piece
+and never run as Python, so a scene from someone else can do arithmetic and nothing more. That is
+what makes scenes safe to pass around: the ⋯ on any scene made of layers has "Share this
+scene", which gives its text, and "Import a scene" under My scenes takes one.
+
+A scene can name one or two sliders of its own (`"knobs": {"a": "Width"}`), read by its formulas
+as `a` and `b`. They show on the Live screen while it plays, and a MIDI knob can drive them.
+
+The Live screen also takes up to 12 buttons of your own (`pads`), each doing what a trigger can:
+a scene, a show, a scene for a few seconds, a puff of fog. And since no ear can say whether a
+song is felt at 60 or 120, ½× and 2× follow the music at half or double the tempo found.
+
 ## PIN lock
 
 Setup > Security sets a PIN. After that every phone and browser has to enter it once (it is

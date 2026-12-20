@@ -163,6 +163,16 @@ class Engine:
             res.append([round(r * dim * 255), round(g * dim * 255), round(b * dim * 255), 0 if sh is None else 1])
         return res
 
+    def _beat(self, au, now):
+        """The beat as the scenes are to follow it: (a rising count, seconds since the last one).
+        The tempo found may be twice or half the one the music is felt at, and no ear can say
+        which, so the user can have every other beat, or one in between as well."""
+        mult = self.s.get("beat_mult", 1.0)
+        if mult not in (.5, 2.0):
+            mult = 1.0
+        pos = au.position(now) * mult
+        return pos, (pos - math.floor(pos)) * au.period / mult
+
     # ---- changing with the music
     def _phrase(self, now, due, wait):
         """Whether to move on to the next scene now, for a change that falls due at `due` after
@@ -311,13 +321,14 @@ class Engine:
             want = 1.0 if au and s.get("music") and au.active(now) else 0.0
             self.music += (want - self.music) * (1 - math.exp(-dt / .4))
             if au and self.music > .01:
-                if au.beats != self.beats:
-                    self.beats = au.beats
+                pos, ago = self._beat(au, now)
+                if int(pos) != self.beats:
+                    self.beats = int(pos)
                     self.push = min(self.push + .22, .6)
                 pushed = min(self.push, dt * 2.5)
                 self.push -= pushed
                 self.warp += pushed * self.music
-                env = max(au.pulse(now), .7 * au.level)
+                env = max(math.exp(-ago / .18), .7 * au.level)
                 gain = 1 - self.music * s.get("music_depth", .7) * (1 - env)
 
             meta = s.get("lights") or []
@@ -367,7 +378,7 @@ class Engine:
                         if pick:
                             s["scene"], changed = pick, True  # picked up as a source change on the next tick
                 self.was_shuffle = s["shuffle"] and not show
-                sync = au.position(now) if au and self.music > .5 else None
+                sync = self._beat(au, now)[0] if au and self.music > .5 else None
                 sound = [au.level] + list(au.bands) if au and (au.status == "ok" or now < au.lent_until) and au.active(now) else None
                 levels = s.get("levels") or {}
                 md = getattr(self, "midi", None)
@@ -375,6 +386,7 @@ class Engine:
 
                 def play(scene, t, label):
                     scene.sync, scene.sound, scene.notes = sync, sound, notes
+                    scene.knobs = (s.get("knob_a", .5), s.get("knob_b", .5))
                     try:
                         return scene.frame(t, act)
                     except Exception as e:

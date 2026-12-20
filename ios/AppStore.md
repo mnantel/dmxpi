@@ -31,7 +31,7 @@ Primary: Utilities. Secondary: Music.
 
     WHAT YOU CAN DO
     • Set a colour for every light, or each light on its own, with red, green, blue, lime, amber and UV
-    • Play 43 built-in scenes, from soft ambient washes to party chases and spooky looks, add more from the scene library, or build your own
+    • Play 44 built-in scenes, from soft ambient washes to party chases and spooky looks, add more from the scene library, or build your own
     • Let the lights follow the music with a small USB microphone, a MIDI clock, or a tempo you tap
     • Play the lights from a MIDI keyboard, and map its knobs to brightness and energy
     • String scenes into shows, start them on a schedule or at sunset, and fire cues from a button or a MIDI note

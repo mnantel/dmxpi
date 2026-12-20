@@ -75,6 +75,7 @@ class Scene:
     shuffle = True     # eligible for shuffle
     sync = None        # set by the engine while music is followed: beats heard, as a rising number
     sound = None       # set by the engine while a microphone hears something: [loudness, bass, mids, highs]
+    knobs = (.5, .5)   # set by the engine: the two sliders a scene's formulas can read
     notes = None       # set by the engine: MIDI notes played lately, as (note, velocity, seconds ago, number in the order played)
 
     def __init__(self, n, rng):

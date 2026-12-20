@@ -47,10 +47,11 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
+FEATURES = ["beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
-KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
+MAX_PADS = 12             # buttons of the user's own on the Live screen
+KNOBS = ("master", "speed", "scene_level", "fog_level", "knob_a", "knob_b")   # what a MIDI knob can drive
 DOES = ("on", "off", "toggle", "scene", "show", "cue", "fog")   # what a schedule entry or a trigger can do   # what this controller can do beyond the first protocol
 FOG_EVERY = (30, 3600)   # automatic fog: seconds between puffs
 FOG_FOR = (1, 20)        # seconds per puff, and the longest manual burst
@@ -91,6 +92,10 @@ DEFAULTS = {
     "shuffle_favs": False,    # shuffle among the favourites rather than the group
     "schedule": [],           # see check_plan
     "triggers": [],
+    "pads": [],               # the user's own Live buttons: {"id", "name", "do", ...} (see check_pad)
+    "knob_a": 0.5,            # two sliders that a scene's formulas can read, as a and b
+    "knob_b": 0.5,
+    "beat_mult": 1.0,         # follow the music at half (.5) or double (2) the tempo found
     "tz": "",                 # time zone for the schedule, e.g. "America/Toronto" (set by the page)
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
@@ -557,7 +562,7 @@ class Controller:
             saved = json.loads((self.data / "config.json").read_text())
             if isinstance(saved, dict):
                 cfg.update({k: v for k, v in saved.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])
-                            or k in ("master", "strobe", "speed", "fog_level", "fade", "music_depth") and isinstance(v, (int, float))})
+                            or k in ("master", "strobe", "speed", "fog_level", "fade", "music_depth", "knob_a", "knob_b") and isinstance(v, (int, float))})
         except (OSError, ValueError):
             pass
         try:  # a hand-edited or damaged file must never stop the controller from starting
@@ -573,7 +578,7 @@ class Controller:
             cfg["fog_every"] = self._fog_num(cfg["fog_every"], FOG_EVERY, True)
             cfg["fog_for"] = self._fog_num(cfg["fog_for"], FOG_FOR, False)
             cfg["colors"] = [_color(c) for c in cfg["colors"]]
-            for k in ("master", "strobe", "speed", "music_depth"):
+            for k in ("master", "strobe", "speed", "music_depth", "knob_a", "knob_b"):
                 cfg[k] = _unit(cfg[k], k)
             cfg["fade"] = self._range(cfg["fade"], 0, FADE_MAX, "fade")
             cfg["dwell"] = self._dwell(cfg["dwell"])
@@ -775,6 +780,33 @@ class Controller:
         return out
 
     @staticmethod
+    def check_pad(d, scene_lib, shows):
+        """A button of the user's own on the Live screen: {"id", "name", "do": ..., and what "do" needs}, as for a trigger."""
+        if not isinstance(d, dict):
+            raise Err("a button is an object")
+        name = d.get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 14 or not name.isprintable():
+            raise Err("a button needs a name of up to 14 characters")
+        out = Controller.check_plan(dict(d, at="00:00", days=[0]), False, scene_lib, shows)
+        for k in ("at", "days", "on"):
+            out.pop(k, None)
+        out["name"] = name.strip()
+        return out
+
+    def op_pad_run(self, m):
+        """Press one of the user's own Live buttons."""
+        pad = next((x for x in self.cfg["pads"] if x["id"] == m.get("id")), None)
+        if not pad:
+            raise Err("unknown button")
+        if "scene" in pad and not scenedata.known(pad["scene"], self.cfg["scene_lib"]):
+            raise Err("that button's scene is no longer here")
+        if "show" in pad and not any(x["id"] == pad["show"] for x in self.cfg["shows"]):
+            raise Err("that button's show is no longer here")
+        if pad["do"] == "fog" and not self.cfg["fog"]:
+            raise Err("no fog machine is set up")
+        self.run(pad)
+
+    @staticmethod
     def check_show(d, scene_lib):
         """A show: {"id", "name", "order": loop | shuffle | once, "fade": seconds between steps,
         "steps": [{"scene": key, "secs": how long, "level": brightness or null for the scene's own,
@@ -903,7 +935,7 @@ class Controller:
                 "shuffle": c["shuffle"], "fixtures": list(c["fixtures"]),
                 "profiles": list(c["profiles"]), "fog": [dict(f) for f in c["fog"]],
                 "fog_level": round(c["fog_level"], 3), "fog_every": c["fog_every"], "fog_for": c["fog_for"],
-                "fog_cues": c["fog_cues"],
+                "fog_cues": c["fog_cues"], "pads": [dict(x) for x in c["pads"]], "beat_mult": c["beat_mult"], "knob_a": round(c["knob_a"], 3), "knob_b": round(c["knob_b"], 3),
                 "music": c["music"], "mic": "ok" if self._lent() else self.audio.status, "mic_name": self.audio.device, "mic_from": self._lent(),
                 "dmx": self.dmx.status(), "net": self.net_state,
                 "pin": c["pin"] is not None, "country": c["country"],
@@ -1060,7 +1092,18 @@ class Controller:
                 if not isinstance(m["on"], bool):
                     raise Err("bad on")
                 new["on"] = m["on"]
-            for k in ("master", "strobe", "speed", "fog_level", "music_depth"):
+            if "beat_mult" in m:
+                if isinstance(m["beat_mult"], bool) or m["beat_mult"] not in (.5, 1, 2):
+                    raise Err("beat_mult is 0.5, 1 or 2")
+                new["beat_mult"] = float(m["beat_mult"])
+            if "pads" in m:
+                pads = m["pads"]
+                if not isinstance(pads, list) or len(pads) > MAX_PADS:
+                    raise Err("up to %d buttons" % MAX_PADS)
+                new["pads"] = [self.check_pad(d, self.cfg["scene_lib"], self.cfg["shows"]) for d in pads]
+                if len({d["id"] for d in new["pads"]}) != len(new["pads"]):
+                    raise Err("two buttons share an id")
+            for k in ("master", "strobe", "speed", "fog_level", "music_depth", "knob_a", "knob_b"):
                 if k in m:
                     new[k] = _unit(m[k], k)
             if "fade" in m:
@@ -1346,7 +1389,8 @@ class Controller:
 
     def op_scene_get(self, m):
         """The full description of a scene stored on this controller, for editing."""
-        d = self.cfg["scene_lib"].get(m.get("id")) if isinstance(m.get("id"), str) else None
+        sid = m.get("id") if isinstance(m.get("id"), str) else ""
+        d = self.cfg["scene_lib"].get(sid) or scenedata.BUILTIN_BY_KEY.get(sid)    # the built-in ones too: to share, or start from
         if d is None:
             raise Err("unknown scene")
         return {"scene": json.loads(json.dumps(d))}

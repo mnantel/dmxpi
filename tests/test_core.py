@@ -682,6 +682,38 @@ class IdeasTest(ControllerTest):
             au.tick(t)
         self.assertEqual(au.beats - n, 3)
 
+    def test_live_buttons_of_the_users_own(self):
+        pads = [{"id": "p1", "name": "Storm", "do": "cue", "scene": "lightning", "secs": 5}, {"id": "p2", "name": "Party", "do": "scene", "scene": "disco"}]
+        self.assertTrue(self.cmd(op="set", pads=pads)["ok"])
+        self.assertEqual([p["name"] for p in self.ctl.state()["pads"]], ["Storm", "Party"])
+        self.cmd(op="pad.run", id="p2")
+        self.assertEqual(self.ctl.state()["scene"], "disco")
+        self.cmd(op="pad.run", id="p1")
+        self.assertEqual(self.ctl.engine.cue_req, ("lightning", 5.0, False))
+        self.assertFalse(self.cmd(op="pad.run", id="nope")["ok"])
+        for bad in ([{"id": "p1", "name": "", "do": "on"}], [{"id": "p1", "name": "x", "do": "scene", "scene": "nope"}], [pads[0], pads[0]], [dict(pads[0], id="p%d" % k) for k in range(13)], "x"):
+            self.assertFalse(self.cmd(op="set", pads=bad)["ok"], bad)
+        self.cmd(op="set", knob_a=.2)
+        self.assertEqual(self.ctl.state()["knob_a"], .2)
+
+    def test_the_beat_can_be_followed_at_half_or_double(self):
+        import types
+        self.assertTrue(self.cmd(op="set", beat_mult=2)["ok"])
+        self.assertEqual(self.ctl.state()["beat_mult"], 2)
+        self.assertFalse(self.cmd(op="set", beat_mult=3)["ok"])
+        eng = self.ctl.engine
+        au = types.SimpleNamespace(beats=10, beat_at=100.0, period=.5)
+        au.position = lambda now: au.beats + min(max(now - au.beat_at, 0.0) / au.period, .97)
+        for mult, now, beat, since in ((1, 100.1, 10, .1), (2, 100.1, 20, .1), (2, 100.3, 21, .05), (.5, 100.1, 5, .1)):
+            eng.s["beat_mult"] = mult
+            pos, ago = eng._beat(au, now)
+            self.assertEqual(int(pos), beat, (mult, now))
+            self.assertAlmostEqual(ago, since, places=3, msg=str((mult, now)))
+        au.beats, au.beat_at = 11, 100.5                    # at half, the odd beat is not one: the last was a beat ago
+        pos, ago = eng._beat(au, 100.6)
+        self.assertEqual(int(pos), 5)
+        self.assertAlmostEqual(ago, .6, places=3)
+
     def test_a_leader_borrows_a_followers_ears(self):
         from dmxpi.audio import Audio
         from dmxpi.ears import Ears, HEAD
@@ -1246,7 +1278,7 @@ class SceneDataTest(unittest.TestCase):
                         self.assertTrue(sh is None or SC.STROBE_SLOW <= sh <= SC.STROBE_FAST)
                         lit += sum(col)
                 self.assertGreater(lit, 1, path.name + " stays dark")
-        self.assertEqual(used | {"each", "notes"}, set(scenedata.PATTERNS))    # the library exercises every pattern ("each" and "notes" have tests of their own)
+        self.assertEqual(used | {"each", "notes", "formula"}, set(scenedata.PATTERNS))    # the library exercises every pattern ("each", "notes" and "formula" have tests of their own)
 
     def test_a_scene_can_be_added_played_and_removed(self):
         tmp = tempfile.TemporaryDirectory()
@@ -1281,6 +1313,40 @@ class SceneDataTest(unittest.TestCase):
         self.assertTrue(ctl.handle({"op": "scene.remove", "id": "t1"})["ok"])
         self.assertEqual(ctl.state()["scene"], "warmglow")
         self.assertFalse(ctl.handle({"op": "scene.remove", "id": "t1"})["ok"])
+
+    def test_a_scene_can_be_made_of_formulas_and_nothing_else(self):
+        from dmxpi import formula
+        env = dict(t=1.0, beat=2.25, i=1.0, n=4.0, x=1 / 3, level=.5, bass=.8, mid=.2, high=.1, energy=.5)
+        for text, want in [("1 + 2 * 3", 7), ("2 ^ 3", 8), ("bass > .5", 1), ("pick(x < .2, 5, 6)", 6), ("frac(beat)", .25), ("clamp(9, 0, 1)", 1),
+                           ("1 / 0", 0), ("10 ** 10 ** 10", 0), ("(-1) ** .5", 0), ("mix(2, 4, .5)", 3), ("-n + pi - pi", -4), ("tri(.25)", .5)]:
+            self.assertAlmostEqual(formula.build(text)(env), want, places=6, msg=text)
+        self.assertTrue(0 <= formula.build("noise(t * 3)")(env) <= 1)
+        for bad in ["__import__('os')", "open", "t.real", "'a' * 3", "[1, 2]", "lambda: 1", "sin", "sin(1, 2)", "nope(1)", "x if x else 1", "t; t",
+                    "(" * 300 + "1" + ")" * 300, "1+" * 70 + "1", "t = 1", "sin(*x)", "max(1, b=2)", "", None, "1e999", "f'{t}'", "t and 1", "not t", "t[0]", "~1"]:
+            with self.assertRaises(ValueError, msg=str(bad)[:30]):
+                formula.build(bad)
+        d = scenedata.check({"id": "f1", "name": "Wave", "group": "mine", "layers": [
+            {"pattern": "formula", "colors": ["#ff0000", "#0000ff"], "bright": "pulse(beat - x, 4)", "mix": "x"}]})
+        sc = scenedata.DataScene(4, random.Random(1), d)
+        sc.frame(0.0, .5)
+        cols = [c for c, _ in sc.frame(.1, .5)]
+        self.assertGreater(cols[0][0], .3)                          # the first light is red...
+        self.assertGreater(cols[3][2], cols[3][0])                  # ...the last one blue
+        self.assertTrue(all(0 <= v <= 1 for c in cols for v in c))
+        with self.assertRaises(ValueError):
+            scenedata.check(dict(d, layers=[dict(d["layers"][0], bright="exec(1)")]))
+
+    def test_a_scene_can_have_sliders_of_its_own(self):
+        d = scenedata.check({"id": "k1", "name": "Knobs", "group": "mine", "knobs": {"a": "Width"},
+                             "layers": [{"pattern": "formula", "colors": ["#ffffff"], "bright": "a", "mix": "0"}]})
+        self.assertEqual(d["knobs"], {"a": "Width"})
+        sc = scenedata.DataScene(2, random.Random(1), d)
+        sc.knobs = (.25, .5)
+        self.assertAlmostEqual(sc.frame(0.0, .5)[0][0][0], .25)
+        self.assertEqual(next(x for x in scenedata.listing({"k1": d}) if x["key"] == "lib.k1")["knobs"], {"a": "Width"})
+        for bad in ({"c": "x"}, {"a": ""}, {"a": 3}, "a"):
+            with self.assertRaises(ValueError):
+                scenedata.check(dict(d, knobs=bad))
 
     def test_shuffle_includes_added_scenes(self):
         cfg = {"scene": "rainbow", "scene_lib": {"t1": scenedata.check(self.GOOD)}}
