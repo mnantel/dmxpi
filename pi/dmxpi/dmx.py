@@ -7,6 +7,8 @@ retrying while the adapter is unplugged, so it can be hot-plugged at any time.
 import threading
 import time
 
+from .pace import Pace
+
 FRAME_TX_TIME = 513 * 11 / 250000  # ~22.6ms on the wire
 
 
@@ -16,6 +18,7 @@ class OpenDMX:
         self.data = bytearray(513)  # slot 0 = start code (0)
         self.lock = threading.Lock()
         self.fresh = threading.Event()  # new channel values are waiting to go out
+        self.pace = Pace(.06)       # how evenly frames leave
         self.ftdi = None
         self.error = "connecting"
         self.connected = False
@@ -103,6 +106,7 @@ class OpenDMX:
                     self._open()
                     self.error, self.connected = None, True
                 self._send()
+                self.pace.mark()
             except Exception as e:
                 self.error, self.connected = (str(e) or e.__class__.__name__), False
                 try:
@@ -116,7 +120,9 @@ class OpenDMX:
                         break
                     time.sleep(0.1)
                 continue
-            # never break before the previous frame has left the chip's FIFO; after that, a change goes
-            # out at once rather than waiting for the next turn, and with no change the frame repeats
-            time.sleep(max(FRAME_TX_TIME + 0.005 - (time.monotonic() - t0), 0))
-            self.fresh.wait(max(period - (time.monotonic() - t0), 0))
+            # Never break before the previous frame has left the chip. The write above returns while
+            # up to a FIFO's worth of the frame (about 11 ms) is still going out, so the wait is counted
+            # from here, not from the start: a break sent sooner cuts the frame short, and now and then
+            # cuts it inside the channels in use, which shows as a flicker. In practice a frame takes
+            # about 50 ms in all, so the adapter runs at 20 frames a second.
+            time.sleep(max(period - (time.monotonic() - t0), FRAME_TX_TIME + 0.002))

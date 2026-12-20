@@ -15,6 +15,8 @@ import random
 import threading
 import time
 
+from .pace import Pace
+
 from . import profiles
 from . import scenedata
 from . import scenes as SC
@@ -100,6 +102,7 @@ class Engine:
         self.zs = {}               # groups playing their own scene: name -> [scene key, light count, scene, start]
         self.blackout = False      # everything dark until released (not remembered)
         self.flash_until = 0.0     # everything white until then
+        self.pace = Pace(.06)      # how evenly the loop turns
         self.cue = None            # a scene playing over everything for a moment: [scene, until]
         self.cue_req = None        # (scene key, seconds, fog) asked for by a button or a trigger
 
@@ -481,6 +484,7 @@ class Engine:
         last = time.monotonic()
         while self.running:
             now = time.monotonic()
+            self.pace.mark(now)
             try:
                 self.tick(now, min(now - last, .5))
             except Exception as e:

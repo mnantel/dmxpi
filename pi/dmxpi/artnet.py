@@ -11,6 +11,8 @@ import subprocess
 import threading
 import time
 
+from .pace import Pace
+
 PORT = 6454
 HEAD = b"Art-Net\0"
 
@@ -63,10 +65,12 @@ class ArtNet:
         self.error = ""
         self.sent = 0
         self.heard = {}             # universe -> (512 channels, when, who from)
+        self.pace = Pace(.06)       # how evenly a leader's frames arrive
         self.on_dmx = None          # (universe, channels): called as each frame arrives, so it need not wait for a turn
         self.seen = {}              # node address -> (its reply, when it last answered a poll)
         self.since = time.monotonic()
         self._replies = {}
+        self.skipped, self._last_seq = 0, 0     # frames that did not arrive in order
         self._own = {}              # sender address -> True if it is this machine
         self._seq = 0
         self._sock = None
@@ -130,6 +134,12 @@ class ArtNet:
             n = struct.unpack(">H", data[16:18])[0]
             universe, channels = struct.unpack("<H", data[14:16])[0] & 0x7FFF, bytes(data[18:18 + min(n, 512)]).ljust(512, b"\0")
             self.heard[universe] = (channels, now, sender)
+            if universe == self.base:
+                self.pace.mark(now)
+                seq = data[12]              # 1..255 in order; 0 = not numbered
+                if seq and self._last_seq and seq != self._last_seq % 255 + 1:
+                    self.skipped += 1
+                self._last_seq = seq
             if self.on_dmx:
                 self.on_dmx(universe, channels)
 
@@ -188,9 +198,9 @@ class ArtNet:
             return
         t = self.targets[k]
         with self._lock:
-            self._seq = self._seq % 255 + 1
+            t["seq"] = t.get("seq", 0) % 255 + 1    # each unit counts its own frames: 1, 2, 3 with none missing
             try:
-                self._socket().sendto(dmx_packet(t["universe"], self._seq, data), (t["ip"], PORT))
+                self._socket().sendto(dmx_packet(t["universe"], t["seq"], data), (t["ip"], PORT))
                 self.error, self.sent = "", self.sent + 1
             except OSError as e:
                 self.error = "cannot reach %s: %s" % (t["ip"], e.strerror or e)

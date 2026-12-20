@@ -451,6 +451,12 @@ class Controller:
         """Every Art-Net node that answers on the network, and the state of the Ethernet port."""
         return {"nodes": self.artnet.scan(), "wired": self.net.wired()}
 
+    def op_dmx_health(self, m):
+        """How evenly frames are made, arrive and leave since this was last asked: for finding a stutter."""
+        skipped, self.artnet.skipped = self.artnet.skipped, 0
+        return {"loop": self.engine.pace.report(), "adapter": self.dmx.pace.report() if hasattr(self.dmx, "pace") else None,
+                "led": dict(self.artnet.pace.report(), out_of_order=skipped), "sent": self.artnet.sent}
+
     def op_dmx_peek(self, m):
         """What is on the wire right now: the channel values of every light and fog machine."""
         with self.dmx.lock:
