@@ -3,6 +3,8 @@
 Text to paste into App Store Connect. Limits are Apple's: name 30 characters, subtitle 30,
 promotional text 170, keywords 100.
 
+App version 1.5.0, build 2 (set in the Xcode project). The controller bundle inside it is 1.5.0.
+
 ## Name
 
     DMXPi
@@ -29,10 +31,15 @@ Primary: Utilities. Secondary: Music.
 
     WHAT YOU CAN DO
     • Set a colour for every light, or each light on its own, with red, green, blue, lime, amber and UV
-    • Play 27 built-in scenes, from soft ambient washes to party chases and spooky looks, and add more from the scene library
-    • Let the lights follow the music with a small USB microphone on the controller
+    • Play 35 built-in scenes, from soft ambient washes to party chases and spooky looks, add more from the scene library, or build your own
+    • Let the lights follow the music with a small USB microphone, a MIDI clock, or a tempo you tap
+    • Play the lights from a MIDI keyboard, and map its knobs to brightness and energy
+    • String scenes into shows, start them on a schedule or at sunset, and fire cues from a button or a MIDI note
+    • Group lights, give each scene its own colours, and save your favourites
     • Fire a fog machine on demand, on a timer, or when a scene calls for it
     • Choose your lights from a library of hundreds of fixtures, and mix different kinds in one rig
+    • Grow past one cable: lead Art-Net nodes and other DMXPi controllers as one rig
+    • Safety switches that keep UV off and rule out fast flashing
     • Put the controller on Wi-Fi, rename it, and lock it with a PIN
     • Keep the controller up to date: the app installs new controller software over Bluetooth
 
@@ -42,13 +49,22 @@ Primary: Utilities. Secondary: Music.
     WHAT YOU NEED
     • A Raspberry Pi 3 Model B and an Enttec Open DMX USB adapter
     • The free DMXPi software, with instructions, at wtfisthismat.com/dmxpi
-    • DMX lights with fixed colour mixing. Moving heads and lasers are not supported.
+    • DMX lights. Colour-mixing fixtures work best; moving heads get simple movement, and lasers are not supported.
 
     DMXPi collects no data. There are no accounts, no ads and no tracking.
 
-    Some scenes flash or strobe. If you or anyone nearby is sensitive to flashing light, do not use the strobe control or the faster party scenes.
+    Some scenes flash or strobe. If you or anyone nearby is sensitive to flashing light, switch on "No fast flashing" in Setup, or avoid the strobe control and the faster party scenes.
 
     DMXPi is an independent project. It is not affiliated with or endorsed by Raspberry Pi Ltd or Enttec.
+
+## What's new (version 1.5.0)
+
+    • Shows, schedules and triggers
+    • Follow a MIDI clock, play the lights from a keyboard, map knobs
+    • Groups, per-scene colours, favourites, snapshots, and live Blackout, Flash and Hit buttons
+    • Lead Art-Net nodes and other DMXPi controllers as one rig
+    • Safety switches for UV and fast flashing
+    • A new layout, and a monitor showing exactly what is sent to the lights
 
 ## Keywords
 
@@ -91,5 +107,5 @@ Sign-in required: No. Contact details: yours.
 ## Still to do before submitting
 
 - [ ] Film a short video of the app with real lights; put its link in the reviewer notes
-- [ ] Screenshots: iPhone 6.9-inch (1320 x 2868), at least three
+- [x] Screenshots: iPhone 6.9-inch (1320 x 2868), six in `ios/screenshots`, taken from version 1.5.0 in the simulator
 - [ ] Archive and upload from Xcode, test through TestFlight on a real phone

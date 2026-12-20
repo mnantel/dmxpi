@@ -566,7 +566,7 @@ async function unlock(r) {
 // It answers the same commands, and plays back scenes recorded from the real controller code.
 let demo = null;
 function startDemo() {
-  demo = { hello: JSON.parse(JSON.stringify(DEMO.hello)), t0: Date.now(), fogUntil: 0, levels: {}, defs: {}, stepUntil: 0 };
+  demo = { hello: JSON.parse(JSON.stringify(DEMO.hello)), t0: Date.now(), t00: Date.now() / 1000, fogUntil: 0, levels: {}, defs: {}, stepUntil: 0 };
   demo.hello.shows = demo.hello.shows || [];
   $('#demo-card').style.display = '';
   setLink('connected', 'Demo');
@@ -588,7 +588,9 @@ function demoReply(b) {
     case 'get': return ok({ state: JSON.parse(JSON.stringify(st)) });
     case 'set':
       for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv', 'no_strobe', 'midi_show',
-        'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place']) if (k in b) st[k] = b[k];
+        'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place', 'midi_cc', 'artnet_in']) if (k in b) st[k] = b[k];
+      if (b.units) st.units = b.units.map((u, i) => Object.assign({ id: i + 1, name: '', label: '', kind: 'node', universe: 0 }, u, { status: 'ok' }));
+      if (b.scene_palette) { st.palettes = Object.assign({}, st.palettes); if ((b.scene_palette.palette || []).length) st.palettes[b.scene_palette.scene] = b.scene_palette.palette; else delete st.palettes[b.scene_palette.scene]; }
       if (b.zone_scene) { st.zones = Object.assign({}, st.zones); if (b.zone_scene.scene) st.zones[b.zone_scene.zone] = b.zone_scene.scene; else delete st.zones[b.zone_scene.zone]; }
       if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); st.scene_level = b.scene in demo.levels ? demo.levels[b.scene] : 1; }
       if ('scene_level' in b) st.scene_level = demo.levels[st.scene] = b.scene_level;
@@ -659,9 +661,21 @@ function demoReply(b) {
     case 'wifi.connect': st.net = Object.assign({}, st.net, { wifi: { ssid: b.ssid, signal: 70 } }); changed(); return ok();
     case 'wifi.forget': return ok();
     case 'sys.logs': return ok({ log: 'This is the demo. A real controller shows its log here.' });
+    // the pretend rig's network: a node and another controller to find, a keyboard on MIDI, and what goes down the cable
+    case 'artnet.scan': return ok({ nodes: [{ ip: '2.0.0.10', name: 'Demo node', long: 'Demo node', universe: 0, out: true, pi: false },
+      { ip: '2.0.0.20', name: 'DMXPi-Porch', long: 'DMXPi-Porch (dmxpi)', universe: 0, out: false, pi: true }], wired: demoWired() });
+    case 'wired.get': return ok({ wired: demoWired() });
+    case 'wired.set': demo.wired = b.addr || ''; return ok({ wired: demoWired() });
+    case 'units.follow': return ok();
+    case 'midi.status': { const t = Date.now() / 1000; return ok({ device: 'Demo keyboard', status: 'ok', bytes: Math.round((t - demo.t00) * 52), clock: true, bpm: 120, heard: 'Note ' + (60 + Math.floor(t / 2) % 5) + ' on (channel 1)', heard_age: t % 2 }); }
+    case 'midi.last': demo.learn = !demo.learn; return ok(demo.learn ? { kind: 'note', number: 60, age: .1 } : { kind: 'cc', number: 21, age: .1 });
+    case 'dmx.peek': { const px = demoPixels(), row = (addr, id, first) => { const n = typeOf(id).channels;
+        return { addr, roles: ['red', 'green', 'blue'].slice(0, n).concat(Array(Math.max(n - 3, 0)).fill('')), values: first.slice(0, n).concat(Array(Math.max(n - 3, 0)).fill(0)) }; };
+      return ok({ lights: st.fixtures.map((a, i) => row(a, st.profiles[i], (px[i] || [0, 0, 0]).slice(0, 3))), fog: st.fog.map(f => row(f.addr, f.profile, [Date.now() < demo.fogUntil ? 255 : 0, 0, 0])) }); }
     default: return no('Not available in the demo');
   }
 }
+const demoWired = () => demo.wired ? { state: 'connected', cable: true, fixed: demo.wired, ip: demo.wired } : { state: 'connected', cable: true, fixed: '', ip: '192.168.1.40/24' };
 function demoStep(playing, to) {   // move the pretend show to a step
   const st = demo.hello.state, n = playing.steps.length;
   st.show_step = ((to % n) + n) % n;
@@ -1655,11 +1669,11 @@ const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'S
 // The MIDI monitor in Setup: asks twice a second while it is on screen.
 let midiBusy = false;
 setInterval(async () => {
-  if (view === 'setup' && S && has('units') && !demo && Date.now() - wiredSeen > 15000 && !document.hidden) {
+  if (view === 'setup' && S && has('units') && Date.now() - wiredSeen > 15000 && !document.hidden) {
     wiredSeen = Date.now();
     send({ op: 'wired.get' }).then(r => { $('#art-wired').textContent = wiredText(r.wired); }, () => {});
   }
-  if (view !== 'setup' || !S || !has('midi_mon') || midiBusy || demo || document.hidden) return;
+  if (view !== 'setup' || !S || !has('midi_mon') || midiBusy || document.hidden) return;
   midiBusy = true;
   try {
     const r = await send({ op: 'midi.status' }, 2500);
