@@ -376,7 +376,8 @@ const act = body => send(body).then(refresh).catch(fail);
 const takePlan = r => { if (r.shows) SHOWS = r.shows; if (r.schedule) PLAN = { schedule: r.schedule, triggers: r.triggers || [], clock: r.clock || null, today: r.today || {} }; };
 let SHOWS = [], showsRev = null;   // the controller's shows, and the revision of the list we hold
 const has = f => !!(INFO && (INFO.features || []).includes(f));   // what this controller can do beyond the basics
-const BLANK = () => ({ name: '', level: 1, scenes: 'join', zone: '', pan: .5, tilt: .5, extra: {} });
+const BLANK = () => ({ name: '', level: 1, scenes: 'join', zone: '', pan: .5, tilt: .5, move: 'still', swing: .5, extra: {} });
+const MOVE_NAMES = { still: 'Stays where it is aimed', circle: 'Circles', sweep: 'Sweeps side to side', nod: 'Nods up and down', eight: 'Figure of eight' };
 const lightName = i => (S.lights[i] && S.lights[i].name) || 'Light ' + (i + 1);
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const rnd = () => Math.random().toString(36).slice(2, 8);
@@ -1442,7 +1443,11 @@ function lightSheet(i) {
   const knob = (label, value, max, on) => { const o = h('output', null, String(value)), e = h('input', { type: 'range', min: 0, max, step: 1, value });
     e.addEventListener('input', () => { o.textContent = e.value; on(+e.value); }); return h('div', { class: 'slide' }, h('label', null, label), e, o); };
   const aim = has('extras') && type.aim ? [knob('Pan', Math.round((L.pan === undefined ? .5 : L.pan) * 100), 100, v => { L.pan = v / 100; now({ pan: L.pan }); }),
-    knob('Tilt', Math.round((L.tilt === undefined ? .5 : L.tilt) * 100), 100, v => { L.tilt = v / 100; now({ tilt: L.tilt }); })] : [];
+    knob('Tilt', Math.round((L.tilt === undefined ? .5 : L.tilt) * 100), 100, v => { L.tilt = v / 100; now({ tilt: L.tilt }); })].concat(has('moves') ? [
+      (() => { const m = h('select', { class: 'field' }, (INFO.moves || []).map(k => option(k, MOVE_NAMES[k] || k, L.move || 'still')));
+        m.addEventListener('change', () => { L.move = m.value; now({ move: L.move }); }); return h('div', { class: 'row' }, h('span', null, 'Movement'), m); })(),
+      knob('How far', Math.round((L.swing === undefined ? .5 : L.swing) * 100), 100, v => { L.swing = v / 100; now({ swing: L.swing }); }),
+      h('p', null, 'It moves around where Pan and Tilt aim it, faster with more Energy.')] : []) : [];
   const extra = has('extras') && (type.held || []).length ? [h('p', null, 'Channels that are not colour, dimmer or strobe: built-in programs, macros, speed and so on. See the fixture’s manual for what each does.'),
     ...type.held.map(ch => knob('Ch ' + (ch + 1), (L.extra || {})[ch] === undefined ? '–' : L.extra[ch], 255, v => { L.extra = Object.assign({}, L.extra, { [ch]: v }); now({ extra: { [ch]: v } }); }))] : [];
   const done = () => { closeSheet(); drawFixtures(); };
@@ -1463,7 +1468,7 @@ function lightSheet(i) {
 // A fixture that is in no library: say what each of its channels does.
 function typeSheet(kind, on) {
   const ROLES = kind === 'fog' ? [['fog', 'Fog output']] : [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue'], ['white', 'White'], ['amber', 'Amber'], ['lime', 'Lime'],
-    ['uv', 'UV'], ['dimmer', 'Dimmer (brightness)'], ['strobe', 'Strobe / shutter'], ['pan', 'Pan (turn)'], ['tilt', 'Tilt (nod)']];
+    ['uv', 'UV'], ['dimmer', 'Dimmer (brightness)'], ['strobe', 'Strobe / shutter'], ['pan', 'Pan (turn)'], ['tilt', 'Tilt (nod)'], ['power', 'On/off switch (laser, bubbles…)']];
   const d = { chans: kind === 'fog' ? ['fog'] : ['red', 'green', 'blue'], strobe: { off: 0, slow: 16, fast: 255 } };
   const name = h('input', { class: 'field', placeholder: 'Make and model', maxlength: 60, autocomplete: 'off' });
   const list = h('div'), msg = h('p');
@@ -1705,9 +1710,10 @@ function sceneEditor(orig, stored) {
   const draw = () => body.replaceChildren(...d.layers.map((L, i) => {
     const params = SP.patterns[L.pattern] || {};
     const pat = h('select', { class: 'field' }, Object.keys(SP.patterns).map(k => option(k, PATTERN_NAMES[k] || k, L.pattern)));
-    pat.addEventListener('change', () => { d.layers[i] = { pattern: pat.value, colors: L.colors.length ? L.colors : ['#ffffff'], level: L.level === undefined ? 1 : L.level, only: L.only }; draw(); });
-    const only = h('select', { class: 'field' }, SP.only.map(k => option(k, ONLY_NAMES[k] || k, L.only || 'all')));
-    only.addEventListener('change', () => { L.only = only.value; });
+    pat.addEventListener('change', () => { d.layers[i] = { pattern: pat.value, colors: L.colors.length ? L.colors : ['#ffffff'], level: L.level === undefined ? 1 : L.level, only: L.only, group: L.group }; draw(); });
+    const where = has('moves') ? [...new Set(zonesOf(S).concat(L.group ? [L.group] : []))] : [];
+    const only = h('select', { class: 'field' }, SP.only.map(k => option(k, ONLY_NAMES[k] || k, L.group ? '' : L.only || 'all')), where.map(z => option('g:' + z, 'Only the group ' + z, L.group ? 'g:' + L.group : '')));
+    only.addEventListener('change', () => { if (only.value.startsWith('g:')) { L.group = only.value.slice(2); delete L.only; } else { L.only = only.value; delete L.group; } });
     const add = h('select', { class: 'field', style: 'flex:none;width:auto', 'aria-label': 'Add a colour' }, option('', 'Add…', ''), option('#', 'A colour', ''), SPECIAL.map(([t], k) => option(k, t, '')));
     add.addEventListener('change', () => { if (L.colors.length < SP.max_colors) L.colors.push(add.value === '#' ? '#ffffff' : SPECIAL[+add.value][1].slice()); draw(); });
     const chips = L.pattern === 'rainbow' ? null : h('div', { class: 'chips' }, L.colors.map((c, k) => {
@@ -1746,6 +1752,7 @@ function sceneEditor(orig, stored) {
     const out = { id: d.id, name: name.value.trim() || 'Untitled', group: group.value, desc: desc.value.trim(), layers: d.layers.map(L => {
       const c = Object.assign({}, L);
       if (!c.only || c.only === 'all') delete c.only;
+      if (!c.group) delete c.group;
       if (c.pattern === 'rainbow') delete c.colors;
       if (c.gap && c.gap[0] > c.gap[1]) c.gap = [c.gap[1], c.gap[0]];
       return c;

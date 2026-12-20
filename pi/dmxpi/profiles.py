@@ -23,7 +23,7 @@ import re
 
 FORMAT = 1
 EMITTERS = ("red", "green", "blue", "white", "amber", "lime", "uv")
-LIGHT_ROLES = EMITTERS + ("dimmer", "strobe", "pan", "tilt")
+LIGHT_ROLES = EMITTERS + ("dimmer", "strobe", "pan", "tilt", "power")   # power: a switch, on while the light shows anything
 FOG_ROLES = ("fog",)
 MAX_CHANNELS = 64
 DEFAULT_LIGHT = "eliminator/mega-hex-l-par/17ch"
@@ -33,6 +33,7 @@ BUILTIN = [
     {"id": DEFAULT_LIGHT, "name": "Mega Hex L Par (17 ch)", "maker": "Eliminator", "kind": "light",
      "channels": ["red", "green", "blue", "lime", "amber", "uv", 0, 0, 0, "strobe", "dimmer", 0, 0, 0, 0, 0, 0],
      "strobe": {"off": 40, "slow": 64, "fast": 95}},
+    {"id": "generic/switch-1ch", "name": "On/off device (1 ch)", "maker": "Generic", "kind": "light", "channels": ["power"]},
     {"id": "generic/rgb", "name": "RGB (3 ch)", "maker": "Generic", "kind": "light",
      "channels": ["red", "green", "blue"]},
     {"id": "generic/dimmer-rgb", "name": "Dimmer + RGB (4 ch)", "maker": "Generic", "kind": "light",
@@ -120,6 +121,7 @@ class Profile:
         if "white" in has:
             white = min(r, g, b)
             r, g, b = r - white, g - white, b - white
+        powered = dim * max(r, g, b, white, lime, amber, uv) > .05      # decided before any blinking: a relay should not chatter
         if rate is not None and not self.strobe and (now * (3 + 9 * rate)) % 1 >= .5:
             dim = 0.0                                 # no strobe channel: blink instead
         if not self.coloured:
@@ -131,6 +133,8 @@ class Profile:
                 out[has[role]] = round(v * scale * 255)
         if "dimmer" in has:
             out[has["dimmer"]] = round(dim * 255)
+        if "power" in has:
+            out[has["power"]] = 255 if powered else 0
         if "pan" in has:
             out[has["pan"]] = round(min(max(pan, 0.0), 1.0) * 255)
         if "tilt" in has:

@@ -1,0 +1,9 @@
+{
+  "id": "generic/switch-1ch",
+  "name": "On/off device (1 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "power"
+  ]
+}

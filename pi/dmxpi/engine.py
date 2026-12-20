@@ -263,9 +263,9 @@ class Engine:
                 self.source = source
                 if not playing:
                     self.scene, self.main_key, self.zs = None, None, {}
-                elif self.main_key != (s["scene"], len(mine)) or self.scene is None:
-                    self.main_key = (s["scene"], len(mine))
-                    self.scene = scenedata.make(s["scene"], max(len(mine), 1), self.rng, lib)
+                elif self.main_key != (s["scene"], tuple(zone_of[i] for i in mine)) or self.scene is None:
+                    self.main_key = (s["scene"], tuple(zone_of[i] for i in mine))
+                    self.scene = scenedata.make(s["scene"], max(len(mine), 1), self.rng, lib, self.main_key[1])
                     self.t0 = now
                     self.warp = 0.0
                 for z in [z for z in self.zs if z not in over]:
@@ -276,7 +276,7 @@ class Engine:
                         self.zs[z] = [k, count, scenedata.make(k, max(count, 1), self.rng, lib), now]
             req, self.cue_req = self.cue_req, None
             if req and scenedata.known(req[0], lib):
-                self.cue = [scenedata.make(req[0], max(roles.count("join"), 1), self.rng, lib), now + req[1], now]
+                self.cue = [scenedata.make(req[0], max(roles.count("join"), 1), self.rng, lib, [z for z, r in zip(zone_of, roles) if r == "join"]), now + req[1], now]
                 self.blend = (list(self.shown), now, .15) if len(self.shown) == n else None
                 if req[2] and s.get("fog"):
                     self.fog_until = now + min(req[1], s.get("fog_for", 0) or req[1])
@@ -335,6 +335,7 @@ class Engine:
                 want_level = 1.0
                 own = [None] * n
             target = s["master"] if s["on"] and not self.blackout else 0.0
+            self.move_p = (getattr(self, "move_p", 0.0) + dt * (.25 + 2.5 * s["speed"])) % (200 * math.pi)
             uv_ok = not s.get("no_uv")
             aims = [(meta[i].get("pan", .5), meta[i].get("tilt", .5), meta[i].get("extra") or {}) if i < len(meta) else (.5, .5, {}) for i in range(n)]
             key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
@@ -386,6 +387,11 @@ class Engine:
                     col, sh, dim = (SC.WHITE if int(now * 4) % 2 == 0 else SC.BLACK), None, max(dim, .6)
             rate = None if sh is None else (sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW)
             pan, tilt, extra = aims[i]
+            move = meta[i].get("move", "still") if i < len(meta) else "still"
+            if move != "still":                 # a moving head sways around where it is aimed
+                a, p = .5 * meta[i].get("swing", .5), self.move_p + .5 * i
+                pan += a * {"circle": math.cos(p), "sweep": math.sin(p), "eight": math.sin(p)}.get(move, 0)
+                tilt += a * {"circle": math.sin(p), "nod": math.sin(p), "eight": .5 * math.sin(2 * p)}.get(move, 0)
             chans = bytearray(prof.light(col, rate, dim, now, pan, tilt, uv_ok))
             for ch, v in extra.items():         # channels with no role, set by hand for this light
                 if int(ch) in prof.held:

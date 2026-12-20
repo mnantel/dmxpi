@@ -233,7 +233,7 @@ class BeyondTest(ControllerTest):
         self.assertEqual([x["scenes"] for x in st["lights"]], ["join", "join", "off"])
         self.assertEqual(st["colors"], [[0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]])
         self.assertTrue(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], order=[0, 1, 2, -1])["ok"])
-        self.assertEqual(self.ctl.state()["lights"][3], {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "extra": {}})
+        self.assertEqual(self.ctl.state()["lights"][3], {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "extra": {}})
         for bad in (dict(order=[0, 0, 1, 2]), dict(order=[0]), dict(lights=[{"scenes": "dance"}]), dict(lights=[{"level": "3"}])):
             self.assertFalse(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], **bad)["ok"], bad)
         self.ctl._save_now()
@@ -446,6 +446,39 @@ class IdeasTest(ControllerTest):
         self.assertFalse(self.cmd(op="light.set", index=0, extra={"6": 300})["ok"])
         self.assertFalse(self.cmd(op="light.set", index=4, pan=1)["ok"])
 
+    def test_moving_heads_move_and_switches_switch(self):
+        head = {"id": "acme/head", "name": "Head", "kind": "light", "channels": ["pan", "tilt", "dimmer", "red"]}
+        self.cmd(op="type.put", type=head)
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 10], types=["acme/head", "generic/switch-1ch"])["ok"])
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        self.assertTrue(self.cmd(op="light.set", index=0, move="circle", swing=1.0)["ok"])
+        self.assertFalse(self.cmd(op="light.set", index=0, move="jump")["ok"])
+        seen = set()
+        for _ in range(40):
+            self.run_engine(.25)
+            seen.add((self.dmx.buf[0], self.dmx.buf[1]))
+        self.assertGreater(max(p for p, _ in seen) - min(p for p, _ in seen), 200)
+        self.assertGreater(max(t for _, t in seen) - min(t for _, t in seen), 200)
+        self.assertEqual(self.dmx.buf[9], 255)                           # the switch is on with the lights
+        self.cmd(op="set", strobe=1.0)
+        for _ in range(20):
+            self.run_engine(.05)
+            self.assertEqual(self.dmx.buf[9], 255)                       # and does not chatter in a strobe
+        self.cmd(op="set", on=False)
+        self.run_engine(2)
+        self.assertEqual(self.dmx.buf[9], 0)
+
+    def test_a_layer_can_play_on_one_group(self):
+        self.cmd(op="fixtures.set", addrs=[1, 21, 41, 61], lights=[{"zone": "Porch"}, {}, {"zone": "Porch"}, {}])
+        scene = {"id": "split", "name": "Split", "group": "mine", "desc": "x", "layers": [
+            {"pattern": "solid", "colors": ["#0000ff"]}, {"pattern": "solid", "colors": ["#ff0000"], "group": "Porch"}]}
+        self.assertTrue(self.cmd(op="scene.put", scene=scene)["ok"])
+        self.cmd(op="set", scene=scenedata.PREFIX + "split", mode="scene", master=1.0, fade=0)
+        self.run_engine(1)
+        self.assertEqual([self.rgb(i)[0] > 200 for i in range(4)], [True, False, True, False])
+        self.assertEqual([self.rgb(i)[2] > 200 for i in range(4)], [True] * 4)
+        self.assertFalse(self.cmd(op="scene.put", scene=dict(scene, layers=[{"pattern": "solid", "colors": ["#ff0000"], "group": "x" * 17}]))["ok"])
+
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
         self.run_engine(1)
@@ -584,6 +617,12 @@ class IdeasTest(ControllerTest):
         st = self.ctl.state()
         self.assertEqual((st["master"], st["speed"], st["mode"]), (1.0, 0.0, "scene"))
         self.assertFalse(self.cmd(op="set", midi_cc={"21": "pin"})["ok"])
+        # a program change picks a scene: favourites first
+        self.ctl.midi.feed(bytes([0xC0, 2]), 7.0)
+        self.assertEqual(self.ctl.state()["scene"], self.cmd(op="hello")["scenes"][2]["key"])
+        self.cmd(op="set", favs=["ocean", "embers"])
+        self.ctl.midi.feed(bytes([0xC0, 1]), 8.0)
+        self.assertEqual(self.ctl.state()["scene"], "embers")
         # a step of a show can bring its own colours
         self.cmd(op="show.put", show={"id": "p", "name": "P", "fade": 0, "steps": [{"scene": "rainbow", "secs": 30, "palette": ["#ff0000", "#00ff00"]}]})
         self.cmd(op="show.play", id="p")

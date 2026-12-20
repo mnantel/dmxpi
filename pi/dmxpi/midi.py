@@ -17,6 +17,7 @@ import time
 
 class Midi:
     def __init__(self, on_beat=None, on_note=None, on_change=None, on_cc=None):
+        self.on_pc = None               # (program number): a program change
         self.on_cc = on_cc              # (controller number, value 0..127)
         self.last = None                # the last note or knob seen: (kind, number, time), for "learn"
         self.on_beat = on_beat          # (time, seconds per beat)
@@ -57,6 +58,9 @@ class Midi:
                     self.last = ("note", self._msg[1], now)
                     if self.on_note:
                         self.on_note(self._msg[1], self._msg[2])
+                elif self._need == 0 and self._msg[0] & 0xF0 == 0xC0:
+                    if self.on_pc:
+                        self.on_pc(self._msg[1])
                 elif self._need == 0 and self._msg[0] & 0xF0 == 0xB0 and self._msg[1] < 120:
                     self.last = ("cc", self._msg[1], now)
                     if self.on_cc:

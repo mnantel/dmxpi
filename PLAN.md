@@ -64,15 +64,19 @@ Item 4 is only partly done: see its note.
 17. **MIDI learn and knobs** — "Learn" picks up the next note for a trigger; a knob or fader can
     drive brightness, Energy, scene brightness or fog output.
 18. **A palette per show step.**
+19. **Movement for moving heads** — circle, sweep, nod or figure of eight around where the
+    light is aimed; size per light, speed follows Energy.
+20. **On/off devices** — a "power" channel role and a one-channel on/off type, for lasers,
+    bubble machines and relay packs: on while the light would show anything, never strobed.
+21. **Scene layers that target a group** — a layer can play on one named group only.
+22. **MIDI program changes pick scenes** — program 1 is the first favourite, and so on.
 
 ## Later
 
-- MIDI: program changes that pick scenes; start and stop tied to a show.
+- MIDI: start and stop tied to a show.
 
 - Multi-cell fixtures as several lights from one definition.
-- On/off devices (lasers, bubble machines) as their own kind, with cues like fog.
-- Movement effects for moving heads (circles, sweeps), and positions per scene.
-- Layers of a data scene that target a named group.
+- Positions and movement per scene for moving heads (today they are per light).
 - A palette remembered per scene.
 - Bring the iOS app's native side up to date (it already shows this page).
 - First public Pi image release, and install steps on the website.

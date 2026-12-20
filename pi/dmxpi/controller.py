@@ -42,7 +42,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -135,7 +135,8 @@ def _color(v):
     return [_unit(x, "colour") for x in v]
 
 
-BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5}
+BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5}
+MOVES = ("still", "circle", "sweep", "nod", "eight")      # how a moving head sways around where it is aimed
 
 
 def sun_time(day, lat, lon, rise):
@@ -177,6 +178,7 @@ class Controller:
         self.audio = Audio(on_change=lambda: self._bump())
         self.audio.want = self.cfg["mic_pick"]
         self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump(), on_cc=self.knob)
+        self.midi.on_pc = self.program
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
@@ -295,6 +297,13 @@ class Controller:
                 st[1] = now
                 print("trigger:", t["name"] or "note %d" % number, flush=True)
                 self.run(t)
+
+    def program(self, number):
+        """A MIDI program change: program 1 is the first favourite (or, with none, the first scene), and so on."""
+        c = self.cfg
+        keys = [k for k in c["favs"] if scenedata.known(k, c["scene_lib"])] or [x["key"] for x in scenedata.listing(c["scene_lib"]) if x["key"] not in c["hidden"]]
+        if number < len(keys):
+            self.handle({"op": "set", "scene": keys[number], "mode": "scene"})
 
     def knob(self, number, value):
         """A MIDI knob moved: drive what it is mapped to."""
@@ -450,7 +459,10 @@ class Controller:
             if (not isinstance(extra, dict) or len(extra) > 64
                     or any(not re.match(r"^\d{1,2}$", str(k)) or isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 255 for k, v in extra.items())):
                 raise Err("extra channels are {channel: 0..255}")
+            if d.get("move", "still") not in MOVES:
+                raise Err("a light moves: " + ", ".join(MOVES))
             out.append({"name": name.strip(), "level": _unit(d.get("level", 1.0), "level"), "scenes": role, "zone": zone.strip(),
+                        "move": d.get("move", "still"), "swing": _unit(d.get("swing", .5), "swing"),
                         "pan": _unit(d.get("pan", .5), "pan"), "tilt": _unit(d.get("tilt", .5), "tilt"),
                         "extra": {str(int(k)): v for k, v in extra.items()}})
         while len(out) < n:
@@ -808,7 +820,7 @@ class Controller:
             "types": profiles.catalogue(self.cfg["library"]),
             "ssh": SSH_USER if os.path.exists("/home/%s/.ssh/authorized_keys" % SSH_USER) else None,
             "groups": [{"key": k, "name": n} for k, n in SC.GROUPS],
-            "scenes": scenedata.listing(self.cfg["scene_lib"]), "scene_format": scenedata.FORMAT,
+            "scenes": scenedata.listing(self.cfg["scene_lib"]), "scene_format": scenedata.FORMAT, "moves": list(MOVES),
             "features": FEATURES, "scene_spec": scenedata.spec(), "max_shows": MAX_SHOWS, "max_steps": MAX_STEPS,
             "shows": json.loads(json.dumps(self.cfg["shows"])), "schedule": json.loads(json.dumps(self.cfg["schedule"])),
             "triggers": json.loads(json.dumps(self.cfg["triggers"])), "pins": gpio.PINS if self.pins.available() else [], "max_plan": MAX_PLAN,
@@ -941,7 +953,7 @@ class Controller:
             i, lights = m.get("index"), [dict(x) for x in self._check_lights(self.cfg["lights"], len(self.cfg["fixtures"]))]
             if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(lights):
                 raise Err("bad fixture")
-            for k in ("pan", "tilt"):
+            for k in ("pan", "tilt", "move", "swing"):
                 if k in m:
                     lights[i][k] = m[k]
             if "extra" in m:

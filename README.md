@@ -181,6 +181,13 @@ hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
 - **Sound**: the gate follows the room's noise floor; `set {"mic_gain": 0..100}` drives the sound
   card's capture volume; `set {"mic_pick": name}` chooses between inputs.
 - **MIDI**: any MIDI input is read; its clock sets the beat (`preview` then says `"src": "midi"`).
+- **Movement**: a light may say `move` (`still`, `circle`, `sweep`, `nod`, `eight`) and `swing`
+  (how far, 0..1); both can be sent with `light.set`.
+- **On/off devices**: the `power` channel role is 255 while the light shows anything and 0
+  otherwise; `generic/switch-1ch` is a one-channel device of that kind.
+- **Layers on a group**: a scene layer may say `"group": name`.
+- **MIDI**: knobs via `set {"midi_cc": {controller: what}}`, `midi.last` for learning, and a
+  program change picks the favourite (or scene) of that number.
 - **Libraries**: the signed fixture and scene libraries ride in the controller bundle and are
   served at `/library.json` and `/scenes.json`, so a browser has what the app has.
 

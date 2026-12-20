@@ -38,6 +38,7 @@ Patterns:
             fills the lights in order like a level meter (0 = all together); floor =
             brightness in silence. Light n takes colour n of the palette.
 
+A layer may say "group": a name, to play only on the lights the user has put in that group.
 A layer may say "only": "odd", "even", "first" or "second" to play on every other light, or on
 one half of the rig. While music is being followed, pulse and snap take their beat from it.
 
@@ -122,7 +123,7 @@ def check(d):
         if not isinstance(layer, dict) or layer.get("pattern") not in PATTERNS:
             raise ValueError("%s: unknown pattern" % where)
         spec = PATTERNS[layer["pattern"]]
-        extra = set(layer) - set(spec) - {"pattern", "colors", "level", "only"}
+        extra = set(layer) - set(spec) - {"pattern", "colors", "level", "only", "group"}
         if extra:
             raise ValueError("%s: %s does not take %s" % (where, layer["pattern"], ", ".join(sorted(extra))))
         cols = layer.get("colors")
@@ -147,6 +148,11 @@ def check(d):
                 if layer["only"] not in ONLY:
                     raise ValueError("only is one of " + ", ".join(ONLY))
                 new["only"] = layer["only"]
+            if layer.get("group"):                      # play on the lights of one named group
+                g = layer["group"]
+                if not isinstance(g, str) or not 1 <= len(g.strip()) <= 16 or not g.isprintable():
+                    raise ValueError("a group's name is up to 16 characters")
+                new["group"] = g.strip()
         except ValueError as e:
             raise ValueError("%s: %s" % (where, e))
         out["layers"].append(new)
@@ -164,7 +170,7 @@ def check(d):
 
 # ------------------------------------------------------------------ the patterns
 class Layer:
-    def __init__(self, spec, n, rng):
+    def __init__(self, spec, n, rng, zones=None):
         self.s, self.n, self.rng = spec, n, rng
         self.cols = [tuple(c) for c in spec["colors"]] or [SC.WHITE]
         self.p, self.last = 0.0, None
@@ -172,6 +178,9 @@ class Layer:
         only = spec.get("only", "all")
         self.mask = None if only == "all" else [
             {"odd": i % 2 == 0, "even": i % 2 == 1, "first": i < (n + 1) // 2, "second": i >= (n + 1) // 2}[only] for i in range(n)]
+        if spec.get("group"):
+            there = [i < len(zones or ()) and zones[i] == spec["group"] for i in range(n)]
+            self.mask = [a and b for a, b in zip(there, self.mask)] if self.mask else there
         self.setup()
 
     def setup(self):
@@ -346,13 +355,13 @@ LAYERS = {"solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pul
 class DataScene(SC.Scene):
     """Plays a checked scene definition."""
 
-    def __init__(self, n, rng, d):
-        self.d = d
+    def __init__(self, n, rng, d, zones=None):
+        self.d, self.zones = d, zones
         self.fog = (d["fog"]["every"], d["fog"]["for"]) if "fog" in d else None
         super().__init__(n, rng)
 
     def setup(self):
-        self.layers = [LAYERS[spec["pattern"]](spec, self.n, self.rng) for spec in self.d["layers"]]
+        self.layers = [LAYERS[spec["pattern"]](spec, self.n, self.rng, self.zones) for spec in self.d["layers"]]
 
     def frame(self, t, act):
         cols = None
@@ -407,11 +416,11 @@ def known(key, lib):
     return isinstance(key, str) and key.startswith(PREFIX) and key[len(PREFIX):] in (lib or {})
 
 
-def make(key, n, rng, lib):
+def make(key, n, rng, lib, zones=None):
     """A running scene for a key. Falls back to the first built-in scene if the key is gone."""
     if key in SC.SCENE_BY_KEY:
         return SC.SCENE_BY_KEY[key](n, rng)
     try:
-        return DataScene(n, rng, BUILTIN_BY_KEY[key] if key in BUILTIN_BY_KEY else check(lib[key[len(PREFIX):]]))
+        return DataScene(n, rng, BUILTIN_BY_KEY[key] if key in BUILTIN_BY_KEY else check(lib[key[len(PREFIX):]]), zones)
     except (KeyError, TypeError, ValueError):
         return SC.SCENES[0](n, rng)
