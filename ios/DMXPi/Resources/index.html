@@ -323,16 +323,13 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <input class="field" id="name-in" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" style="margin-top:0">
       <button class="btn" id="name-save">Rename</button>
     </div>
-    <div class="card" id="art-card" style="display:none"><h2>Second universe (Art-Net)</h2>
-      <div class="row"><span>Node</span><span class="val" id="art-state"></span></div>
+    <div class="card" id="art-card" style="display:none"><h2>Units</h2>
+      <div id="unit-list"></div>
       <div class="row"><span>Ethernet port</span><span class="val" id="art-wired">…</span></div>
-      <div class="btns"><button class="btn" id="art-set">Set up…</button></div>
-      <div id="art1-box" style="display:none"><div class="row" style="margin-top:10px"><span>First universe also sent to</span><span class="val" id="art1-state"></span></div>
-      <div class="btns"><button class="btn" id="art1-set">Send the first universe over the network…</button></div>
-      <p class="hint">For a Pi that leads without an adapter of its own: the channels that would go to its adapter go to another DMXPi, which plays them on its adapter. Switch on “Let other software drive the lights” on that one.</p></div>
-      <div class="row" id="art-in-row" style="display:none;margin-top:10px"><span>Let other software drive the lights</span><button class="switch" id="art-in" aria-label="Let other software drive the lights"></button></div>
-      <p class="hint" id="art-in-hint" style="display:none">While QLC+, xLights or any other Art-Net program sends to this Pi, its channels go straight to the lights (universe 0 to the adapter, 1 to the node) and scenes wait. When it stops, scenes carry on. The safety settings still keep UV and strobe channels off.</p>
-      <p class="hint">An Art-Net node on the Pi's Ethernet port gives a second DMX universe of 512 channels. Once a node is set, each light and fog machine below can be put on the adapter or on the node.</p>
+      <div class="btns"><button class="btn" id="art-set">Add a unit…</button></div>
+      <p class="hint">This controller can lead other units over its Ethernet port: Art-Net nodes, and other DMXPi controllers playing on their own adapters. Each unit is a DMX universe of 512 channels, and each light and fog machine below is put on one of them.</p>
+      <div class="row" id="art-in-row" style="display:none;margin-top:10px"><span>Follow another controller</span><button class="switch" id="art-in" aria-label="Follow another controller"></button></div>
+      <p class="hint" id="art-in-hint" style="display:none">While another DMXPi, QLC+, xLights or any other Art-Net sender sends to this one, its channels go straight to the lights and this one’s own scenes wait. When it stops, they carry on. The safety settings still keep UV and strobe channels off. A leading DMXPi switches this on by itself when this unit is added there.</p>
     </div>
     <div class="card" id="midi-card" style="display:none"><h2>MIDI</h2>
       <div class="row"><span>Input</span><span id="mm-dev"></span></div>
@@ -959,10 +956,11 @@ function render() {
   $('#name').textContent = S.name;
   document.title = S.name;
   const st = $('#status');
-  const dmxOk = S.dmx === 'ok';
+  // a controller with no adapter of its own is fine while it leads units that answer
+  const led = S.units || [], dmxOk = S.dmx === 'ok' || (led.length > 0 && led.every(u => u.status === 'ok' || u.status === 'looking'));
   st.className = dmxOk ? 'ok' : 'bad';
   const playing = S.show && SHOWS.find(x => x.id === S.show);
-  st.lastElementChild.textContent = dmxOk && S.taken ? 'Driven over Art-Net by ' + S.taken : dmxOk ? (S.on ? (S.mode === 'scene' ? (playing ? playing.name + ': ' : '') + sceneName(S.scene) : 'Colour') : 'Off')
+  st.lastElementChild.textContent = dmxOk && S.taken ? 'Following ' + S.taken : dmxOk ? (S.on ? (S.mode === 'scene' ? (playing ? playing.name + ': ' : '') + sceneName(S.scene) : 'Colour') : 'Off')
     : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
   $('#power').classList.toggle('on', S.on);
   slider('master', pct(S.master), pct(S.master) + '%');
@@ -1160,15 +1158,11 @@ function renderSetup() {
   $('#safe-card').style.display = has('no_uv') ? '' : 'none';
   $('#midi-card').style.display = has('midi_mon') ? '' : 'none';
   $('#sys-dmx').style.display = has('peek') ? '' : 'none';
-  $('#art-card').style.display = has('artnet') ? '' : 'none';
-  if (has('artnet')) {
-    const a = S.artnet || {};
-    $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + (a.universe >> 8) + ':' + ((a.universe >> 4) & 15) + ':' + (a.universe & 15) + (a.name ? ' (' + a.name + ')' : '') : a.status === 'looking' ? 'Looking for ' + a.ip + '…' : a.status;
-    $('#art-state').classList.toggle('bad', !!a.ip && a.status !== 'ok' && a.status !== 'looking');
-    const text = a => !a.ip ? 'Nowhere' : a.status === 'ok' ? a.ip + ', universe ' + (a.universe >> 8) + ':' + ((a.universe >> 4) & 15) + ':' + (a.universe & 15) + (a.name ? ' (' + a.name + ')' : '') : a.status === 'looking' ? 'Looking for ' + a.ip + '…' : a.status;
-    const b = S.artnet_usb || {};
-    $('#art1-box').style.display = has('artnet_usb') ? '' : 'none';
-    $('#art1-state').textContent = text(b); $('#art1-state').classList.toggle('bad', !!b.ip && b.status !== 'ok' && b.status !== 'looking');
+  $('#art-card').style.display = has('units') ? '' : 'none';
+  if (has('units')) {
+    const said = u => u.status === 'ok' ? u.ip : u.status === 'looking' ? 'Looking for ' + u.ip + '\u2026' : u.status;
+    fill($('#unit-list'), [h('div', { class: 'row' }, h('span', null, 'This controller\u2019s adapter'), h('span', { class: 'val' + (S.dmx === 'ok' ? '' : ' bad') }, S.dmx === 'ok' ? 'Connected' : 'None'))]
+      .concat((S.units || []).map((u, k) => h('div', { class: 'row', style: 'cursor:pointer', onclick: () => unitSheet(k) }, h('span', null, unitName(u)), h('span', { class: 'val' + (u.status === 'ok' || u.status === 'looking' ? '' : ' bad') }, said(u))))));
     $('#art-in-row').style.display = $('#art-in-hint').style.display = has('artnet_in') ? '' : 'none';
     $('#art-in').classList.toggle('on', !!(S.artnet_in || {}).on);
   }
@@ -1326,14 +1320,15 @@ function drawFixtures() {
   };
   $('#fx-hint').style.display = rich ? '' : 'none';
   $('#fx-del').style.display = rich ? 'none' : '';
-  // 1..512 is the adapter's universe and 513..1024 the network node's; the page shows the two apart
-  const two = has('artnet') && (!!(S.artnet || {}).ip || d.addrs.some(a => a > 512) || d.fog.some(f => f.addr > 512));
+  // 1..512 is this controller's own adapter, and each unit after it has the next 512; the page shows them apart
+  const units = has('units') ? S.units || [] : [], two = units.length > 0 || d.addrs.some(a => a > 512) || d.fog.some(f => f.addr > 512);
   const addr = (value, on) => {
-    let base = value > 512 ? 512 : 0;
+    let base = Math.floor((value - 1) / 512) * 512;
     const inp = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 1, max: 512, value: value - base, 'aria-label': 'Start address',
       oninput: () => { on((parseInt(inp.value, 10) || 0) + base); $('#fx-save').disabled = false; } });
     if (!two) return inp;
-    const sel = h('select', { class: 'field', 'aria-label': 'Universe', style: 'width:auto;margin:0;padding:9px 26px 9px 9px' }, option(0, 'USB', base), option(512, 'Node', base));
+    const sel = h('select', { class: 'field', 'aria-label': 'Universe', style: 'width:auto;margin:0;padding:9px 26px 9px 9px' }, option(0, 'This one', base),
+      ...units.map((u, k) => option((k + 1) * 512, unitName(u), base)), base > units.length * 512 && option(base, 'A unit that is gone', base));
     sel.addEventListener('change', () => { base = +sel.value; on((parseInt(inp.value, 10) || 0) + base); $('#fx-save').disabled = false; });
     return [sel, inp];
   };
@@ -1653,7 +1648,7 @@ const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'S
 // The MIDI monitor in Setup: asks twice a second while it is on screen.
 let midiBusy = false;
 setInterval(async () => {
-  if (view === 'setup' && S && has('artnet') && !demo && Date.now() - wiredSeen > 15000 && !document.hidden) {
+  if (view === 'setup' && S && has('units') && !demo && Date.now() - wiredSeen > 15000 && !document.hidden) {
     wiredSeen = Date.now();
     send({ op: 'wired.get' }).then(r => { $('#art-wired').textContent = wiredText(r.wired); }, () => {});
   }
@@ -1670,58 +1665,71 @@ setInterval(async () => {
 // The second universe: where the node is, and the Ethernet port's own address.
 let wiredSeen = 0;
 const wiredText = w => !w ? '…' : !w.cable ? 'No cable' + (w.fixed ? ' (will use ' + w.fixed + ')' : '') : (w.ip || 'No address yet') + (w.fixed ? ' (fixed)' : ' (automatic)');
-async function artSheet(key) {
-  key = key === 'artnet_usb' ? key : 'artnet';
-  const a = S[key] || {}, msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking…');
-  const ip = h('input', { class: 'field', placeholder: 'Node address, for example 2.0.0.10', inputmode: 'decimal', autocomplete: 'off', value: a.ip || '' });
+const unitName = u => u.label || u.name || u.ip;
+async function unitSheet(k) {
+  const units = (S.units || []).map(u => Object.assign({}, u)), a = k >= 0 ? units[k] : { ip: '', universe: 0, name: '', label: '', kind: 'node' };
+  const msg = h('p'), list = h('div'), wiredLine = h('p', null, 'Looking\u2026');
+  const label = h('input', { class: 'field', placeholder: 'A name for it, for example Porch', maxlength: 24, value: a.label || '' });
+  const ip = h('input', { class: 'field', placeholder: 'Its address, for example 2.0.0.10', inputmode: 'decimal', autocomplete: 'off', value: a.ip || '', style: 'margin-top:10px' });
   // a node's menu shows the Art-Net universe in three parts: Net, Subnet and Universe
-  const part = (label, max, value) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max, value, 'aria-label': label, style: 'text-align:center' });
-    return [h('label', { style: 'flex:1;font-size:12px;color:var(--dim);text-align:center' }, label, e), e]; };
+  const part = (text, max, value) => { const e = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 0, max, value, 'aria-label': text, style: 'text-align:center' });
+    return [h('label', { style: 'flex:1;font-size:12px;color:var(--dim);text-align:center' }, text, e), e]; };
   const u = a.universe || 0, [netBox, net] = part('Net', 127, u >> 8), [subBox, sub] = part('Subnet', 15, (u >> 4) & 15), [uniBox, un] = part('Universe', 15, u & 15);
   const universe = () => (Math.min(Math.max(parseInt(net.value, 10) || 0, 0), 127) << 8) | (Math.min(Math.max(parseInt(sub.value, 10) || 0, 0), 15) << 4) | Math.min(Math.max(parseInt(un.value, 10) || 0, 0), 15);
   const fixed = h('input', { class: 'field', placeholder: 'For example 2.0.0.1/8', inputmode: 'decimal', autocomplete: 'off' });
   let picked = null;
   const look = async () => {
-    list.replaceChildren(h('p', null, 'Looking for nodes…'));
+    list.replaceChildren(h('p', null, 'Looking for units\u2026'));
     try {
       const r = await send({ op: 'artnet.scan' }, 8000);
       $('#art-wired').textContent = wiredText(r.wired); wiredLine.textContent = 'The port has: ' + wiredText(r.wired) + '.';
       if (!fixed.value) fixed.value = r.wired.fixed || '';
-      list.replaceChildren(...(r.nodes.length ? r.nodes.map(n => h('button', { class: 'net', onclick: () => { ip.value = n.ip; picked = n; if (n.universe !== undefined) { net.value = n.universe >> 8; sub.value = (n.universe >> 4) & 15; un.value = n.universe & 15; } } },
-        h('span', null, (n.name || n.long || 'Art-Net node') + (n.out === false ? ' (not set to put out DMX)' : '')), h('small', null, n.ip)))
-        : [h('p', null, 'No node answered. A node only answers when the Pi’s Ethernet port has an address on the node’s own network: see below.')]));
+      const fresh = r.nodes.filter(n => n.ip === a.ip || !units.some(x => x.ip === n.ip));
+      list.replaceChildren(...(fresh.length ? fresh.map(n => h('button', { class: 'net', onclick: () => { ip.value = n.ip; picked = n; if (!label.value) label.value = n.name || ''; if (n.universe !== undefined) { net.value = n.universe >> 8; sub.value = (n.universe >> 4) & 15; un.value = n.universe & 15; } } },
+        h('span', null, (n.name || n.long || 'Art-Net node') + (n.pi ? ' (a DMXPi)' : n.out === false ? ' (not set to put out DMX)' : '')), h('small', null, n.ip)))
+        : [h('p', null, 'Nothing new answered. A unit only answers when this controller\u2019s Ethernet port has an address on the same network: see below.')]));
     } catch (e) { list.replaceChildren(h('p', { class: 'err' }, e.message)); }
   };
-  const save = async () => {
-    try { await send({ op: 'set', [key]: { ip: ip.value.trim(), universe: universe(), name: picked && picked.ip === ip.value.trim() ? picked.name : ip.value.trim() === a.ip ? a.name || '' : '' } }); closeSheet(); refresh().catch(() => {}); }
+  const store = async next => {
+    try { await send({ op: 'set', units: next }); closeSheet(); fxDraft = null; refresh().catch(() => {}); }
     catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+  };
+  const save = async () => {
+    const same = picked && picked.ip === ip.value.trim();
+    const unit = Object.assign({}, a, { ip: ip.value.trim(), universe: universe(), label: label.value.trim(), name: same ? picked.name : ip.value.trim() === a.ip ? a.name || '' : '', kind: same ? (picked.pi ? 'pi' : 'node') : a.kind || 'node' });
+    delete unit.status;
+    if (unit.kind === 'pi' && (same ? !picked.out : true)) {      // another DMXPi: ask it to follow this one
+      try { msg.className = ''; msg.textContent = 'Asking it to follow\u2026'; await send({ op: 'units.follow', ip: unit.ip, universe: unit.universe }, 9000); }
+      catch (e) { msg.className = 'err'; msg.textContent = e.message; return; }
+    }
+    const next = units.map(x => { const y = Object.assign({}, x); delete y.status; return y; });
+    if (k >= 0) next[k] = unit; else next.push(unit);
+    await store(next);
   };
   const setWired = async addr => {
-    try { msg.className = ''; msg.textContent = 'Setting the port…'; await send({ op: 'wired.set', addr }, 40000); msg.textContent = ''; await look(); }
+    try { msg.className = ''; msg.textContent = 'Setting the port\u2026'; await send({ op: 'wired.set', addr }, 40000); msg.textContent = ''; await look(); }
     catch (e) { msg.className = 'err'; msg.textContent = e.message; }
   };
-  openSheet(h('h3', null, key === 'artnet' ? 'Second universe (Art-Net)' : 'First universe over the network'),
-    key !== 'artnet' && h('p', null, 'Pick the other DMXPi below. It only shows once “Let other software drive the lights” is on there.'),
-    h('p', null, 'The node’s own address is on its display or in its manual. Art-Net nodes keep a fixed address, usually starting with 2 or 10.'),
-    ip, h('div', { class: 'line', style: 'margin-top:10px' }, netBox, subBox, uniBox),
-    h('p', null, 'Net, Subnet and Universe as the node’s own menu shows them; all 0 unless you changed them. The node must be set to turn Art-Net into DMX, not the other way round.'), list,
-    h('button', { class: 'btn', onclick: look }, 'Look for nodes again'), msg,
-    h('button', { class: 'btn primary', onclick: save }, 'Save'),
-    a.ip && h('button', { class: 'btn danger', onclick: () => { ip.value = ''; save(); } }, 'Stop using a node'),
-    h('h3', { style: 'margin-top:18px' }, 'The Pi’s Ethernet port'), wiredLine,
-    h('p', null, 'To reach the node, the port needs a fixed address on the node’s network: the same first number or numbers, a different last one. With a node at 2.0.0.10, 2.0.0.1/8 works. Wi-Fi is not affected.'),
+  openSheet(h('h3', null, k >= 0 ? unitName(a) : 'Add a unit'),
+    h('p', null, 'An Art-Net node, or another DMXPi with its own adapter. Pick it from the list, or type its address.'),
+    list, h('button', { class: 'btn', onclick: look }, 'Look again'),
+    label, ip, h('div', { class: 'line', style: 'margin-top:10px' }, netBox, subBox, uniBox),
+    h('p', null, 'Net, Subnet and Universe as a node\u2019s own menu shows them; all 0 unless you changed them. A node must be set to turn Art-Net into DMX, not the other way round.'), msg,
+    h('button', { class: 'btn primary', onclick: save }, k >= 0 ? 'Save' : 'Add'),
+    k >= 0 && h('button', { class: 'btn danger', onclick: () => store(units.filter((_, i) => i !== k).map(x => { const y = Object.assign({}, x); delete y.status; return y; })) }, 'Remove this unit'),
+    h('h3', { style: 'margin-top:18px' }, 'This controller\u2019s Ethernet port'), wiredLine,
+    h('p', null, 'If the network has no router handing out addresses, the port needs a fixed one on the units\u2019 network: the same first number or numbers, a different last one. With a node at 2.0.0.10, 2.0.0.1/8 works. Wi-Fi is not affected.'),
     fixed, h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => setWired(fixed.value.trim()) }, 'Use this address'), h('button', { class: 'btn', onclick: () => { fixed.value = ''; setWired(''); } }, 'Automatic')),
     h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
   look();
 }
-$('#art-set').addEventListener('click', () => artSheet('artnet'));
-$('#art1-set').addEventListener('click', () => artSheet('artnet_usb'));
+$('#art-set').addEventListener('click', () => unitSheet(-1));
 $('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
 // The DMX monitor: every fixture's channel values as they go out, twice a second.
 $('#sys-dmx').addEventListener('click', () => {
   const body = h('div'), short = { red: 'R', green: 'G', blue: 'B', white: 'W', amber: 'A', lime: 'L', uv: 'UV', dimmer: 'Dim', strobe: 'Str', pan: 'Pan', tilt: 'Tilt', power: 'On', fog: 'Fog' };
   const draw = r => body.replaceChildren(...r.lights.map((x, i) => ['Light ' + (i + 1), x]).concat(r.fog.map((x, i) => ['Fog ' + (i + 1), x])).map(([name, x]) =>
-    h('div', { class: 'step' }, h('div', { class: 'line' }, h('b', null, name), h('span', { class: 'grow' }, (x.addr > 512 ? 'node, ' : '') + 'from channel ' + ((x.addr - 1) % 512 + 1))),
+    h('div', { class: 'step' }, h('div', { class: 'line' }, h('b', null, name), h('span', { class: 'grow' }, (x.addr > 512 ? ((S.units || [])[Math.floor((x.addr - 1) / 512) - 1] ? unitName(S.units[Math.floor((x.addr - 1) / 512) - 1]) : 'a unit that is gone') + ', ' : '') + 'from channel ' + ((x.addr - 1) % 512 + 1))),
       h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px;margin-top:6px' }, x.values.map((v, k) =>
         h('div', { style: 'background:var(--raised);border-radius:8px;padding:4px 0;text-align:center;font-variant-numeric:tabular-nums;font-size:14px' + (v ? '' : ';color:var(--dim)') },
           h('small', { style: 'display:block;font-size:10px;color:var(--dim)' }, short[x.roles[k]] || 'ch ' + (k + 1)), String(v)))))));

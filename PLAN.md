@@ -97,8 +97,14 @@ Item 4 is only partly done: see its note.
     channels go straight to the lights and scenes wait; the safety settings still hold.
 35. **DMX monitor** — Setup shows every channel value as it goes out.
 
+36. Units: one controller leads up to seven others over Ethernet, each a universe: Art-Net nodes and
+    other DMXPi controllers playing on their own adapters. Units are found, named and added from the
+    leader's page, a DMXPi is told to follow when added, and each light is put on a unit by name.
+    Running on two Pis and a PKnight CR011R.
+
 ## Later
 
+- Units: what a follower does when its leader goes away (today it carries on with its own scenes); a follower's page stepping back while it follows; lining up timing between the adapter and network units.
 
 - Multi-cell fixtures from one definition (today: add one light per cell).
 - Aim (pan and tilt positions) per scene or show step for moving heads; movement per step is done.
@@ -107,4 +113,3 @@ Item 4 is only partly done: see its note.
 - Wi-Fi regulatory country not sticking on the test Pi.
 - sACN input and output alongside Art-Net.
 - Playing shared FSEQ sequences (xLights, Falcon Player).
-- More than two universes, and other Pis as output nodes.

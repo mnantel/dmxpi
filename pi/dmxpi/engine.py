@@ -56,6 +56,7 @@ def recolour(col, pal):
 
 
 CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
+UNIVERSES = 8           # this controller's own adapter, and up to seven units on the network
 
 class Engine:
     def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
@@ -382,7 +383,7 @@ class Engine:
         if abs(want_level - self.level) < .003:
             self.level = want_level
 
-        buf = bytearray(1024)                   # the adapter's universe, then the network node's
+        buf = bytearray(512 * UNIVERSES)        # the adapter's universe, then one for each unit on the network
         out = []
         for i, ((addr, prof), (col, sh)) in enumerate(zip(self.lights, frame)):
             dim = self.master * trims[i]
@@ -428,7 +429,7 @@ class Engine:
         art, taken = getattr(self, "artnet", None), ""
         if art and art.listen:                  # other lighting software is driving: its channels go out instead of ours
             base = (self.s.get("artnet_in") or {}).get("universe", 0)
-            for k in (0, 1):
+            for k in range(UNIVERSES):
                 ext = art.external(base + k, time.monotonic())
                 if ext:
                     buf[512 * k:512 * k + 512] = ext
@@ -442,9 +443,8 @@ class Engine:
         self.taken = taken
         self.dmx.set_universe(buf)
         if getattr(self, "artnet", None):
-            self.artnet.send(buf[512:])
-            if getattr(self.artnet, "first", ""):
-                self.artnet.send_first(buf[:512])
+            for k in range(len(self.s.get("units") or [])):
+                self.artnet.send(k, buf[512 * (k + 1):512 * (k + 2)])
         self.wire2 = bytes(buf[512:])
         if changed and self.on_shuffle:
             self.on_shuffle()

@@ -580,61 +580,52 @@ class IdeasTest(ControllerTest):
         self.ctl._save_now()
         self.assertTrue(Controller(self.tmp.name, dev=True).state()["no_strobe"])
 
-    def test_a_second_universe_goes_out_as_art_net(self):
+    def test_units_on_the_network_each_carry_a_universe(self):
         from dmxpi import artnet
         pkt = artnet.dmx_packet(3, 7, bytes([1, 2, 3]))
         self.assertEqual((pkt[:8], pkt[8:18], len(pkt), pkt[18:21]), (b"Art-Net\0", bytes([0x00, 0x50, 0, 14, 7, 0, 3, 0, 2, 0]), 530, bytes([1, 2, 3])))
         reply = b"Art-Net\0" + bytes([0x00, 0x21, 2, 0, 0, 10]) + bytes(12) + b"CR011R".ljust(18, b"\0") + b"A node".ljust(64, b"\0") + bytes(100)
-        self.assertEqual(artnet.read_reply(reply, "9.9.9.9"), {"ip": "2.0.0.10", "name": "CR011R", "long": "A node", "universe": 0, "out": False})
+        self.assertEqual(artnet.read_reply(reply, "9.9.9.9"), {"ip": "2.0.0.10", "name": "CR011R", "long": "A node", "universe": 0, "out": False, "pi": False})
         self.assertIsNone(artnet.read_reply(pkt, "9.9.9.9"))
         sent = []
-        class Node:
-            target, listen = "2.0.0.10", False
-            def send(self, data): sent.append(bytes(data))
-        self.ctl.engine.artnet = Node()
-        # 513 is channel 1 of the node's universe; a fixture may not straddle the two, and they do not overlap
-        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 513])["ok"])
-        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 500])["ok"])
-        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 1020])["ok"])
-        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
-        self.run_engine(1)
-        self.assertEqual((len(sent[-1]), sent[-1][0], sent[-1][10], self.dmx.buf[0], self.dmx.buf[10]), (512, 255, 255, 255, 255))
-        self.assertEqual(sum(self.dmx.buf[17:512]), 0)
-        self.assertTrue(self.cmd(op="set", artnet={"ip": "2.0.0.10", "universe": 1})["ok"])
-        self.assertEqual(self.ctl.state()["artnet"]["ip"], "2.0.0.10")
-        # the status is honest: "ok" only while the node answers; and a node that comes back at another address is found by name
-        art, now = self.ctl.artnet, time.monotonic()
-        self.cmd(op="set", artnet={"ip": "2.0.0.10", "universe": 1, "name": "CR011R"})
-        self.assertEqual(art.status(), "looking")
-        art._mine = lambda sender: False
-        art.take(reply, "2.0.0.10", now)
-        self.assertEqual(art.status(), "ok")
-        art.since, art.seen = now - 100, {"2.0.0.77": (artnet.read_reply(reply, "x") | {"ip": "2.0.0.77"}, now)}
-        self.assertIn("no answer", art.status())
-        self.ctl.follow_node()
-        self.assertEqual((self.ctl.state()["artnet"]["ip"], art.target), ("2.0.0.77", "2.0.0.77"))
-        for bad in ({"ip": "nope"}, {"ip": "2.0.0.10", "universe": 40000}, {"ip": "::1"}):
-            self.assertFalse(self.cmd(op="set", artnet=bad)["ok"], bad)
-        self.assertEqual(self.cmd(op="wired.set", addr="2.0.0.1/8")["wired"]["fixed"], "2.0.0.1/8")
-        self.assertFalse(self.cmd(op="wired.set", addr="2.0.0.1")["ok"] and False or self.cmd(op="wired.set", addr="bogus")["ok"])
-
-    def test_a_pi_without_an_adapter_can_lead_another(self):
-        from dmxpi import artnet
-        sent = []
-        art = self.ctl.artnet
+        art = self.ctl.engine.artnet = self.ctl.artnet
         class Sock:
             def sendto(self, data, to): sent.append((data, to))
         art._sock = Sock()
-        self.ctl.engine.artnet = art
-        self.assertTrue(self.cmd(op="set", artnet_usb={"ip": "2.0.0.5", "universe": 4, "name": "Other"})["ok"])
+        # with no units, lights only fit on this controller's own adapter
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 513])["ok"])
+        self.assertTrue(self.cmd(op="set", units=[{"ip": "2.0.0.10", "universe": 1, "name": "CR011R", "label": "Porch"}, {"ip": "2.0.0.20", "kind": "pi"}])["ok"])
+        units = self.ctl.state()["units"]
+        self.assertEqual([(u["id"], u["label"], u["kind"], u["status"]) for u in units], [(1, "Porch", "node", "looking"), (2, "", "pi", "looking")])
+        # 513 is channel 1 of the first unit, 1025 of the second; a fixture may not straddle two
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 513, 1025])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 500])["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=[1, 1537])["ok"])
         self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
         self.run_engine(1)
-        data, to = sent[-1]
-        self.assertEqual((to, data[14], data[18], len(data)), (("2.0.0.5", 6454), 4, 255, 530))
-        self.assertEqual(self.ctl.state()["artnet_usb"]["status"], "looking")
-        # the other one says which universe it takes for its adapter
-        self.assertEqual(artnet.read_reply(artnet.reply_packet("2.0.0.5", "Other", 4), "x")["universe"], 4)
-        self.assertTrue(self.cmd(op="set", artnet_usb={"ip": "", "universe": 0})["ok"])
+        last = {to[0]: data for data, to in sent}
+        self.assertEqual({ip: (d[14], d[18], d[28], len(d)) for ip, d in last.items()}, {"2.0.0.10": (1, 255, 255, 530), "2.0.0.20": (0, 255, 255, 530)})
+        self.assertEqual((self.dmx.buf[0], sum(self.dmx.buf[17:512])), (255, 0))
+        # a unit cannot go while lights are on it; when one does go, the lights of the others stay with their unit
+        self.assertFalse(self.cmd(op="set", units=[units[1]])["ok"])
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 21, 1025])["ok"])
+        self.assertTrue(self.cmd(op="set", units=[units[1]])["ok"])
+        self.assertEqual(self.ctl.state()["fixtures"], [1, 21, 513])
+        # the status is honest: "ok" only while the unit answers, and a Pi that is not following says so
+        now = time.monotonic()
+        art._mine = lambda sender: False
+        art.take(artnet.reply_packet("2.0.0.20", "Other", 0, False), "2.0.0.20", now)
+        self.assertEqual(art.status(0), "there, but not following")
+        art.take(artnet.reply_packet("2.0.0.20", "Other", 0, True), "2.0.0.20", now)
+        self.assertEqual((art.status(0), art.seen["2.0.0.20"][0]["pi"]), ("ok", True))
+        # a unit that comes back at another address is found by name
+        self.assertTrue(self.cmd(op="set", units=[dict(units[1], name="Other")])["ok"])
+        art.targets[0]["since"], art.seen = now - 100, {"2.0.0.77": (dict(artnet.read_reply(artnet.reply_packet("2.0.0.77", "Other"), "x")), now)}
+        self.assertIn("no answer", art.status(0))
+        self.ctl.follow_node()
+        self.assertEqual((self.ctl.state()["units"][0]["ip"], art.targets[0]["ip"]), ("2.0.0.77", "2.0.0.77"))
+        for bad in ([{"ip": "nonsense"}], [{"ip": "2.0.0.1", "universe": 40000}], [{"ip": "2.0.0.1"}, {"ip": "2.0.0.1"}], "x"):
+            self.assertFalse(self.cmd(op="set", units=bad)["ok"], bad)
 
     def test_other_software_can_drive_the_lights_over_art_net(self):
         from dmxpi import artnet

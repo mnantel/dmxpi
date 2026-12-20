@@ -7,6 +7,7 @@ import collections
 import hmac
 import ipaddress
 import json
+import urllib.request
 import math
 import os
 import random
@@ -35,6 +36,7 @@ from .version import __version__
 PROTO = 2
 KDF_ITERS = 20000    # PBKDF2-HMAC-SHA256 rounds the clients use to turn a PIN into a key
 MAX_FIXTURES = 16
+MAX_UNITS = 7
 MAX_FOG = 4
 MAX_LIBRARY = 64
 MAX_SCENES = 40           # scenes stored on the controller, beyond the built-in ones
@@ -44,7 +46,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek", "artnet_in", "artnet_usb"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -93,8 +95,7 @@ DEFAULTS = {
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
     "artnet_in": {"on": False, "universe": 0},   # let other lighting software drive the lights over Art-Net
-    "artnet_usb": {"ip": "", "universe": 0, "name": ""},  # the first universe sent over the network as well: to another DMXPi, or a node
-    "artnet": {"ip": "", "universe": 0},     # a second universe over the network: the node's address and its Art-Net universe
+    "units": [],          # the other units this one leads, each a universe: [{"id", "ip", "universe", "name", "label", "kind": node | pi}]
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
 }
@@ -192,9 +193,8 @@ class Controller:
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
-        self.artnet.target, self.artnet.universe = self.cfg["artnet"]["ip"], self.cfg["artnet"]["universe"]
-        self.artnet.listen, self.artnet.name = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi"
-        self.artnet.first, self.artnet.first_universe, self.artnet.base = self.cfg["artnet_usb"]["ip"], self.cfg["artnet_usb"]["universe"], self.cfg["artnet_in"]["universe"]
+        self.artnet.set_targets(self.cfg["units"])
+        self.artnet.listen, self.artnet.name, self.artnet.base = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi", self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
         self._stopping = threading.Event()
@@ -225,15 +225,15 @@ class Controller:
         self.pins.close()
         self.engine.stop()
         for _ in range(3):
-            self.artnet.send(bytes(512))            # leave the node's lights dark too
-            self.artnet.send(bytes(512), first=True)
+            for k in range(len(self.cfg["units"])):  # leave the other units' lights dark too
+                self.artnet.send(k, bytes(512))
         self.dmx.stop()
 
     def _watch(self):
         """Notice adapter and network changes so clients hear about them."""
         last_dmx, next_net = None, 0.0
         while not self._stopping.is_set():
-            st = (self.dmx.status(), getattr(self.engine, "taken", ""), self.artnet.status(), self.artnet.status(first=True))
+            st = (self.dmx.status(), getattr(self.engine, "taken", ""), tuple(self.artnet.status(k) for k in range(len(self.cfg["units"]))))
             if st != last_dmx:
                 last_dmx = st
                 self._bump()
@@ -349,37 +349,69 @@ class Controller:
         return {str(int(k)): what for k, what in v.items()}
 
     @staticmethod
-    def _artnet(v):
-        if not isinstance(v, dict):
-            raise Err("bad network output")
-        ip, uni, name = v.get("ip", ""), v.get("universe", 0), v.get("name", "")
-        if not isinstance(name, str) or len(name) > 18:
-            raise Err("bad node name")
-        if ip != "":
+    def _net_units(v, old=()):
+        """The units this controller leads. Each keeps its id, so lights stay with their unit when the list changes."""
+        if not isinstance(v, list) or len(v) > MAX_UNITS:
+            raise Err("up to %d units" % MAX_UNITS)
+        out, used = [], set()
+        for u in v:
+            if not isinstance(u, dict):
+                raise Err("bad unit")
             try:
-                ip = str(ipaddress.IPv4Address(ip))
+                ip = str(ipaddress.IPv4Address(u.get("ip")))
             except (ValueError, TypeError):
-                raise Err("the node's address looks like 2.0.0.10")
-        if isinstance(uni, bool) or not isinstance(uni, int) or not 0 <= uni <= 32767:
-            raise Err("the Art-Net universe is 0 to 32767")
-        return {"ip": ip, "universe": uni, "name": name if ip else ""}
+                raise Err("a unit's address looks like 2.0.0.10")
+            uni, name, label, kind, uid = u.get("universe", 0), u.get("name", ""), u.get("label", ""), u.get("kind", "node"), u.get("id")
+            if isinstance(uni, bool) or not isinstance(uni, int) or not 0 <= uni <= 32767:
+                raise Err("the Art-Net universe is 0 to 32767")
+            if not isinstance(name, str) or len(name) > 18 or not isinstance(label, str) or len(label) > 24 or kind not in ("node", "pi"):
+                raise Err("bad unit")
+            if isinstance(uid, bool) or not isinstance(uid, int) or uid < 1 or uid in used:
+                uid = None
+            out.append({"id": uid, "ip": ip, "universe": uni, "name": name, "label": label.strip(), "kind": kind})
+            used.add(uid)
+        if len({(u["ip"], u["universe"]) for u in out}) != len(out):
+            raise Err("two units have the same address and universe")
+        top = max([u["id"] or 0 for u in out] + [u["id"] for u in old] + [0])
+        for u in out:
+            if u["id"] is None:
+                top += 1
+                u["id"] = top
+        return out
 
     def follow_node(self):
-        """A node whose address was handed out by a router can come back with another: find it by name."""
-        for key, first in (("artnet", False), ("artnet_usb", True)):
-            a, now = self.cfg[key], time.monotonic()
-            if not a["ip"] or not a.get("name") or self.artnet.status(first) in ("ok", "looking"):
+        """A unit whose address was handed out by a router can come back with another: find it by name."""
+        for k, a in enumerate(list(self.cfg["units"])):
+            now = time.monotonic()
+            if not a.get("name") or self.artnet.status(k) in ("ok", "looking", "there, but not following"):
                 continue
             ip = self.artnet.named(a["name"], now)
-            if ip and ip != a["ip"]:
+            if ip and ip != a["ip"] and not any(u["ip"] == ip for u in self.cfg["units"]):
                 print("art-net: %s moved from %s to %s" % (a["name"], a["ip"], ip), flush=True)
                 with self.lock:
-                    self.cfg[key] = dict(a, ip=ip)
-                    if first:
-                        self.artnet.first, self.artnet.first_since = ip, now
-                    else:
-                        self.artnet.target, self.artnet.since = ip, now
+                    self.cfg["units"] = [dict(u, ip=ip) if u["id"] == a["id"] else u for u in self.cfg["units"]]
+                    self.artnet.set_targets(self.cfg["units"])
                 self._bump(save=True)
+
+    def op_units_follow(self, m):
+        """Tell another of these controllers to follow this one: to play what it is sent on its own adapter."""
+        try:
+            ip = str(ipaddress.IPv4Address(m.get("ip")))
+        except (ValueError, TypeError):
+            raise Err("bad address")
+        uni = m.get("universe", 0)
+        if isinstance(uni, bool) or not isinstance(uni, int) or not 0 <= uni <= 32766:
+            raise Err("bad universe")
+        body = json.dumps({"op": "set", "artnet_in": {"on": True, "universe": uni}}).encode()
+        try:
+            req = urllib.request.Request("http://%s:%d/api/cmd" % (ip, m.get("port", 80) if isinstance(m.get("port", 80), int) else 80), body, {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                ok = json.loads(r.read()).get("ok")
+        except (OSError, ValueError) as e:
+            raise Err("could not reach the unit at %s" % ip)
+        if not ok:
+            raise Err("that unit would not follow; switch on \u201cFollow another controller\u201d on its own page")
+        return {}
 
     def op_artnet_scan(self, m):
         """Every Art-Net node that answers on the network, and the state of the Ethernet port."""
@@ -389,7 +421,7 @@ class Controller:
         """What is on the wire right now: the channel values of every light and fog machine."""
         with self.dmx.lock:
             wire = bytes(self.dmx.data[1:513])
-        wire += bytes(getattr(self.engine, "wire2", b"")).ljust(512, b"\0")
+        wire += bytes(getattr(self.engine, "wire2", b"")).ljust(512 * 7, b"\0")
         lights, fog = profiles.rig(self.cfg)
         row = lambda addr, prof: {"addr": addr, "roles": [c if isinstance(c, str) else "" for c in prof.data["channels"]],
                                   "values": list(wire[addr - 1:addr - 1 + prof.n])}
@@ -465,6 +497,12 @@ class Controller:
             pass
         try:  # a hand-edited or damaged file must never stop the controller from starting
             cfg["library"] = {k: v for k, v in cfg["library"].items() if profiles.lookup(k, cfg["library"])}
+            sv = locals().get("saved")      # before there were units, there was one node
+            old = sv.get("artnet") if isinstance(sv, dict) else None
+            try:
+                cfg["units"] = self._net_units(cfg["units"] or ([dict(old, kind="node")] if isinstance(old, dict) and old.get("ip") else []))
+            except Err:
+                cfg["units"] = []
             cfg["fixtures"], cfg["profiles"], cfg["fog"] = self._check_rig(cfg["fixtures"], cfg["profiles"], cfg["fog"], cfg["library"])
             cfg["fog_level"] = _unit(cfg["fog_level"], "fog_level")
             cfg["fog_every"] = self._fog_num(cfg["fog_every"], FOG_EVERY, True)
@@ -522,11 +560,6 @@ class Controller:
                 cfg["tz"] = ""
             ai = cfg["artnet_in"] if isinstance(cfg["artnet_in"], dict) else {}
             cfg["artnet_in"] = {"on": bool(ai.get("on")), "universe": ai.get("universe", 0) if isinstance(ai.get("universe", 0), int) else 0}
-            for key in ("artnet", "artnet_usb"):
-                try:
-                    cfg[key] = self._artnet(cfg[key])
-                except Err:
-                    cfg[key] = {"ip": "", "universe": 0, "name": ""}
             try:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
@@ -731,7 +764,7 @@ class Controller:
         return v
 
     @staticmethod
-    def _check_rig(addrs, ids, fog, library):
+    def _check_rig(addrs, ids, fog, library, universes=8):
         """Validated (light addresses, light definition ids, fog machines). All or nothing."""
         if not isinstance(addrs, list) or not 1 <= len(addrs) <= MAX_FIXTURES:
             raise Err("between 1 and %d lights" % MAX_FIXTURES)
@@ -748,7 +781,7 @@ class Controller:
             if not prof or prof.kind != kind:
                 raise Err("%s: unknown fixture type" % label)
             # 1..512 is the adapter's universe, 513..1024 the network node's; a fixture stays within one
-            if isinstance(addr, bool) or not isinstance(addr, int) or not 1 <= addr <= 1024 or (addr - 1) % 512 + prof.n > 512:
+            if isinstance(addr, bool) or not isinstance(addr, int) or not 1 <= addr <= 512 * universes or (addr - 1) % 512 + prof.n > 512:
                 raise Err("%s: the address must be between 1 and %d" % (label, 512 - prof.n + 1))
             spans.append((addr, addr + prof.n - 1, label))
             if kind == "fog":
@@ -816,7 +849,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "artnet_usb": dict(c["artnet_usb"], status=self.artnet.status(first=True)), "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "units": [dict(u, status=self.artnet.status(k)) for k, u in enumerate(c["units"])], "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -1013,12 +1046,22 @@ class Controller:
                     raise Err("the Art-Net universe is 0 to 32766")
                 new["artnet_in"] = {"on": bool(v.get("on")), "universe": v.get("universe", 0)}
                 self.artnet.listen, self.artnet.base = new["artnet_in"]["on"], new["artnet_in"]["universe"]
-            if "artnet_usb" in m:
-                new["artnet_usb"] = self._artnet(m["artnet_usb"])
-                self.artnet.first, self.artnet.first_universe, self.artnet.first_since = new["artnet_usb"]["ip"], new["artnet_usb"]["universe"], time.monotonic()
-            if "artnet" in m:
-                new["artnet"] = self._artnet(m["artnet"])
-                self.artnet.target, self.artnet.universe, self.artnet.since = new["artnet"]["ip"], new["artnet"]["universe"], time.monotonic()
+            if "units" in m:
+                old, units = c["units"], self._net_units(m["units"], c["units"])
+                where = {u["id"]: k for k, u in enumerate(units)}
+                def move(addr):             # a light stays with its unit, wherever that now is in the list
+                    k = (addr - 1) // 512
+                    if k == 0:
+                        return addr
+                    if k > len(old) or old[k - 1]["id"] not in where:
+                        if k > len(old):
+                            raise Err("a light is set to a unit that is not there; set its address again first")
+                        raise Err("move the lights off %s before removing it" % (old[k - 1]["label"] or old[k - 1]["name"] or old[k - 1]["ip"]))
+                    return (where[old[k - 1]["id"]] + 1) * 512 + (addr - 1) % 512 + 1
+                new["fixtures"] = [move(a) for a in c["fixtures"]]
+                new["fog"] = [dict(f, addr=move(f["addr"])) for f in c["fog"]]
+                new["units"] = units
+                self.artnet.set_targets(units)
             if "midi_cc" in m:
                 new["midi_cc"] = self._knobs(m["midi_cc"])
             if "mic_pick" in m:
@@ -1326,7 +1369,7 @@ class Controller:
     def op_fixtures_set(self, m):
         with self.lock:
             c = self.cfg
-            addrs, ids, fog = self._check_rig(m.get("addrs"), m.get("types", c["profiles"]), m.get("fog", c["fog"]), c["library"])
+            addrs, ids, fog = self._check_rig(m.get("addrs"), m.get("types", c["profiles"]), m.get("fog", c["fog"]), c["library"], 1 + len(c["units"]))
             n, old = len(addrs), len(c["fixtures"])
             # "order" says where each light came from (its old position, or -1 for a new one), so
             # that lights can be moved or removed anywhere and keep their colour and settings

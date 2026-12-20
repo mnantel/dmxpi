@@ -35,10 +35,11 @@ def read_reply(data, sender):
     if len(data) >= 194:        # the universe its first port puts out as DMX, and whether it is set to put DMX out at all
         out["universe"] = ((data[18] & 0x7F) << 8) | ((data[19] & 0x0F) << 4) | (data[190] & 0x0F)
         out["out"] = bool(data[174] & 0x80)
+    out["pi"] = out["long"].endswith("(dmxpi)")     # another of these controllers
     return out
 
 
-def reply_packet(ip, name, universe=0):
+def reply_packet(ip, name, universe=0, out_on=True):
     """A minimal ArtPollReply, so lighting software lists this controller as a one-universe node."""
     out = bytearray(239)
     out[0:8] = HEAD
@@ -49,18 +50,14 @@ def reply_packet(ip, name, universe=0):
     out[26:44] = name.encode("latin-1", "replace")[:17].ljust(18, b"\0")
     out[44:108] = (name + " (dmxpi)").encode("latin-1", "replace")[:63].ljust(64, b"\0")
     out[173] = 1                # one port
-    out[174] = 0x80             # which can put out DMX
+    out[174] = 0x80 if out_on else 0    # which puts out DMX, once it is told to follow
     return bytes(out)
 
 
 class ArtNet:
     def __init__(self):
-        self.target = ""            # the node's address; "" = not in use
-        self.universe = 0           # the Art-Net universe the node listens to
-        self.first = ""             # where the first universe (the adapter's) is sent as well; "" = nowhere
-        self.first_universe = 0
-        self.first_since = time.monotonic()
-        self.base = 0               # the universe this controller takes for its adapter when it listens
+        self.targets = []           # one per unit: {"ip", "universe", "since"}
+        self.base = 0               # the universe this controller takes for its adapter when it follows
         self.name = "DMXPi"
         self.listen = False         # take ArtDmx from other software
         self.error = ""
@@ -121,11 +118,11 @@ class ArtNet:
             if r and not self._mine(sender):
                 self._replies[r["ip"]] = r
                 self.seen[r["ip"]] = (r, now)
-        elif op == 0x2000 and self.listen and not self._mine(sender):
+        elif op == 0x2000 and not self._mine(sender):
             ip = self._address_towards(sender)
             if ip:
                 try:
-                    self._socket().sendto(reply_packet(ip, self.name, self.base), (sender, PORT))
+                    self._socket().sendto(reply_packet(ip, self.name, self.base, self.listen), (sender, PORT))
                 except OSError:
                     pass
         elif op == 0x5000 and self.listen and len(data) >= 18 and not self._mine(sender):
@@ -155,7 +152,7 @@ class ArtNet:
     def _run(self):
         next_poll = 0.0
         while not self._stop.is_set():
-            if (self.target or self.first) and time.monotonic() >= next_poll:    # keep asking, to know the node is still there
+            if self.targets and time.monotonic() >= next_poll:    # keep asking, to know the node is still there
                 next_poll = time.monotonic() + 10
                 self.poll()
             try:
@@ -164,34 +161,35 @@ class ArtNet:
                 continue
             self.take(data, sender, time.monotonic())
 
-    def status(self, first=False):
-        """off | ok (the node answers) | looking | what is wrong. first: for where the first universe goes."""
-        target, since = (self.first, self.first_since) if first else (self.target, self.since)
-        if not target:
+    def set_targets(self, units):
+        """The units to send to, in order: unit k carries the universe after the adapter's and the k before it."""
+        old, now = {t["ip"]: t["since"] for t in self.targets}, time.monotonic()
+        self.targets = [{"ip": u["ip"], "universe": u["universe"], "since": old.get(u["ip"], now)} for u in units]
+
+    def status(self, k=0):
+        """off | ok (the unit answers) | looking | what is wrong."""
+        if k >= len(self.targets):
             return "off"
+        t, now = self.targets[k], time.monotonic()
+        got = self.seen.get(t["ip"])
+        if got and now - got[1] < 40:
+            return "ok" if got[0].get("out", True) else "there, but not following"
         if self.error:
             return self.error
-        now = time.monotonic()
-        got = self.seen.get(target)
-        if got and now - got[1] < 40:
-            return "ok"
-        return "looking" if now - since < 25 else "no answer from the node at " + target
+        return "looking" if now - t["since"] < 25 else "no answer from " + t["ip"]
 
-    def send(self, data, first=False):
-        """Send one frame of a universe. Never raises: a missing network is a status, not a crash."""
-        target, universe = (self.first, self.first_universe) if first else (self.target, self.universe)
-        if not target:
+    def send(self, k, data):
+        """Send one frame of unit k's universe. Never raises: a missing network is a status, not a crash."""
+        if k >= len(self.targets):
             return
+        t = self.targets[k]
         with self._lock:
             self._seq = self._seq % 255 + 1
             try:
-                self._socket().sendto(dmx_packet(universe, self._seq, data), (target, PORT))
+                self._socket().sendto(dmx_packet(t["universe"], self._seq, data), (t["ip"], PORT))
                 self.error, self.sent = "", self.sent + 1
             except OSError as e:
-                self.error = "cannot reach %s: %s" % (target, e.strerror or e)
-
-    def send_first(self, data):
-        self.send(data, first=True)
+                self.error = "cannot reach %s: %s" % (t["ip"], e.strerror or e)
 
     @staticmethod
     def broadcasts():
