@@ -55,6 +55,8 @@ def recolour(col, pal):
     return SC.scale(SC.lerp((1, 1, 1, .6, .4, 0), tuple(x / top for x in want), s), v)
 
 
+CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
+
 class Engine:
     def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
         self.s = settings          # the controller's live settings dict
@@ -73,6 +75,7 @@ class Engine:
         self.was_shuffle = False
         self.shuffle_at = 0.0
         self.bag = []              # shuffle: scenes still to come before any repeats
+        self.calm = []             # with fast flashing ruled out: what each light last showed
         self.blend = None          # (colors snapshot, start time, seconds) while crossfading
         self.shown = []            # colors currently displayed, per fixture
         self.out = []              # (color, shutter, dimmer) per fixture, for the preview
@@ -340,6 +343,7 @@ class Engine:
             target = s["master"] if s["on"] and not self.blackout else 0.0
             self.move_p = (getattr(self, "move_p", 0.0) + dt * (.25 + 2.5 * s["speed"])) % (200 * math.pi)
             uv_ok = not s.get("no_uv")
+            calm, calmed = bool(s.get("no_strobe")), []
             aims = [(meta[i].get("pan", .5), meta[i].get("tilt", .5), meta[i].get("extra") or {}) if i < len(meta) else (.5, .5, {}) for i in range(n)]
             key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
             if key != self.rig_key:
@@ -395,13 +399,20 @@ class Engine:
                 a, p = .5 * meta[i].get("swing", .5), self.move_p + .5 * i
                 pan += a * {"circle": math.cos(p), "sweep": math.sin(p), "eight": math.sin(p)}.get(move, 0)
                 tilt += a * {"circle": math.sin(p), "nod": math.sin(p), "eight": .5 * math.sin(2 * p)}.get(move, 0)
+            if calm:                            # safety: no strobing, and nothing may flash faster than about three times a second
+                want = tuple(min(max(c, 0.0), 1.0) * dim for c in col)
+                was = self.calm[i] if i < len(self.calm) else want
+                most = dt / CALM
+                col = tuple(w + min(max(x - w, -most), most) for w, x in zip(was, want))
+                calmed.append(col)
+                rate, sh, dim = None, None, 1.0
             chans = bytearray(prof.light(col, rate, dim, now, pan, tilt, uv_ok))
             for ch, v in extra.items():         # channels with no role, set by hand for this light
                 if int(ch) in prof.held:
                     chans[int(ch)] = v
             buf[addr - 1:addr - 1 + prof.n] = chans
             out.append((col, sh, dim))
-        self.out = out
+        self.out, self.calm = out, calmed
         req, self.fog_req = self.fog_req, None
         if req is not None:
             self.fog_until = now + req

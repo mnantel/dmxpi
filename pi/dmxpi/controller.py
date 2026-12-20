@@ -42,7 +42,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -90,6 +90,7 @@ DEFAULTS = {
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
+    "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
 }
 # Commands that can take seconds: transports run these off their event loop.
@@ -725,7 +726,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "no_uv": c["no_uv"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -930,7 +931,7 @@ class Controller:
                     self.audio.set_gain(m["mic_gain"])
                 except ValueError as e:
                     raise Err(str(e))
-            for k in ("shuffle", "music", "fog_cues", "shuffle_favs", "no_uv"):
+            for k in ("shuffle", "music", "fog_cues", "shuffle_favs", "no_uv", "no_strobe"):
                 if k in m:
                     if not isinstance(m[k], bool):
                         raise Err("bad " + k)

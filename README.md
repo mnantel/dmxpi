@@ -188,6 +188,8 @@ hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
 - **Layers on a group**: a scene layer may say `"group": name`.
 - **MIDI**: knobs via `set {"midi_cc": {controller: what}}`, `midi.last` for learning, and a
   program change picks the favourite (or scene) of that number.
+- **Safety**: `set {"no_uv": bool}` keeps UV emitters dark; `set {"no_strobe": bool}` turns
+  strobing off and eases every change of brightness so nothing flashes faster than about 3 Hz.
 - **Colours per scene**: `set {"scene_palette": {"scene", "palette"}}` (`[]` forgets them).
 - **MIDI transport**: `set {"midi_show": id}`; MIDI start plays that show and stop ends it.
 - **Libraries**: the signed fixture and scene libraries ride in the controller bundle and are

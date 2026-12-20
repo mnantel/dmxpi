@@ -546,6 +546,40 @@ class IdeasTest(ControllerTest):
             self.run_engine(6)
         self.assertEqual([(b - a) % 4 for a, b in zip(lit, lit[1:])], [1, 1])              # the same note moves along
 
+    def test_fast_flashing_can_be_ruled_out(self):
+        def watch(seconds):
+            """(most flashes a second on any light, strobe channel values seen, biggest jump between two frames)"""
+            levels, strobes = [[] for _ in range(4)], set()
+            for _ in range(int(seconds * 30)):
+                self.run_engine(1 / 30)
+                for i in range(4):
+                    a = self.ctl.state()["fixtures"][i] - 1
+                    levels[i].append(max(self.dmx.buf[a:a + 6]) * self.dmx.buf[a + 10] / 255)
+                    strobes.add(self.dmx.buf[a + 9])
+            ups = max(sum(1 for x, y in zip(v, v[1:]) if x < 128 <= y) for v in levels) / seconds
+            return ups, strobes, max(abs(y - x) for v in levels for x, y in zip(v, v[1:]))
+        self.cmd(op="set", scene="blitz", mode="scene", master=1.0, speed=1.0, fade=0)
+        self.run_engine(1)
+        self.assertNotEqual(watch(4)[1], {40})                           # without the guard, the strobe channel is in use
+        self.assertTrue(self.cmd(op="set", no_strobe=True)["ok"])
+        self.run_engine(1)
+        looks = [dict(scene=k, mode="scene") for k in ("blitz", "pstrobe", "strobe", "bouts", "lightning", "disco", "thunder", "possessed")]
+        looks += [dict(color=[1, 1, 1, 1, 1, 0], strobe=1.0), dict(color=[1, 0, 0, 0, 0, 0], strobe=.3)]
+        for look in looks:
+            self.assertTrue(self.cmd(op="set", **look)["ok"], look)
+            ups, strobes, jump = watch(6)
+            self.assertLessEqual(ups, 3.01, look)
+            self.assertEqual(strobes, {40}, look)                        # 40 is this fixture's "strobe off"
+            self.assertLessEqual(jump, 255 / 30 / .17 + 2, look)
+        for _ in range(6):                                               # hammering Flash and cues cannot beat it either
+            self.cmd(op="live", flash=.05)
+            self.cmd(op="cue", scene="blitz", secs=1)
+            ups, strobes, jump = watch(.5)
+            self.assertEqual(strobes, {40})
+            self.assertLessEqual(jump, 255 / 30 / .17 + 2)
+        self.ctl._save_now()
+        self.assertTrue(Controller(self.tmp.name, dev=True).state()["no_strobe"])
+
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
         self.run_engine(1)

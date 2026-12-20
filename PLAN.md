@@ -84,6 +84,10 @@ Item 4 is only partly done: see its note.
     follows pitch, brightness follows velocity, Energy sets how fast they fade.
 30. **A "played by MIDI notes" layer in the scene editor** — put notes over any other layers:
     a light per note, all lights, or the next light along; coloured by pitch or in your colours.
+31. **No fast flashing** — a safety setting: strobes off everywhere, and every change of
+    brightness eased so no light flashes more than about three times a second.
+32. **Layout pass for the web page** — scene controls under the rig on wide screens and folded
+    on phones, cards in columns without holes, rows lined up.
 
 ## Later
 

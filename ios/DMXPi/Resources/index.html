@@ -331,6 +331,8 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <p class="hint">Live while this tab is open. If the byte count never moves, nothing is reaching the Pi: check that the cable goes from the sender's MIDI OUT to this input's MIDI IN, and that the sender has clock output switched on.</p>
     </div>
     <div class="card" id="safe-card" style="display:none"><h2>Safety</h2>
+      <div class="row" id="no-strobe-row" style="display:none"><span>No fast flashing</span><button class="switch" id="no-strobe" aria-label="No fast flashing"></button></div>
+      <p class="hint" id="no-strobe-hint" style="display:none;margin:0 0 8px">For anyone sensitive to flashing light. Strobes are switched off everywhere, and every change of brightness is eased so that no light can flash more than about three times a second, whatever a scene, a cue, the Flash button or a MIDI note asks for. Lightning and strobe scenes become soft pulses.</p>
       <div class="row"><span>Never use UV</span><button class="switch" id="no-uv" aria-label="Never use UV"></button></div>
       <p class="hint">Keeps every light's UV emitters dark, whatever a scene, a colour or a show asks for. Where UV was wanted you get violet from the other colours instead.</p>
     </div>
@@ -574,7 +576,7 @@ function demoReply(b) {
     case 'hello': return ok(Object.assign({}, H, { state: JSON.parse(JSON.stringify(st)) }));
     case 'get': return ok({ state: JSON.parse(JSON.stringify(st)) });
     case 'set':
-      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv', 'midi_show',
+      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv', 'no_strobe', 'midi_show',
         'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place']) if (k in b) st[k] = b[k];
       if (b.zone_scene) { st.zones = Object.assign({}, st.zones); if (b.zone_scene.scene) st.zones[b.zone_scene.zone] = b.zone_scene.scene; else delete st.zones[b.zone_scene.zone]; }
       if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); st.scene_level = b.scene in demo.levels ? demo.levels[b.scene] : 1; }
@@ -1146,6 +1148,8 @@ function renderSetup() {
   $('#safe-card').style.display = has('no_uv') ? '' : 'none';
   $('#midi-card').style.display = has('midi_mon') ? '' : 'none';
   $('#no-uv').classList.toggle('on', !!S.no_uv);
+  $('#no-strobe-row').style.display = $('#no-strobe-hint').style.display = has('no_strobe') ? '' : 'none';
+  $('#no-strobe').classList.toggle('on', !!S.no_strobe);
   $('#s-pin').textContent = S.pin ? 'On' : 'Off';
   $('#pin-set').textContent = S.pin ? 'Change PIN…' : 'Set a PIN…';
   $('#pin-clear').style.display = S.pin ? '' : 'none';
@@ -1205,6 +1209,7 @@ bind('scene-level', v => set({ scene_level: v }));
 bind('music-depth', v => set({ music_depth: v }));
 bind('mic-gain', v => set({ mic_gain: Math.round(v * 100) }));
 $('#mics').addEventListener('change', e => act({ op: 'set', mic_pick: e.target.value }));
+$('#no-strobe').addEventListener('click', () => S && set({ no_strobe: !S.no_strobe }));
 $('#no-uv').addEventListener('click', () => S && set({ no_uv: !S.no_uv }));
 $('#shuffle-favs').addEventListener('click', () => S && set({ shuffle_favs: !S.shuffle_favs }));
 $('#tap').addEventListener('pointerdown', e => { e.preventDefault(); send({ op: 'live', tap: true }).catch(fail); });
