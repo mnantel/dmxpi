@@ -102,9 +102,13 @@ Item 4 is only partly done: see its note.
     leader's page, a DMXPi is told to follow when added, and each light is put on a unit by name.
     Running on two Pis and a PKnight CR011R.
 
+37. Followers: stay dark or play their own scenes with no leader; a following notice on their page.
+38. Borrowed ears: a leader with no microphone or MIDI clock of its own uses a follower's, sent over
+    the network (level, bands, beat, tempo, bar). Working between the two Pis with a MIDI clock.
+
 ## Later
 
-- Units: what a follower does when its leader goes away (today it carries on with its own scenes); a follower's page stepping back while it follows; lining up timing between the adapter and network units.
+- Units: passing a follower's MIDI notes, knobs and start/stop to the leader; lining up timing between the adapter and network units.
 
 - Multi-cell fixtures from one definition (today: add one light per cell).
 - Aim (pan and tilt positions) per scene or show step for moving heads; movement per step is done.

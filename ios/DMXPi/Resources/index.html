@@ -1152,7 +1152,8 @@ function renderSetup() {
     return h('div', null, NATIVE ? h('a', { href: '#', onclick: e => { e.preventDefault(); NATIVE.postMessage({ t: 'open', url }); } }, ip) : ip);
   }) : ['—']));
   $('#s-ver').textContent = S.version;
-  $('#s-mic').textContent = S.mic === 'ok' ? (S.music ? 'Following the music' : 'Plugged in') : 'Not plugged in';
+  const lender = S.mic_from && (S.units || []).find(u => u.ip === S.mic_from);
+  $('#s-mic').textContent = S.mic_from ? 'Heard by ' + (lender ? unitName(lender) : S.mic_from) : S.mic === 'ok' ? (S.music ? 'Following the music' : 'Plugged in') : 'Not plugged in';
   const ssh = INFO && INFO.ssh;
   $('#s-ssh-row').style.display = ssh ? '' : 'none';
   if (ssh) $('#s-ssh').textContent = 'ssh ' + ssh + '@' + (ips[0] || net.host || 'the Pi');

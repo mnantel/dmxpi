@@ -300,7 +300,7 @@ class Engine:
                             s["scene"], changed = pick, True  # picked up as a source change on the next tick
                 self.was_shuffle = s["shuffle"] and not show
                 sync = au.position(now) if au and self.music > .5 else None
-                sound = [au.level] + list(au.bands) if au and au.status == "ok" and au.active(now) else None
+                sound = [au.level] + list(au.bands) if au and (au.status == "ok" or now < au.lent_until) and au.active(now) else None
                 levels = s.get("levels") or {}
                 md = getattr(self, "midi", None)
                 notes = [(k, v, now - at, serial) for k, v, at, serial in list(md.hits) if now - at < 4] if md else None

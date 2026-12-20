@@ -40,6 +40,8 @@ class Audio:
         self._tap_next = 0.0
         self.clock_until = -1e9     # a MIDI clock is giving the beat until then
         self.bar0 = 0               # the beat count when the clock last started: bars are counted from there
+        self.lent_until = -1e9      # another controller is doing the listening until then
+        self._lent_beats = None
         self.inputs = []            # names of every input found
         self.want = ""              # the input to listen to ("" = the first one)
         self.card = None            # ALSA card being listened to
@@ -141,7 +143,42 @@ class Audio:
 
     def active(self, now):
         """True while there is something to follow."""
-        return now < self.tap_until or now < self.clock_until or (self.status == "ok" and now - self.heard_at < 2.5)
+        return now < self.tap_until or now < self.clock_until or ((self.status == "ok" or now < self.lent_until) and now - self.heard_at < 2.5)
+
+    # ---- one controller listening for another
+    def share(self, now):
+        """What this controller hears, for the one leading it; None when it hears nothing of its own."""
+        if now < self.lent_until or not (self.status == "ok" or now < self.clock_until):
+            return None
+        return {"l": round(self.level, 3), "b": [round(v, 3) for v in self.bands], "n": self.beats, "p": round(self.period, 4),
+                "c": now < self.clock_until, "a": self.active(now), "bar": (self.beats - self.bar0) % 4}
+
+    def borrow(self, d, now):
+        """Take in what a follower hears. This controller's own microphone, clock or tapped tempo wins."""
+        own_clock = now < self.clock_until and now >= self.lent_until
+        if self.status == "ok" or now < self.tap_until or own_clock:
+            return False
+        try:
+            level, bands, beats, period = float(d["l"]), [float(v) for v in d["b"]][:3], int(d["n"]), float(d["p"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if len(bands) != 3 or not REFRACTORY / 2 <= period <= 4:
+            return False
+        fresh = now >= self.lent_until
+        self.lent_until = now + 1.5
+        self.level, self.bands = min(max(level, 0.0), 1.0), [min(max(v, 0.0), 1.0) for v in bands]
+        if d.get("a"):
+            self.heard_at = now
+        if fresh or self._lent_beats is None:
+            self._lent_beats = beats
+        elif beats != self._lent_beats:
+            self._lent_beats = beats
+            self.period = period
+            self._beat(now)
+        if d.get("c"):
+            self.clock_until = now + 2 * max(self.period, REFRACTORY)
+            self.bar0 = self.beats - int(d.get("bar", 0))
+        return True
 
     def position(self, now):
         """Beats heard so far as a number that keeps rising: whole on each beat, gliding in between."""

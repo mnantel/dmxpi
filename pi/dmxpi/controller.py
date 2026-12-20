@@ -25,6 +25,7 @@ import datetime
 from . import gpio, netcfg, scenes as SC
 from .dmx import OpenDMX
 from .artnet import ArtNet
+from .ears import Ears
 from .audio import Audio
 from .midi import Midi
 from . import profiles
@@ -46,7 +47,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -193,6 +194,8 @@ class Controller:
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
+        # a follower tells its leader what it hears; a leader takes that only from DMXPi units it leads
+        self.ears = Ears(self.audio, lambda: self._leader(), lambda ip: any(u["ip"] == ip and u["kind"] == "pi" for u in self.cfg["units"]))
         self.artnet.set_targets(self.cfg["units"])
         self.artnet.listen, self.artnet.name, self.artnet.base = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi", self.cfg["artnet_in"]["universe"]
         self.on_rename = None       # set by the Bluetooth service
@@ -215,6 +218,7 @@ class Controller:
         self.audio.start()
         self.midi.start()
         self.artnet.start()
+        self.ears.start()
         self.engine.start()
         threading.Thread(target=self._watch, name="watch", daemon=True).start()
         threading.Thread(target=self._watch_pins, name="pins", daemon=True).start()
@@ -233,7 +237,7 @@ class Controller:
         """Notice adapter and network changes so clients hear about them."""
         last_dmx, next_net = None, 0.0
         while not self._stopping.is_set():
-            st = (self.dmx.status(), getattr(self.engine, "taken", ""), tuple(self.artnet.status(k) for k in range(len(self.cfg["units"]))))
+            st = (self.dmx.status(), getattr(self.engine, "taken", ""), self._lent(), tuple(self.artnet.status(k) for k in range(len(self.cfg["units"]))))
             if st != last_dmx:
                 last_dmx = st
                 self._bump()
@@ -378,6 +382,17 @@ class Controller:
                 top += 1
                 u["id"] = top
         return out
+
+    def _leader(self):
+        who = getattr(self.engine, "taken", "")
+        try:
+            return str(ipaddress.IPv4Address(who))
+        except ValueError:
+            return ""
+
+    def _lent(self):
+        """The unit whose microphone or clock this controller is using, or ""."""
+        return self.ears.source if time.monotonic() < self.audio.lent_until else ""
 
     def follow_node(self):
         """A unit whose address was handed out by a router can come back with another: find it by name."""
@@ -839,7 +854,7 @@ class Controller:
                 "profiles": list(c["profiles"]), "fog": [dict(f) for f in c["fog"]],
                 "fog_level": round(c["fog_level"], 3), "fog_every": c["fog_every"], "fog_for": c["fog_for"],
                 "fog_cues": c["fog_cues"],
-                "music": c["music"], "mic": self.audio.status, "mic_name": self.audio.device,
+                "music": c["music"], "mic": "ok" if self._lent() else self.audio.status, "mic_name": self.audio.device, "mic_from": self._lent(),
                 "dmx": self.dmx.status(), "net": self.net_state,
                 "pin": c["pin"] is not None, "country": c["country"],
                 "lights": [dict(x) for x in c["lights"]],

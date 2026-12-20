@@ -627,6 +627,32 @@ class IdeasTest(ControllerTest):
         for bad in ([{"ip": "nonsense"}], [{"ip": "2.0.0.1", "universe": 40000}], [{"ip": "2.0.0.1"}, {"ip": "2.0.0.1"}], "x"):
             self.assertFalse(self.cmd(op="set", units=bad)["ok"], bad)
 
+    def test_a_leader_borrows_a_followers_ears(self):
+        from dmxpi.audio import Audio
+        from dmxpi.ears import Ears, HEAD
+        there, here, now = Audio(), self.ctl.audio, 500.0
+        self.assertIsNone(there.share(now))                  # nothing of its own to tell
+        there.status, there.level, there.bands = "ok", .6, [.5, .2, .1]
+        there.heard_at = now
+        self.cmd(op="set", units=[{"ip": "2.0.0.20", "kind": "pi"}])
+        ears = Ears(here, lambda: "", lambda ip: any(u["ip"] == ip for u in self.ctl.cfg["units"]))
+        pack = lambda t: HEAD + json.dumps(there.share(t)).encode()
+        ears.take(pack(now), "9.9.9.9", now)                 # not one of this controller's units
+        self.assertFalse(here.active(now))
+        ears.take(pack(now), "2.0.0.20", now)
+        self.assertEqual((here.level, here.bands, here.active(now), ears.source), (.6, [.5, .2, .1], True, "2.0.0.20"))
+        before = here.beats
+        for i in range(1, 5):                                # its MIDI clock beats here too, bar and all
+            there.clock_beat(now + i * .5, .5)
+            ears.take(pack(now + i * .5), "2.0.0.20", now + i * .5)
+        t = now + 2
+        self.assertEqual((here.beats - before, here.period, t < here.clock_until, (here.beats - here.bar0) % 4), (4, .5, True, (there.beats - there.bar0) % 4))
+        self.assertIsNone(here.share(t))                     # and it does not pass on what it borrowed
+        self.assertFalse(here.active(t + 5))                 # the follower went quiet
+        here.status = "ok"                                   # its own microphone wins
+        self.assertFalse(here.borrow(there.share(t), t + 6))
+        here.status = "none"
+
     def test_other_software_can_drive_the_lights_over_art_net(self):
         from dmxpi import artnet
         art = self.ctl.engine.artnet = self.ctl.artnet
