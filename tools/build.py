@@ -156,6 +156,7 @@ def make_demo(version, scene_library):
     with tempfile.TemporaryDirectory() as tmp:
         hello = Controller(tmp, dev=True).handle({"op": "hello"})
     hello.update(name="Demo rig", id="demo", version=version, ssh=None)
+    hello["state"]["shows_rev"] = 1         # a random number on a real controller: fixed here, so the file only changes when something did
     hello.pop("ok", None)
     hello["state"].update(rev=1, name="Demo rig", version=version, dmx="ok", mic="ok", mic_name="Demo microphone",
                           fog=[{"addr": 100, "profile": profiles.DEFAULT_FOG}],
