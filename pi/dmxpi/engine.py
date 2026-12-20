@@ -419,6 +419,21 @@ class Engine:
         self.fogging = bool(self.fog) and fog_level > 0 and (auto or now < self.fog_until)
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
+        art, taken = getattr(self, "artnet", None), ""
+        if art and art.listen:                  # other lighting software is driving: its channels go out instead of ours
+            base = (self.s.get("artnet_in") or {}).get("universe", 0)
+            for k in (0, 1):
+                ext = art.external(base + k, time.monotonic())
+                if ext:
+                    buf[512 * k:512 * k + 512] = ext
+                    taken = art.source(time.monotonic()) or "the network"
+            if taken:                           # the safety settings still hold, where a fixture's channels say what they are
+                for addr, prof in self.lights:
+                    if not uv_ok and "uv" in prof.where:
+                        buf[addr - 1 + prof.where["uv"]] = 0
+                    if calm and prof.strobe:
+                        buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+        self.taken = taken
         self.dmx.set_universe(buf)
         if getattr(self, "artnet", None):
             self.artnet.send(buf[512:])

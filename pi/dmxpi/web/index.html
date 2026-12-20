@@ -327,6 +327,8 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
       <div class="row"><span>Node</span><span class="val" id="art-state"></span></div>
       <div class="row"><span>Ethernet port</span><span class="val" id="art-wired">…</span></div>
       <div class="btns"><button class="btn" id="art-set">Set up…</button></div>
+      <div class="row" id="art-in-row" style="display:none;margin-top:10px"><span>Let other software drive the lights</span><button class="switch" id="art-in" aria-label="Let other software drive the lights"></button></div>
+      <p class="hint" id="art-in-hint" style="display:none">While QLC+, xLights or any other Art-Net program sends to this Pi, its channels go straight to the lights (universe 0 to the adapter, 1 to the node) and scenes wait. When it stops, scenes carry on. The safety settings still keep UV and strobe channels off.</p>
       <p class="hint">An Art-Net node on the Pi's Ethernet port gives a second DMX universe of 512 channels. Once a node is set, each light and fog machine below can be put on the adapter or on the node.</p>
     </div>
     <div class="card" id="midi-card" style="display:none"><h2>MIDI</h2>
@@ -957,7 +959,7 @@ function render() {
   const dmxOk = S.dmx === 'ok';
   st.className = dmxOk ? 'ok' : 'bad';
   const playing = S.show && SHOWS.find(x => x.id === S.show);
-  st.lastElementChild.textContent = dmxOk ? (S.on ? (S.mode === 'scene' ? (playing ? playing.name + ': ' : '') + sceneName(S.scene) : 'Colour') : 'Off')
+  st.lastElementChild.textContent = dmxOk && S.taken ? 'Driven over Art-Net by ' + S.taken : dmxOk ? (S.on ? (S.mode === 'scene' ? (playing ? playing.name + ': ' : '') + sceneName(S.scene) : 'Colour') : 'Off')
     : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
   $('#power').classList.toggle('on', S.on);
   slider('master', pct(S.master), pct(S.master) + '%');
@@ -1160,6 +1162,8 @@ function renderSetup() {
     const a = S.artnet || {};
     $('#art-state').textContent = !a.ip ? 'Not set up' : a.status === 'ok' ? a.ip + ', universe ' + a.universe : a.status;
     $('#art-state').classList.toggle('bad', !!a.ip && a.status !== 'ok');
+    $('#art-in-row').style.display = $('#art-in-hint').style.display = has('artnet_in') ? '' : 'none';
+    $('#art-in').classList.toggle('on', !!(S.artnet_in || {}).on);
   }
   $('#no-uv').classList.toggle('on', !!S.no_uv);
   $('#no-strobe-row').style.display = $('#no-strobe-hint').style.display = has('no_strobe') ? '' : 'none';
@@ -1695,6 +1699,7 @@ async function artSheet() {
   look();
 }
 $('#art-set').addEventListener('click', artSheet);
+$('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
 // The DMX monitor: every fixture's channel values as they go out, twice a second.
 $('#sys-dmx').addEventListener('click', () => {
   const body = h('div'), short = { red: 'R', green: 'G', blue: 'B', white: 'W', amber: 'A', lime: 'L', uv: 'UV', dimmer: 'Dim', strobe: 'Str', pan: 'Pan', tilt: 'Tilt', power: 'On', fog: 'Fog' };

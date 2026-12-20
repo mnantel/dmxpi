@@ -32,15 +32,35 @@ def read_reply(data, sender):
     return {"ip": ip if ip != "0.0.0.0" else sender, "name": text(data[26:44]), "long": text(data[44:108])}
 
 
+def reply_packet(ip, name):
+    """A minimal ArtPollReply, so lighting software lists this controller as a one-universe node."""
+    out = bytearray(239)
+    out[0:8] = HEAD
+    out[8:10] = struct.pack("<H", 0x2100)
+    out[10:14] = bytes(int(x) for x in ip.split("."))
+    out[14:16] = struct.pack("<H", PORT)
+    out[26:44] = name.encode("latin-1", "replace")[:17].ljust(18, b"\0")
+    out[44:108] = (name + " (dmxpi)").encode("latin-1", "replace")[:63].ljust(64, b"\0")
+    out[173] = 1                # one port
+    out[174] = 0x80             # which can put out DMX
+    return bytes(out)
+
+
 class ArtNet:
     def __init__(self):
         self.target = ""            # the node's address; "" = not in use
         self.universe = 0           # the Art-Net universe the node listens to
+        self.name = "DMXPi"
+        self.listen = False         # take ArtDmx from other software
         self.error = ""
         self.sent = 0
+        self.heard = {}             # universe -> (512 channels, when, who from)
+        self._replies = {}
+        self._own = {}              # sender address -> True if it is this machine
         self._seq = 0
         self._sock = None
         self._lock = threading.Lock()
+        self._stop = threading.Event()
 
     def _socket(self):
         if self._sock is None:
@@ -48,12 +68,72 @@ class ArtNet:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
-                s.bind(("", PORT))  # replies to a poll come back to this port
+                s.bind(("", PORT))  # polls, replies and DMX from others all arrive on this port
             except OSError:
                 pass
-            s.setblocking(False)
+            s.settimeout(.5)
             self._sock = s
         return self._sock
+
+    def start(self):
+        threading.Thread(target=self._run, name="artnet", daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+
+    @staticmethod
+    def _address_towards(host):
+        """This machine's own address on the network that reaches host."""
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect((host, PORT))
+            return probe.getsockname()[0]
+        except OSError:
+            return ""
+        finally:
+            probe.close()
+
+    def _mine(self, sender):
+        if sender not in self._own:
+            self._own[sender] = self._address_towards(sender) == sender
+        return self._own[sender]
+
+    def take(self, data, sender, now):
+        """One packet from the network."""
+        if len(data) < 10 or data[:8] != HEAD:
+            return
+        op = struct.unpack("<H", data[8:10])[0]
+        if op == 0x2100:
+            r = read_reply(data, sender)
+            if r and not self._mine(sender):
+                self._replies[r["ip"]] = r
+        elif op == 0x2000 and self.listen and not self._mine(sender):
+            ip = self._address_towards(sender)
+            if ip:
+                try:
+                    self._socket().sendto(reply_packet(ip, self.name), (sender, PORT))
+                except OSError:
+                    pass
+        elif op == 0x5000 and self.listen and len(data) >= 18 and not self._mine(sender):
+            n = struct.unpack(">H", data[16:18])[0]
+            self.heard[struct.unpack("<H", data[14:16])[0] & 0x7FFF] = (bytes(data[18:18 + min(n, 512)]).ljust(512, b"\0"), now, sender)
+
+    def external(self, universe, now, fresh=2.5):
+        """The channels another program is sending for a universe, while it keeps sending; else None."""
+        got = self.heard.get(universe) if self.listen else None
+        return got[0] if got and now - got[1] < fresh else None
+
+    def source(self, now):
+        """Who is sending, or ""."""
+        return next((who for _, at, who in self.heard.values() if now - at < 2.5), "") if self.listen else ""
+
+    def _run(self):
+        while not self._stop.is_set():
+            try:
+                data, (sender, _) = self._socket().recvfrom(1024)
+            except OSError:
+                continue
+            self.take(data, sender, time.monotonic())
 
     def status(self):
         return "off" if not self.target else (self.error or "ok")
@@ -72,29 +152,11 @@ class ArtNet:
 
     def scan(self, wait=1.5):
         """Ask every Art-Net node on the network to say who it is."""
-        found = {}
-        with self._lock:
-            s = self._socket()
+        self._replies = {}
+        for dest in ("255.255.255.255", "2.255.255.255", "10.255.255.255"):
             try:
-                while True:         # drop anything left over
-                    s.recvfrom(1024)
+                self._socket().sendto(poll_packet(), (dest, PORT))
             except OSError:
                 pass
-            for dest in ("255.255.255.255", "2.255.255.255", "10.255.255.255"):
-                try:
-                    s.sendto(poll_packet(), (dest, PORT))
-                except OSError:
-                    pass
-        end = time.monotonic() + wait
-        while time.monotonic() < end:
-            time.sleep(.05)
-            with self._lock:
-                try:
-                    while True:
-                        data, (sender, _) = s.recvfrom(1024)
-                        r = read_reply(data, sender)
-                        if r:
-                            found[r["ip"]] = r
-                except OSError:
-                    pass
-        return sorted(found.values(), key=lambda r: r["ip"])
+        time.sleep(wait)
+        return sorted(self._replies.values(), key=lambda r: r["ip"])

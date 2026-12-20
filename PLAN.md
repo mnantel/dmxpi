@@ -91,6 +91,9 @@ Item 4 is only partly done: see its note.
 33. **A second universe over Art-Net** — an Art-Net node on the Pi's Ethernet port gives 512
     more channels; each light and fog machine sits on the adapter or the node. Setup finds
     nodes and can give the Ethernet port a fixed address. Not yet tried with a real node.
+34. **Art-Net input** — while other lighting software (QLC+, xLights) sends to the Pi, its
+    channels go straight to the lights and scenes wait; the safety settings still hold.
+35. **DMX monitor** — Setup shows every channel value as it goes out.
 
 ## Later
 
@@ -100,6 +103,6 @@ Item 4 is only partly done: see its note.
 - A new iOS build for the App Store that carries this controller and page (the project builds).
 - First public Pi image release, and install steps on the website.
 - Wi-Fi regulatory country not sticking on the test Pi.
-- Art-Net and sACN input, so other lighting software can drive the rig through the Pi.
+- sACN input and output alongside Art-Net.
 - Playing shared FSEQ sequences (xLights, Falcon Player).
 - More than two universes, and other Pis as output nodes.

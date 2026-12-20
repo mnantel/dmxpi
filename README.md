@@ -193,6 +193,9 @@ hardware: `DMXPI_FAKE_MIC=1 python3 -m dmxpi --dev`.
 - **Second universe**: `set {"artnet": {"ip", "universe"}}` sends addresses 513..1024 as
   Art-Net universe `universe` to the node at `ip`; `artnet.scan` lists nodes that answer;
   `wired.get` / `wired.set {"addr": "2.0.0.1/8" | ""}` read and set the Ethernet port's address.
+- **Art-Net input**: `set {"artnet_in": {"on", "universe"}}`; while ArtDmx arrives for that
+  universe (and the next, for the node) it replaces the engine's output. State says who in `taken`.
+- **DMX monitor**: `dmx.peek` returns every fixture's channel values as sent.
 - **Colours per scene**: `set {"scene_palette": {"scene", "palette"}}` (`[]` forgets them).
 - **MIDI transport**: `set {"midi_show": id}`; MIDI start plays that show and stop ends it.
 - **Libraries**: the signed fixture and scene libraries ride in the controller bundle and are

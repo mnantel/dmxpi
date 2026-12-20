@@ -589,7 +589,7 @@ class IdeasTest(ControllerTest):
         self.assertIsNone(artnet.read_reply(pkt, "9.9.9.9"))
         sent = []
         class Node:
-            target = "2.0.0.10"
+            target, listen = "2.0.0.10", False
             def send(self, data): sent.append(bytes(data))
         self.ctl.engine.artnet = Node()
         # 513 is channel 1 of the node's universe; a fixture may not straddle the two, and they do not overlap
@@ -606,6 +606,30 @@ class IdeasTest(ControllerTest):
             self.assertFalse(self.cmd(op="set", artnet=bad)["ok"], bad)
         self.assertEqual(self.cmd(op="wired.set", addr="2.0.0.1/8")["wired"]["fixed"], "2.0.0.1/8")
         self.assertFalse(self.cmd(op="wired.set", addr="2.0.0.1")["ok"] and False or self.cmd(op="wired.set", addr="bogus")["ok"])
+
+    def test_other_software_can_drive_the_lights_over_art_net(self):
+        from dmxpi import artnet
+        art = self.ctl.engine.artnet = self.ctl.artnet
+        art._mine = lambda sender: False
+        self.cmd(op="set", color=[1, 0, 0, 0, 0, 0], master=1.0)
+        self.run_engine(1)
+        frame = bytes([10, 20, 30, 40, 50, 60, 0, 0, 0, 90, 200]).ljust(512, b"\0")
+        art.take(artnet.dmx_packet(0, 1, frame), "10.0.0.9", time.monotonic())
+        self.run_engine(.1)
+        self.assertEqual(self.dmx.buf[0], 255)                           # not listening: ignored
+        self.assertTrue(self.cmd(op="set", artnet_in={"on": True, "universe": 0})["ok"])
+        art.take(artnet.dmx_packet(0, 2, frame), "10.0.0.9", time.monotonic())
+        self.run_engine(.1)
+        self.assertEqual(list(self.dmx.buf[0:11]), [10, 20, 30, 40, 50, 60, 0, 0, 0, 90, 200])
+        self.assertEqual(self.ctl.state()["taken"], "10.0.0.9")
+        self.cmd(op="set", no_uv=True, no_strobe=True)                   # the guards hold even then
+        self.run_engine(.1)
+        self.assertEqual((self.dmx.buf[5], self.dmx.buf[9], self.dmx.buf[0]), (0, 40, 10))
+        self.assertEqual(artnet.read_reply(artnet.reply_packet("2.0.0.1", "Rig"), "x")["name"], "Rig")
+        art.heard = {0: (frame, time.monotonic() - 10, "10.0.0.9")}      # the sender went quiet: scenes carry on
+        self.cmd(op="set", no_strobe=False)
+        self.run_engine(.5)
+        self.assertEqual((self.dmx.buf[0], self.ctl.state()["taken"]), (255, ""))
 
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)

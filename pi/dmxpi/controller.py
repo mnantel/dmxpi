@@ -44,7 +44,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "artnet", "peek", "artnet_in"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -92,6 +92,7 @@ DEFAULTS = {
     "place": [],              # [latitude, longitude], for sunrise and sunset
     "mic_pick": "",           # which sound input to listen to, by name ("" = the first)
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
+    "artnet_in": {"on": False, "universe": 0},   # let other lighting software drive the lights over Art-Net
     "artnet": {"ip": "", "universe": 0},     # a second universe over the network: the node's address and its Art-Net universe
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
@@ -191,6 +192,7 @@ class Controller:
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
         self.artnet.target, self.artnet.universe = self.cfg["artnet"]["ip"], self.cfg["artnet"]["universe"]
+        self.artnet.listen, self.artnet.name = self.cfg["artnet_in"]["on"], self.cfg["name"] or "DMXPi"
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
         self._stopping = threading.Event()
@@ -210,6 +212,7 @@ class Controller:
         self.dmx.start()
         self.audio.start()
         self.midi.start()
+        self.artnet.start()
         self.engine.start()
         threading.Thread(target=self._watch, name="watch", daemon=True).start()
         threading.Thread(target=self._watch_pins, name="pins", daemon=True).start()
@@ -227,7 +230,7 @@ class Controller:
         """Notice adapter and network changes so clients hear about them."""
         last_dmx, next_net = None, 0.0
         while not self._stopping.is_set():
-            st = self.dmx.status()
+            st = (self.dmx.status(), getattr(self.engine, "taken", ""), self.artnet.status())
             if st != last_dmx:
                 last_dmx = st
                 self._bump()
@@ -494,6 +497,8 @@ class Controller:
                 cfg[key] = kept
             if not self._zone(cfg["tz"]):
                 cfg["tz"] = ""
+            ai = cfg["artnet_in"] if isinstance(cfg["artnet_in"], dict) else {}
+            cfg["artnet_in"] = {"on": bool(ai.get("on")), "universe": ai.get("universe", 0) if isinstance(ai.get("universe", 0), int) else 0}
             try:
                 cfg["artnet"] = self._artnet(cfg["artnet"])
             except Err:
@@ -787,7 +792,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "artnet": dict(c["artnet"], status=self.artnet.status()), "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -978,6 +983,12 @@ class Controller:
                 if z["scene"]:
                     zones[z["zone"]] = z["scene"]
                 new["zones"] = zones
+            if "artnet_in" in m:
+                v = m["artnet_in"]
+                if not isinstance(v, dict) or isinstance(v.get("universe", 0), bool) or not isinstance(v.get("universe", 0), int) or not 0 <= v.get("universe", 0) <= 32766:
+                    raise Err("the Art-Net universe is 0 to 32766")
+                new["artnet_in"] = {"on": bool(v.get("on")), "universe": v.get("universe", 0)}
+                self.artnet.listen = new["artnet_in"]["on"]
             if "artnet" in m:
                 new["artnet"] = self._artnet(m["artnet"])
                 self.artnet.target, self.artnet.universe = new["artnet"]["ip"], new["artnet"]["universe"]
