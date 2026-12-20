@@ -148,14 +148,16 @@ class ControllerTest(unittest.TestCase):
         self.assertEqual(self.cmd(op="set", scene="rainbow", speed=1.0, shuffle=True, master=1.0)["ok"], True)
         st = self.ctl.state()
         self.assertEqual((st["mode"], st["scene"]), ("scene", "rainbow"))
-        seen = set()
+        seen, lit = set(), 0
         for _ in range(60):
             self.run_engine(1)
             seen.add(self.ctl.state()["scene"])
+            lit += any(self.dmx.buf[:6]) or any(self.dmx.buf[20:26])
         self.assertGreater(len(seen), 1)  # it moved on from rainbow at least once
-        self.assertTrue(all(SC.SCENE_BY_KEY[k].group == "party" for k in seen), seen)
+        groups = {c["key"]: c["group"] for c in scenedata.listing({})}
+        self.assertTrue(all(groups[k] == "party" for k in seen), seen)
         self.assertNotIn("pstrobe", seen)
-        self.assertTrue(any(self.dmx.buf[:6]) or any(self.dmx.buf[20:26]))
+        self.assertGreater(lit, 20)       # some party scenes go dark between beats; none stays dark
         self.assertEqual(len(self.cmd(op="preview")["px"]), 4)
 
     def test_rejects_bad_input_without_side_effects(self):
@@ -1384,6 +1386,21 @@ class SceneDataTest(unittest.TestCase):
             t += 1 / 30
         self.assertLess(t, 10 + 4 + 1.6)
 
+    def test_scenes_that_follow_sound_are_marked_and_shuffled_only_with_a_microphone(self):
+        import types
+        marks = {c["key"]: (c["group"], bool(c.get("mic")), bool(c.get("beat"))) for c in scenedata.listing({})}
+        self.assertEqual(marks["organ"], ("party", True, False))
+        self.assertEqual(marks["limelight"], ("ambient", True, False))
+        self.assertEqual(marks["neon"], ("party", False, True))
+        self.assertEqual(marks["riot"][1], False)                       # a glint on the cymbals does not make it a microphone scene
+        self.assertNotIn("music", {g for g, _, _ in marks.values()})
+        old = scenedata.check({"id": "o1", "name": "Old", "group": "music", "layers": [{"pattern": "sound", "colors": ["#ff0000"]}]})
+        self.assertEqual(old["group"], "party")                         # scenes saved under the old section still load
+        eng = Engine({"scene": "rainbow"}, FakeDMX(), threading.RLock())
+        self.assertNotIn("organ", {eng._shuffle_pick() for _ in range(300)})
+        eng.audio = types.SimpleNamespace(status="ok", lent_until=-1)
+        self.assertIn("organ", {eng._shuffle_pick() for _ in range(300)})
+
     def test_shuffle_leaves_out_midi_scenes_when_no_notes_are_played(self):
         import collections, types
         cfg = {"scene": "rainbow", "favs": ["keys", "disco", "fade"], "shuffle_favs": True}
@@ -1421,6 +1438,39 @@ class AudioTest(unittest.TestCase):
             if k == 360:
                 settled = au.beats   # the noise starting is fair game; what follows must be quiet
         self.assertLessEqual(au.beats - settled, 1)
+
+    def test_any_scene_can_follow_the_loudness_and_the_kick(self):
+        import types
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ctl = Controller(tmp.name, dev=True)
+        self.addCleanup(ctl._save_now)
+        dmx = FakeDMX()
+        au = types.SimpleNamespace(beats=4, beat_at=0.0, period=.5, level=1.0, bands=[1.0, 0, 0], status="ok", lent_until=-1, clock_until=-1, tap_until=-1, locked=0, gain=None,
+                                   device="", loud=.5, active=lambda now: True, tick=lambda now: None, lively=lambda now: False)
+        au.position = lambda now: au.beats + .5
+        ctl.dmx, ctl.audio = dmx, au
+        eng = ctl.engine = Engine(ctl.cfg, dmx, ctl.lock, audio=au)
+        self.assertTrue(ctl.handle({"op": "set", "color": [1, 0, 0, 0, 0, 0], "master": 1.0, "music": True, "music_depth": 0.0})["ok"])
+
+        def red(level, bass, **k):
+            ctl.cfg.update(dict(music_dyn=0.0, music_kick=0.0), **k)
+            au.level, au.bands = level, [bass, 0, 0]
+            for i in range(90):
+                eng.tick(1000 + i / 30, 1 / 30)
+            return dmx.buf[10]      # this fixture's dimmer
+        full = red(1.0, 1.0)
+        self.assertGreater(full, 200)
+        self.assertEqual(red(.1, .1), full)                                 # neither turned up: no difference
+        self.assertLess(red(.1, 1.0, music_dyn=1.0), .35 * full)           # dynamics: a quiet passage dims
+        self.assertEqual(red(1.0, 0.0, music_dyn=1.0), full)
+        self.assertLess(red(1.0, 0.0, music_kick=1.0), .3 * full)          # kick: held back until the bass lands
+        self.assertEqual(red(.1, 1.0, music_kick=1.0), full)
+        au.status = "none"                                                  # a beat from a MIDI clock, and no microphone: nothing to dim by
+        self.assertEqual(red(0.0, 0.0, music_dyn=1.0, music_kick=1.0), full)
+        au.status = "ok"
+        self.assertTrue(ctl.handle({"op": "set", "music_dyn": .4, "music_kick": .6})["ok"])
+        self.assertEqual((ctl.cfg["music_dyn"], ctl.cfg["music_kick"]), (.4, .6))
 
     def test_music_moves_the_lights_only_when_asked(self):
         tmp = tempfile.TemporaryDirectory()

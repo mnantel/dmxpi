@@ -75,6 +75,7 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6p
 .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scene { text-align: left; background: var(--raised); border-radius: 14px; padding: 12px; border: 2px solid transparent; min-height: 74px; }
 .scene strong { display: block; font-size: 15px; font-weight: 600; }
+.scene em.mic { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); border: 1px solid currentColor; border-radius: 6px; padding: 0 4px; margin-left: 6px; vertical-align: 2px; }
 .scene small { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; line-height: 1.25; }
 .scene.on { border-color: var(--accent); background: #2b2416; }
 .row { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); }
@@ -304,7 +305,9 @@ body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.l
       <div class="row" id="lv-music-row" style="display:none"><span>Follow the music</span><button class="switch" id="lv-music" aria-label="Follow the music"></button></div>
       <div class="mults" id="lv-mults" style="display:none"><button data-m="0.5">½× beat</button><button data-m="1">1×</button><button data-m="2">2× beat</button></div><p class="hint multnote" style="display:none;margin:-4px 0 10px">This scene follows the sound itself, not the beat, so ½× and 2× change only the pulse.</p>
       <div class="slide" id="lv-depth-row" style="display:none"><label>Pulse</label><input id="lv-depth" type="range" min="0" max="100" step="1"><output id="lv-depth-out"></output></div>
-      <p class="hint" id="lv-depth-hint" style="display:none;margin:0">Pulse: how far the lights dim between beats.</p>
+      <div class="slide mm" style="display:none"><label>Dynamics</label><input id="lv-dyn" type="range" min="0" max="100" step="1"><output id="lv-dyn-out"></output></div>
+      <div class="slide mm" style="display:none"><label>Kick</label><input id="lv-kick" type="range" min="0" max="100" step="1"><output id="lv-kick-out"></output></div>
+      <p class="hint" id="lv-depth-hint" style="display:none;margin:0">Pulse: dim between beats. Dynamics: dim when it is quiet. Kick: hold back until the bass drum.</p>
     </div>
     <div class="card"><h2>Favourites</h2><div class="lvtiles" id="lv-favs"></div>
       <p class="hint" id="lv-nofav">Nothing here yet. In Scenes, tap the ⋯ on a scene and add it to favourites: it then sits here as a big button.</p></div>
@@ -350,6 +353,9 @@ body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.l
       <div class="row"><span>Follow the music</span><button class="switch" id="music" aria-label="Follow the music"></button></div>
       <p class="hint" id="midi-line" style="display:none;margin:0 0 8px"></p>
       <div class="slide" id="depth-row" style="display:none"><label>Pulse</label><input id="music-depth" type="range" min="0" max="100" step="1"><output id="music-depth-out"></output></div>
+      <div class="slide mm" style="display:none"><label>Dynamics</label><input id="music-dyn" type="range" min="0" max="100" step="1"><output id="music-dyn-out"></output></div>
+      <div class="slide mm" style="display:none"><label>Kick</label><input id="music-kick" type="range" min="0" max="100" step="1"><output id="music-kick-out"></output></div>
+      <p class="hint mm" style="display:none;margin:0 0 8px">These work on every scene. Dynamics: the lights dim in quiet passages and come up full when it is loud. Kick: the lights hold back until the bass drum lands.</p>
       <div class="mults" id="mults" style="display:none"><button data-m="0.5">½× beat</button><button data-m="1">1×</button><button data-m="2">2× beat</button></div><p class="hint multnote" style="display:none;margin:-4px 0 10px">This scene follows the sound itself, not the beat, so ½× and 2× change only the pulse.</p>
       <p class="hint" id="depth-hint" style="display:none;margin:0 0 8px">½× and 2× follow the music at half or double the tempo found, for when the lights feel too busy or too lazy. Pulse: how far the lights dim between beats. At 0% the brightness holds steady and only the scenes move with the music; at 100% the lights drop to dark between beats.</p>
       <div class="meter" id="meter" style="display:none"><em></em><div class="bars"><i></i><i style="--c:#ff453a"></i><i style="--c:#30d158"></i><i style="--c:#0a84ff"></i></div><small id="bpm"></small></div>
@@ -657,7 +663,7 @@ function demoReply(b) {
     case 'hello': return ok(Object.assign({}, H, { state: JSON.parse(JSON.stringify(st)) }));
     case 'get': return ok({ state: JSON.parse(JSON.stringify(st)) });
     case 'set':
-      for (const k of ['pads', 'beat_mult', 'knob_a', 'knob_b', 'on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv', 'no_strobe', 'midi_show',
+      for (const k of ['pads', 'beat_mult', 'knob_a', 'knob_b', 'on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'music_dyn', 'music_kick', 'no_uv', 'no_strobe', 'midi_show',
         'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place', 'midi_cc', 'artnet_in']) if (k in b) st[k] = b[k];
       if (b.units) st.units = b.units.map((u, i) => Object.assign({ id: i + 1, name: '', label: '', kind: 'node', universe: 0 }, u, { status: 'ok' }));
       if (b.scene_palette) { st.palettes = Object.assign({}, st.palettes); if ((b.scene_palette.palette || []).length) st.palettes[b.scene_palette.scene] = b.scene_palette.palette; else delete st.palettes[b.scene_palette.scene]; }
@@ -1173,10 +1179,12 @@ function buildScenes() {
     const list = g.key === '*' ? shown.filter(s => favs.includes(s.key)) : shown.filter(s => s.group === g.key), mine = g.key === 'mine';
     if (!list.length && !(mine && edit)) return null;
     return h('div', { class: 'card wide' }, h('h2', null, g.name),
-      g.key === 'music' && S && S.mic !== 'ok' && h('p', { class: 'hint', style: 'margin:0 0 10px' }, 'These follow a USB microphone. Without one they just idle.'),
+      g.key === 'party' && h('p', { class: 'hint', style: 'margin:0 0 10px' }, 'These run by themselves, and move on the beat while the music is followed.'),
+      list.some(x => x.mic) && h('p', { class: 'hint', style: 'margin:0 0 10px' }, S && S.mic === 'ok' ? 'Those marked \u201cmic\u201d follow the sound itself: its loudness, bass, mids and highs.' : 'Those marked \u201cmic\u201d follow a microphone. Without one they only idle, and shuffle leaves them out.'),
+      g.key === 'midi' && h('p', { class: 'hint', style: 'margin:0 0 10px' }, 'These stay dark until notes are played on a MIDI keyboard or pads.'),
       h('div', { class: 'scenes' }, list.map(s =>
         h('div', { class: 'scene', role: 'button', 'data-key': s.key, onclick: () => pick(s.key) },
-          h('strong', null, s.name), h('small', null, s.desc),
+          h('strong', null, s.name, s.mic && h('em', { class: 'mic' }, 'mic')), h('small', null, s.desc),
           (menus || edit && s.custom) && h('button', { class: 'more', 'aria-label': 'More about ' + s.name, onclick: e => { e.stopPropagation(); menus ? sceneMenu(s) : editScene(s.key.slice(LIBKEY.length)); } }, '\u22ef')))),
       mine && h('p', { class: 'hint', style: list.length ? '' : 'margin-top:0' }, 'Build a scene from layers of colour and movement. Tap \u22ef on one to change it.'),
       mine && h('button', { class: 'btn', onclick: () => sceneEditor(null) }, 'New scene\u2026'),
@@ -1210,7 +1218,7 @@ function importScene() {
     try { def = JSON.parse(box.value.trim().replace(/[\u201c\u201d]/g, '"')); } catch (e) { msg.textContent = 'That is not a scene: paste the whole text, from { to }.'; return; }
     if (!def || typeof def !== 'object' || Array.isArray(def)) { msg.textContent = 'That is not a scene.'; return; }
     if (typeof def.id !== 'string' || INFO.scenes.some(x => x.key === LIBKEY + def.id)) def.id = 'my-' + rnd();    // never over one that is already here
-    def.group = def.group === 'music' || def.group === 'ambient' || def.group === 'party' || def.group === 'spooky' ? def.group : 'mine';
+    def.group = def.group === 'music' ? 'party' : def.group === 'ambient' || def.group === 'party' || def.group === 'spooky' ? def.group : 'mine';
     try {
       INFO.scenes = (await send({ op: 'scene.put', scene: def })).scenes;
       buildScenes(); closeSheet();
@@ -1406,6 +1414,9 @@ function renderLive() {
   $('#lv-music').classList.toggle('on', !!S.music);
   $('#lv-depth-row').style.display = $('#lv-depth-hint').style.display = depth ? '' : 'none';
   if (depth) slider('lv-depth', pct(S.music_depth), pct(S.music_depth) + '%');
+  const more = depth && has('music_more');
+  for (const e of document.querySelectorAll('.mm')) e.style.display = more ? '' : 'none';
+  if (more) for (const [id, k] of [['music-dyn', 'music_dyn'], ['lv-dyn', 'music_dyn'], ['music-kick', 'music_kick'], ['lv-kick', 'music_kick']]) slider(id, pct(S[k] || 0), pct(S[k] || 0) + '%');
   for (const box of [$('#lv-mults'), $('#mults')]) {
     box.style.display = has('beat_mult') && S.music ? '' : 'none';
     for (const b of box.children) b.classList.toggle('on', +b.dataset.m === (S.beat_mult || 1));
@@ -1445,12 +1456,13 @@ $('#lvp-next').addEventListener('click', () => {
   if (S.show) return send({ op: 'show.go', to: 'next' }).catch(fail);
   const all = (INFO && INFO.scenes) || [], hidden = S.hidden || [], favs = (S.favs || []).filter(k => all.some(x => x.key === k) && k !== S.scene);
   const group = (all.find(x => x.key === S.scene) || {}).group;
-  const pool = favs.length ? favs : all.filter(x => x.shuffle && !x.midi && x.key !== S.scene && !hidden.includes(x.key) && (S.mode !== 'scene' || x.group === group)).map(x => x.key);
+  const pool = favs.length ? favs : all.filter(x => x.shuffle && !x.midi && (!x.mic || S.mic === 'ok') && x.key !== S.scene && !hidden.includes(x.key) && (S.mode !== 'scene' || x.group === group)).map(x => x.key);
   if (pool.length) playScene(pool[Math.floor(Math.random() * pool.length)]);
 });
 bind('lv-master', v => set({ master: v }));
 bind('lv-speed', v => set({ speed: v }));
 bind('lv-depth', v => set({ music_depth: v }));
+for (const [id, k] of [['music-dyn', 'music_dyn'], ['lv-dyn', 'music_dyn'], ['music-kick', 'music_kick'], ['lv-kick', 'music_kick']]) bind(id, v => set({ [k]: v }));
 bind('lv-ka', v => set({ knob_a: v }));
 bind('lv-kb', v => set({ knob_b: v }));
 for (const b of document.querySelectorAll('.mults button')) b.addEventListener('click', () => S && set({ beat_mult: +b.dataset.m }));
@@ -1909,7 +1921,8 @@ async function learn(kind, button, on) {
     toast('Nothing came in over MIDI');
   } catch (e) { fail(e); } finally { button.disabled = false; button.textContent = was; }
 }
-const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'Scene brightness'], ['fog_level', 'Fog output']];
+const KNOBS = [['master', 'Brightness'], ['speed', 'Energy'], ['scene_level', 'Scene brightness'], ['fog_level', 'Fog output'],
+  ['music_depth', 'Music: pulse'], ['music_dyn', 'Music: dynamics'], ['music_kick', 'Music: kick'], ['knob_a', 'The scene\u2019s slider A'], ['knob_b', 'The scene\u2019s slider B']];
 // The MIDI monitor in Setup: asks twice a second while it is on screen.
 let midiBusy = false;
 setInterval(async () => {

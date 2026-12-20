@@ -516,7 +516,7 @@ class StrobeBouts(Scene):
 
 class NoteScene(Scene):
     """Played by MIDI notes: each one lights something up in a colour of its pitch, then fades."""
-    group, shuffle = "music", False
+    group, shuffle = "midi", False
 
     def glow(self, act):
         """Per note still glowing: (note, its number in the order played, colour scaled by how hard it was hit and how long ago)."""
@@ -558,4 +558,5 @@ SCENES = [WarmGlow, ColorFade, Ocean, Sunset, Aurora,
           PumpkinChase, BloodDrip, Possessed, StrobePanic, Thunderclap, Blitz, StrobeBouts,
           NoteKeys, NoteHits, NoteRun]
 SCENE_BY_KEY = {s.key: s for s in SCENES}
-GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky"), ("music", "Sound reactive"), ("mine", "My scenes")]
+# Scenes that follow the sound itself (and so want a microphone) are marked "mic" in the listing, not kept apart.
+GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky"), ("midi", "Played by MIDI"), ("mine", "My scenes")]

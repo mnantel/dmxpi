@@ -228,6 +228,9 @@ class Engine:
         hits = list(md.hits) if md else []
         if not (hits and time.monotonic() - hits[-1][2] < MIDI_LATELY):
             every = [c for c in every if not c.get("midi")]
+        au = self.audio             # likewise scenes that only follow sound, with no microphone to hear any
+        if not (au and (au.status == "ok" or time.monotonic() < au.lent_until)):
+            every = [c for c in every if not c.get("mic")]
         pool = [c["key"] for c in every if c["key"] in favs] if s.get("shuffle_favs") and favs else []
         pool = pool or [c["key"] for c in every if c["group"] == group and c["shuffle"]]
         self.bag = [k for k in self.bag if k in pool]
@@ -330,6 +333,11 @@ class Engine:
                 self.warp += pushed * self.music
                 env = max(math.exp(-ago / .18), .7 * au.level)
                 gain = 1 - self.music * s.get("music_depth", .7) * (1 - env)
+                # Two more ways for any scene to move with the sound, each a dimming so that no colour
+                # is ever washed out: with the loudness of the room, and with the bass alone.
+                if au.status == "ok" or now < au.lent_until:     # only with a microphone: a MIDI clock or a tapped beat has no loudness
+                    gain *= 1 - self.music * s.get("music_dyn", 0.0) * .92 * (1 - au.level) ** 1.5
+                    gain *= 1 - self.music * s.get("music_kick", 0.0) * .85 * (1 - au.bands[0])
 
             meta = s.get("lights") or []
             roles = tuple(meta[i]["scenes"] if i < len(meta) else "join" for i in range(n))

@@ -47,11 +47,11 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
+FEATURES = ["music_more", "beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 MAX_PADS = 12             # buttons of the user's own on the Live screen
-KNOBS = ("master", "speed", "scene_level", "fog_level", "knob_a", "knob_b")   # what a MIDI knob can drive
+KNOBS = ("master", "speed", "scene_level", "fog_level", "knob_a", "knob_b", "music_depth", "music_dyn", "music_kick")   # what a MIDI knob can drive
 DOES = ("on", "off", "toggle", "scene", "show", "cue", "fog")   # what a schedule entry or a trigger can do   # what this controller can do beyond the first protocol
 FOG_EVERY = (30, 3600)   # automatic fog: seconds between puffs
 FOG_FOR = (1, 20)        # seconds per puff, and the longest manual burst
@@ -83,6 +83,8 @@ DEFAULTS = {
     "dwell": 0,               # shuffle: seconds per scene, 0 = automatic
     "fade": 1.2,              # seconds to crossfade from one look to the next
     "music_depth": 0.7,       # how far the brightness dips between beats when following music
+    "music_dyn": 0.0,         # ...how far it follows the loudness: quiet passages dim, loud ones are full
+    "music_kick": 0.0,        # ...and how far it waits for the bass: dim until the kick lands
     "zones": {},              # group of lights -> scene it plays instead of the main one
     "palette": [],            # colours every scene is played in ([] = its own)
     "palettes": {},           # scene key -> colours that scene is always played in
@@ -562,7 +564,7 @@ class Controller:
             saved = json.loads((self.data / "config.json").read_text())
             if isinstance(saved, dict):
                 cfg.update({k: v for k, v in saved.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])
-                            or k in ("master", "strobe", "speed", "fog_level", "fade", "music_depth", "knob_a", "knob_b") and isinstance(v, (int, float))})
+                            or k in ("master", "strobe", "speed", "fog_level", "fade", "music_depth", "music_dyn", "music_kick", "knob_a", "knob_b") and isinstance(v, (int, float))})
         except (OSError, ValueError):
             pass
         try:  # a hand-edited or damaged file must never stop the controller from starting
@@ -578,7 +580,7 @@ class Controller:
             cfg["fog_every"] = self._fog_num(cfg["fog_every"], FOG_EVERY, True)
             cfg["fog_for"] = self._fog_num(cfg["fog_for"], FOG_FOR, False)
             cfg["colors"] = [_color(c) for c in cfg["colors"]]
-            for k in ("master", "strobe", "speed", "music_depth", "knob_a", "knob_b"):
+            for k in ("master", "strobe", "speed", "music_depth", "music_dyn", "music_kick", "knob_a", "knob_b"):
                 cfg[k] = _unit(cfg[k], k)
             cfg["fade"] = self._range(cfg["fade"], 0, FADE_MAX, "fade")
             cfg["dwell"] = self._dwell(cfg["dwell"])
@@ -942,7 +944,7 @@ class Controller:
                 "lights": [dict(x) for x in c["lights"]],
                 "scene_level": round(c["levels"].get(c["scene"], 1.0), 3),
                 "show": c["show"], "show_step": self.engine.step_index, "shows_rev": self.shows_rev,
-                "dwell": c["dwell"], "fade": round(c["fade"], 2), "music_depth": round(c["music_depth"], 3),
+                "dwell": c["dwell"], "fade": round(c["fade"], 2), "music_depth": round(c["music_depth"], 3), "music_dyn": round(c["music_dyn"], 3), "music_kick": round(c["music_kick"], 3),
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
@@ -1103,7 +1105,7 @@ class Controller:
                 new["pads"] = [self.check_pad(d, self.cfg["scene_lib"], self.cfg["shows"]) for d in pads]
                 if len({d["id"] for d in new["pads"]}) != len(new["pads"]):
                     raise Err("two buttons share an id")
-            for k in ("master", "strobe", "speed", "fog_level", "music_depth", "knob_a", "knob_b"):
+            for k in ("master", "strobe", "speed", "fog_level", "music_depth", "music_dyn", "music_kick", "knob_a", "knob_b"):
                 if k in m:
                     new[k] = _unit(m[k], k)
             if "fade" in m:

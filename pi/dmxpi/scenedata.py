@@ -71,7 +71,7 @@ FORMAT = 1
 MAX_LAYERS = 4
 MAX_COLORS = 8
 MAX_EACH = 16               # the "each" pattern holds a colour per light
-GROUPS = ("ambient", "party", "spooky", "music", "mine")
+GROUPS = ("ambient", "party", "spooky", "midi", "mine")
 ONLY = ("all", "odd", "even", "first", "second")
 PREFIX = "lib."             # keys of data scenes, so they can never collide with built-in ones
 
@@ -135,6 +135,8 @@ def check(d):
         raise ValueError("bad scene id")
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 30:
         raise ValueError("a scene needs a name of up to 30 characters")
+    if group == "music":        # there was a section for scenes that follow sound; they are marked now, not kept apart
+        group = "party"
     if group not in GROUPS:
         raise ValueError("group is one of " + ", ".join(GROUPS))
     if not isinstance(layers, list) or not 1 <= len(layers) <= MAX_LAYERS:
@@ -466,48 +468,71 @@ class DataScene(SC.Scene):
 
 # ------------------------------------------------------------------ scenes that listen
 BUILTIN = [check(d) for d in [
-    {"id": "organ", "name": "Colour Organ", "group": "music", "desc": "bass in red, mids in green, highs in blue",
+    {"id": "organ", "name": "Colour Organ", "group": "party", "desc": "bass in red, mids in green, highs in blue",
      "layers": [{"pattern": "sound", "band": 1, "colors": ["#ff0000", "#ff0030"]},
                 {"pattern": "sound", "band": 2, "colors": ["#00ff30"], "only": "even"},
                 {"pattern": "sound", "band": 3, "colors": ["#0050ff"], "only": "odd"}]},
-    {"id": "vu", "name": "Level Meter", "group": "music", "desc": "the lights fill up with the volume",
+    {"id": "vu", "name": "Level Meter", "group": "party", "desc": "the lights fill up with the volume",
      "layers": [{"pattern": "sound", "band": 0, "spread": 1, "colors": ["#00ff20", "#00ff20", "#ffb000", "#ff0000"]}]},
-    {"id": "basshit", "name": "Bass Hit", "group": "music", "desc": "a deep glow that flashes with the kick drum",
+    {"id": "basshit", "name": "Bass Hit", "group": "party", "desc": "a deep violet glow that flashes magenta with the kick drum",
      "layers": [{"pattern": "solid", "colors": [[.25, 0, .6, 0, 0, .6]], "level": .35},
-                {"pattern": "sound", "band": 1, "colors": [[1, .8, 1, .6, .3, 0]]}]},
-    {"id": "beatwheel", "name": "Beat Wheel", "group": "music", "desc": "a new colour on every beat, as loud as the room",
-     "layers": [{"pattern": "snap", "rate": 2, "colors": ["#ff0040", "#ff8000", "#00d0ff", "#8000ff", "#00ff60"], "level": .45},
-                {"pattern": "sound", "band": 0, "colors": ["#ffffff"], "level": .5}]},
-    {"id": "shimmer", "name": "Shimmer", "group": "music", "desc": "cool wash; cymbals and voices make it glitter",
+                {"pattern": "sound", "band": 1, "colors": [[1, .1, .85, 0, 0, .5]]}]},
+    {"id": "beatwheel", "name": "Beat Wheel", "group": "party", "desc": "a new colour on every beat, as loud as the room",
+     "layers": [{"pattern": "formula", "rate": 2, "colors": ["#ff0040", "#ff8000", "#00ff60", "#00d0ff", "#8000ff"],
+                 "bright": ".3 + .7 * level", "mix": "floor(rand(floor(beat) * 7 + i) * 5) / 4"}]},
+    {"id": "shimmer", "name": "Shimmer", "group": "ambient", "desc": "cool wash; cymbals and voices make it glitter in ice blue",
      "layers": [{"pattern": "fade", "rate": .05, "spread": .4, "colors": ["#0030ff", "#00b0a0", "#5000c0"], "level": .5},
-                {"pattern": "sound", "band": 3, "colors": ["#c0e0ff", "#ffffff"], "level": .9}]},
-    {"id": "heat", "name": "Heat Map", "group": "music", "desc": "one colour for the room: blue when quiet, through green and gold to red when loud",
+                {"pattern": "sound", "band": 3, "colors": ["#60b0ff", "#90d0ff"], "level": .5}]},
+    {"id": "heat", "name": "Heat Map", "group": "party", "desc": "one colour for the room: blue when quiet, through green and gold to red when loud",
      "layers": [{"pattern": "sound", "band": 0, "shift": 1, "floor": .3,
                  "colors": ["#0020ff", "#00c0ff", "#00ff40", "#ffd000", "#ff5000", "#ff0000"]}]},
-    {"id": "sunburst", "name": "Sunburst", "group": "music", "desc": "smouldering orange; the kick drum throws gold",
+    {"id": "sunburst", "name": "Sunburst", "group": "party", "desc": "smouldering orange; the kick drum throws gold",
      "layers": [{"pattern": "wobble", "rate": .3, "colors": [[1, .12, 0, 0, .3, 0], [.8, 0, 0, 0, .1, 0]], "low": .2, "high": .45},
                 {"pattern": "sound", "band": 1, "colors": [[1, .55, .05, .25, 1, 0]]}]},
-    {"id": "neon", "name": "Neon Pulse", "group": "music", "desc": "pink, cyan, lime and yellow thumping along the lights on the beat",
+    {"id": "neon", "name": "Neon Pulse", "group": "party", "desc": "pink, cyan, lime and yellow thumping along the lights on the beat",
      "layers": [{"pattern": "pulse", "rate": 2, "spread": .25, "floor": .06, "decay": 3,
                  "colors": ["#ff00a0", "#00e0ff", [.3, 1, 0, 1, 0, 0], "#ffe000"]}]},
-    {"id": "icefire", "name": "Ice and Fire", "group": "music", "desc": "bass burns orange on one side; cymbals and voices freeze the other",
+    {"id": "icefire", "name": "Ice and Fire", "group": "party", "desc": "bass burns orange on one side; cymbals and voices freeze the other",
      "layers": [{"pattern": "sound", "band": 1, "colors": [[1, .15, 0, 0, .5, 0]], "only": "first", "floor": .08},
-                {"pattern": "sound", "band": 3, "colors": ["#30b0ff", "#b0f0ff"], "only": "second", "floor": .08},
-                {"pattern": "sound", "band": 2, "colors": ["#ffffff"], "level": .12}]},
-    {"id": "runner", "name": "Beat Runner", "group": "music", "desc": "a lime runner steps along a deep blue rig, one light a beat",
+                {"pattern": "sound", "band": 3, "colors": ["#30b0ff", "#b0f0ff"], "only": "second", "floor": .08}]},
+    {"id": "runner", "name": "Beat Runner", "group": "party", "desc": "a lime runner steps along a deep blue rig, one light a beat",
      "layers": [{"pattern": "chase", "rate": 2, "beat": 1, "width": 1.3, "colors": [[.2, 1, 0, 1, 0, 0], "#0008a0"]},
                 {"pattern": "sound", "band": 1, "colors": ["#2040ff"], "level": .35}]},
-    {"id": "canopy", "name": "Canopy", "group": "music", "desc": "greens drifting like leaves; the melody lets the sun through",
+    {"id": "canopy", "name": "Canopy", "group": "ambient", "desc": "greens drifting like leaves; the melody lets the sun through",
      "layers": [{"pattern": "fade", "rate": .04, "spread": .3, "colors": ["#00a020", [.1, .6, 0, .8, 0, 0], "#00806a"], "level": .45},
                 {"pattern": "sound", "band": 2, "colors": [[.8, 1, 0, .6, .7, 0], [1, .8, .1, .2, .8, 0]], "level": .8}]},
-    {"id": "offbeat", "name": "Offbeat", "group": "music", "desc": "gold on the beat, violet in between, on alternate lights",
+    {"id": "offbeat", "name": "Offbeat", "group": "party", "desc": "gold on the beat, violet in between, on alternate lights",
      "layers": [{"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": [[1, .6, 0, 0, 1, 0]], "only": "odd"},
                 {"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": ["#7000ff"], "only": "even"}]},
     {"id": "ripple", "name": "Ripple", "group": "ambient", "desc": "teal to violet, rolling along the lights (made of formulas: share it to see how)",
      "layers": [{"pattern": "formula", "colors": ["#00c0a0", "#2040ff", "#9000ff"],
                  "bright": ".25 + .75 * wave(t / 5 - x * (.2 + 1.2 * a))", "mix": "wave(t / 11 + x * b)"}],
      "knobs": {"a": "Ripples", "b": "Colours"}},
-    {"id": "limelight", "name": "Limelight", "group": "music", "desc": "plain warm white that swells with the music: for a band, not a party",
+    # high energy: something different on every beat, and a new idea every bar or so
+    {"id": "scatter", "name": "Scatter", "group": "party", "desc": "a different handful of lights in different colours on every beat",
+     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
+                 "bright": "step(.45, rand(floor(beat) * 7 + i)) * pulse(beat, 2.5)", "mix": "rand(floor(beat) * 13 + i * 3)"}]},
+    {"id": "riot", "name": "Riot", "group": "party", "desc": "red, blue and white cutting at random on the beat, with a glint on the cymbals",
+     "layers": [{"pattern": "snap", "rate": 2, "colors": ["#ff0000", "#0030ff", "#ffffff", "#000000", "#000000", "#ff0000"]},
+                {"pattern": "sound", "band": 3, "colors": ["#ffffff"], "level": .25}]},
+    {"id": "switchback", "name": "Switchback", "group": "party", "desc": "a new pattern and colour every bar: a sweep, then alternating lights, then all together",
+     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
+                 "bright": "pick(rand(floor(beat / 4)) < .34, pulse(beat * 2 - x * 2, 5), pick(rand(floor(beat / 4)) < .67, (frac((i + floor(beat)) / 2) < .5) * pulse(beat, 3), pulse(beat, 4)))",
+                 "mix": "rand(floor(beat / 4) + 50) + x * .15"}]},
+    {"id": "pinball", "name": "Pinball", "group": "party", "desc": "one light fires on each beat, another on the half beat, never where you expect",
+     "layers": [{"pattern": "formula", "colors": ["#ff0080", "#ffd000"],
+                 "bright": "pulse(beat, 3) * (i == floor(rand(floor(beat)) * n))", "mix": "rand(floor(beat) + 9)"},
+                {"pattern": "formula", "colors": ["#00e0ff", "#4000ff"],
+                 "bright": "pulse(beat * 2, 5) * (i == floor(rand(floor(beat * 2) + 77) * n)) * .8", "mix": "rand(floor(beat * 2) + 5)"},
+                {"pattern": "solid", "colors": ["#10002a"], "level": .5}]},
+    {"id": "buildup", "name": "Build-up", "group": "party", "desc": "eight bars that wind up: on the beat, then twice, then four times as fast, from blue to white, and drop",
+     "layers": [{"pattern": "formula", "colors": ["#0020ff", "#00c0ff", "#ffffff"],
+                 "bright": "pulse(beat * pick(frac(beat / 32) > .75, 4, pick(frac(beat / 32) > .5, 2, 1)), 4) * (.5 + .5 * frac(beat / 32))",
+                 "mix": "frac(beat / 32)"}]},
+    {"id": "wildfire", "name": "Wildfire", "group": "party", "desc": "the two halves of the rig trade blows on the beat, in a new colour every bar; a harder kick hits brighter",
+     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
+                 "bright": "pulse(beat, 4) * (.55 + .45 * bass) * ((x < .5) == (frac(floor(beat) / 2) < .5))", "mix": "frac(floor(beat / 4) * .37)"}]},
+    {"id": "limelight", "name": "Limelight", "group": "ambient", "desc": "plain warm white that swells with the music: for a band, not a party",
      "layers": [{"pattern": "sound", "band": 0, "floor": .35, "colors": [[1, .62, .28, 0, .7, 0]]}]},
 ]]
 BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
@@ -520,6 +545,13 @@ def on_beat(d):
                or layer["pattern"] == "formula" and re.search(r"\bbeat\b", layer["bright"] + " " + layer["mix"]) for layer in d["layers"])
 
 
+def wants_mic(d):
+    """Whether a scene is mostly what the microphone hears, so that without one it only idles."""
+    hears = any(layer["pattern"] == "sound" or layer["pattern"] == "formula"
+                and re.search(r"\b(level|bass|mid|high)\b", layer["bright"] + " " + layer["mix"]) for layer in d["layers"])
+    return bool(hears) and not on_beat(d)
+
+
 def listing(lib):
     out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
     for c, s in zip(out, SC.SCENES):
@@ -528,7 +560,7 @@ def listing(lib):
         if "beats" in s.frame.__code__.co_names:
             c["beat"] = True            # steps on the beat while music is followed
     out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True, "data": True, **({"knobs": d["knobs"]} if "knobs" in d else {}),
-             **({"beat": True} if on_beat(d) else {})} for d in BUILTIN]
+             **({"beat": True} if on_beat(d) else {}), **({"mic": True} if wants_mic(d) else {})} for d in BUILTIN]
     for sid in sorted(lib or {}):
         try:
             d = check(lib[sid])
@@ -541,6 +573,8 @@ def listing(lib):
             out[-1]["knobs"] = d["knobs"]
         if on_beat(d):
             out[-1]["beat"] = True
+        if wants_mic(d):
+            out[-1]["mic"] = True
     return out
 
 
