@@ -17,6 +17,7 @@ import time
 
 class Midi:
     def __init__(self, on_beat=None, on_note=None, on_change=None, on_cc=None):
+        self.on_transport = None        # (True on start or continue, False on stop)
         self.on_pc = None               # (program number): a program change
         self.on_cc = on_cc              # (controller number, value 0..127)
         self.last = None                # the last note or knob seen: (kind, number, time), for "learn"
@@ -42,6 +43,8 @@ class Midi:
                     self._tick(now)
                 elif b == 0xFA:                     # start: the next tick is a downbeat
                     self.ticks, self.times = 0, []
+                if b in (0xFA, 0xFB, 0xFC) and self.on_transport:
+                    self.on_transport(b != 0xFC)
             elif b >= 0x80:
                 kind = b & 0xF0
                 self._msg = [b]

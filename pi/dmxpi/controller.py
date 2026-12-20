@@ -42,7 +42,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -79,6 +79,8 @@ DEFAULTS = {
     "music_depth": 0.7,       # how far the brightness dips between beats when following music
     "zones": {},              # group of lights -> scene it plays instead of the main one
     "palette": [],            # colours every scene is played in ([] = its own)
+    "palettes": {},           # scene key -> colours that scene is always played in
+    "midi_show": "",          # the show that MIDI start plays and MIDI stop ends ("" = none)
     "favs": [],               # favourite scenes
     "hidden": [],             # scenes kept out of the way
     "shuffle_favs": False,    # shuffle among the favourites rather than the group
@@ -179,6 +181,7 @@ class Controller:
         self.audio.want = self.cfg["mic_pick"]
         self.midi = Midi(on_beat=lambda now, period: self.audio.clock_beat(now, period), on_note=self.note, on_change=lambda: self._bump(), on_cc=self.knob)
         self.midi.on_pc = self.program
+        self.midi.on_transport = self.transport
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
@@ -305,6 +308,15 @@ class Controller:
         if number < len(keys):
             self.handle({"op": "set", "scene": keys[number], "mode": "scene"})
 
+    def transport(self, start):
+        """MIDI start or stop: play or end the show chosen for it."""
+        sid = self.cfg["midi_show"]
+        if sid and any(x["id"] == sid for x in self.cfg["shows"]):
+            if start:
+                self.handle({"op": "show.play", "id": sid})
+            elif self.cfg["show"] == sid:
+                self.handle({"op": "show.stop"})
+
     def knob(self, number, value):
         """A MIDI knob moved: drive what it is mapped to."""
         what = self.cfg["midi_cc"].get(str(number))
@@ -378,6 +390,12 @@ class Controller:
             if cfg["mode"] not in ("color", "scene") or not scenedata.known(cfg["scene"], good):
                 raise Err("bad mode")
             cfg["levels"] = {k: _unit(v, "level") for k, v in cfg["levels"].items() if scenedata.known(k, good)}
+            try:
+                cfg["palettes"] = {k: self._palette(v) for k, v in cfg["palettes"].items() if scenedata.known(k, good) and v}
+            except (Err, AttributeError):
+                cfg["palettes"] = {}
+            if not isinstance(cfg["midi_show"], str):
+                cfg["midi_show"] = ""
             shows = []
             for d in cfg["shows"][:MAX_SHOWS]:
                 try:
@@ -692,7 +710,7 @@ class Controller:
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
                 "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
-                "no_uv": c["no_uv"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "no_uv": c["no_uv"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
             }
 
     def wait_state(self, rev, timeout):
@@ -854,6 +872,20 @@ class Controller:
                     new[k] = self._scene_keys(m[k], c["scene_lib"])
             if "palette" in m:
                 new["palette"] = self._palette(m["palette"])
+            if "scene_palette" in m:
+                sp = m["scene_palette"]
+                if not isinstance(sp, dict) or not scenedata.known(sp.get("scene"), self.cfg["scene_lib"]):
+                    raise Err("unknown scene")
+                pals = {k: v for k, v in self.cfg["palettes"].items() if k != sp["scene"]}
+                if sp.get("palette"):
+                    pals[sp["scene"]] = self._palette(sp["palette"])
+                if len(pals) > 64:
+                    raise Err("too many scenes have their own colours")
+                new["palettes"] = pals
+            if "midi_show" in m:
+                if m["midi_show"] != "" and not any(x["id"] == m["midi_show"] for x in self.cfg["shows"]):
+                    raise Err("unknown show")
+                new["midi_show"] = m["midi_show"]
             if "place" in m:
                 new["place"] = self._place(m["place"])
             if "tz" in m:

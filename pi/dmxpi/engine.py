@@ -311,7 +311,7 @@ class Engine:
                     feeds = {None: [play(self.scene, now - self.t0 + self.warp, s["scene"]), 0, None]}
                     for z, (k, _, sc, t0) in self.zs.items():
                         feeds[z] = [play(sc, now - t0 + self.warp, k), 0, levels.get(k, 1.0)]
-                pal = [tuple(c) for c in (step.get("palette") if step and step.get("palette") else s.get("palette")) or []]
+                pal = [tuple(c) for c in (step.get("palette") if step and step.get("palette") else (s.get("palettes") or {}).get(s["scene"]) or s.get("palette")) or []]
                 frame, own = [], [None] * n     # own: a light's scene brightness, where it is not the main scene's
                 for i, role in enumerate(roles):
                     if role == "join":

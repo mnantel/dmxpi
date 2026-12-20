@@ -70,14 +70,16 @@ Item 4 is only partly done: see its note.
     bubble machines and relay packs: on while the light would show anything, never strobed.
 21. **Scene layers that target a group** — a layer can play on one named group only.
 22. **MIDI program changes pick scenes** — program 1 is the first favourite, and so on.
+23. **Colours remembered per scene** — a scene can always play in a palette of its own.
+24. **MIDI start and stop run a show** — choose which show in the MIDI card.
+25. **Add several lights at once** — the way to patch a bar or panel with several cells: one
+    light per cell, each taking its own colour in scenes.
 
 ## Later
 
-- MIDI: start and stop tied to a show.
 
-- Multi-cell fixtures as several lights from one definition.
+- Multi-cell fixtures from one definition (today: add one light per cell).
 - Positions and movement per scene for moving heads (today they are per light).
-- A palette remembered per scene.
 - Bring the iOS app's native side up to date (it already shows this page).
 - First public Pi image release, and install steps on the website.
 - Wi-Fi regulatory country not sticking on the test Pi.

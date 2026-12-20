@@ -300,7 +300,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
     <div class="card"><h2>Lights and fog</h2>
       <div id="fx"></div>
       <p class="hint">Pick each fixture's type, and give it the start address set in its own menu. Every fixture needs its own block of channels.<span id="fx-hint" style="display:none"> Tap a light's name to rename it, trim its brightness, keep it out of scenes, or move it: scenes run across the lights in this order.</span></p>
-      <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-del">Remove last light</button></div>
+      <div class="btns"><button class="btn" id="fx-add">Add light</button><button class="btn" id="fx-row" style="display:none">Add several…</button><button class="btn" id="fx-del">Remove last light</button></div>
       <button class="btn" id="fog-add">Add fog machine</button>
       <button class="btn primary" id="fx-save" disabled>Save lights</button>
     </div>
@@ -552,7 +552,7 @@ function demoReply(b) {
     case 'hello': return ok(Object.assign({}, H, { state: JSON.parse(JSON.stringify(st)) }));
     case 'get': return ok({ state: JSON.parse(JSON.stringify(st)) });
     case 'set':
-      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv',
+      for (const k of ['on', 'master', 'strobe', 'speed', 'shuffle', 'music', 'fog_level', 'fog_every', 'fog_for', 'fog_cues', 'dwell', 'fade', 'music_depth', 'no_uv', 'midi_show',
         'favs', 'hidden', 'palette', 'shuffle_favs', 'tz', 'place']) if (k in b) st[k] = b[k];
       if (b.zone_scene) { st.zones = Object.assign({}, st.zones); if (b.zone_scene.scene) st.zones[b.zone_scene.zone] = b.zone_scene.scene; else delete st.zones[b.zone_scene.zone]; }
       if ('scene' in b) { st.scene = b.scene; st.mode = 'scene'; demo.t0 = Date.now(); st.scene_level = b.scene in demo.levels ? demo.levels[b.scene] : 1; }
@@ -1052,6 +1052,8 @@ function sceneMenu(s) {
     h('button', { class: 'btn', onclick: () => { closeSheet(); set({ favs: flip(favs, s.key, fav) }); } }, fav ? 'Remove from favourites' : 'Add to favourites'),
     h('button', { class: 'btn', onclick: () => { closeSheet(); set({ hidden: flip(hidden, s.key, hid) }); } }, hid ? 'Stop hiding it' : 'Hide this scene'),
     has('live') && h('button', { class: 'btn', onclick: () => { closeSheet(); send({ op: 'cue', scene: s.key, secs: 5 }).catch(fail); } }, 'Play it for 5 seconds, then carry on'),
+    has('scene_pal') && (S.palette || []).length && h('button', { class: 'btn', onclick: () => { closeSheet(); act({ op: 'set', scene_palette: { scene: s.key, palette: S.palette.map(hexOf) } }); } }, 'Always play it in the colours set now'),
+    has('scene_pal') && (S.palettes || {})[s.key] && h('button', { class: 'btn', onclick: () => { closeSheet(); act({ op: 'set', scene_palette: { scene: s.key, palette: [] } }); } }, 'Forget its own colours'),
     has('editor') && s.custom && h('button', { class: 'btn', onclick: () => editScene(s.key.slice(LIBKEY.length)) }, 'Edit…'),
     h('button', { class: 'btn', onclick: closeSheet }, 'Close'));
 }
@@ -1279,6 +1281,8 @@ function drawFixtures() {
   $('#fx-save').disabled = !dirty;
   $('#fx-del').disabled = d.addrs.length <= 1;
   $('#fx-add').disabled = INFO ? d.addrs.length >= INFO.max_fixtures : false;
+  $('#fx-row').style.display = rich ? '' : 'none';
+  $('#fx-row').disabled = INFO ? d.addrs.length >= INFO.max_fixtures - 1 : true;
   $('#fog-add').style.display = INFO && INFO.max_fog ? '' : 'none';
   $('#fog-add').disabled = INFO ? d.fog.length >= INFO.max_fog : true;
 }
@@ -1288,6 +1292,18 @@ $('#fx-add').addEventListener('click', () => {
   d.addrs.push(at);
   d.lights.push(BLANK()); d.order.push(-1);
   drawFixtures();
+});
+$('#fx-row').addEventListener('click', () => {   // a bar with several cells is several lights in a row
+  const room = INFO.max_fixtures - draft().addrs.length;
+  const n = h('input', { class: 'field', type: 'number', inputmode: 'numeric', min: 2, max: room, value: Math.min(4, room) });
+  const add = () => {
+    const d = draft(), count = Math.min(Math.max(parseInt(n.value, 10) || 0, 1), INFO.max_fixtures - d.addrs.length), type = d.types[d.types.length - 1];
+    for (let k = 0; k < count; k++) { const at = nextFree(d); d.types.push(type); d.addrs.push(at); d.lights.push(BLANK()); d.order.push(-1); }
+    closeSheet(); drawFixtures();
+  };
+  openSheet(h('h3', null, 'Add several lights'), h('p', null, 'Adds lights one after another on the next free addresses, with the same type as the last light in the list. '
+    + 'For a bar or panel with several cells, first set that last light to a type that describes one cell (Generic RGB, say), then add one light per cell: each cell then takes its own colour in scenes.'),
+    n, h('button', { class: 'btn primary', onclick: add }, 'Add'), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
 });
 $('#fx-del').addEventListener('click', () => {
   const d = draft();
@@ -1517,7 +1533,7 @@ function renderShows() {
     $('#show-title').textContent = playing.name;
     $('#show-step').textContent = st ? `Step ${S.show_step + 1} of ${playing.steps.length} · ${sceneName(st.scene)}` : 'Starting…';
   }
-  const sig = JSON.stringify([SHOWS, S.show, PLAN, S.tz, S.place, S.midi, S.midi_cc]);
+  const sig = JSON.stringify([SHOWS, S.show, PLAN, S.tz, S.place, S.midi, S.midi_cc, S.midi_show]);
   if (sig === showsDrawn) return;
   showsDrawn = sig;
   const total = x => { const t = x.steps.reduce((n, st) => n + st.secs, 0); return t >= 90 ? Math.round(t / 60) + ' min' : Math.round(t) + ' s'; };
@@ -1549,7 +1565,10 @@ function renderShows() {
         return h('div', { class: 'show' }, h('span', null, name, h('small', null, cc === undefined ? 'No knob' : 'Controller ' + cc)),
           cc !== undefined && h('button', { class: 'btn small', onclick: () => act({ op: 'set', midi_cc: rest() }) }, 'Clear'),
           h('button', { class: 'btn small', onclick: e => learn('cc', e.target, n => act({ op: 'set', midi_cc: Object.assign(rest(), { [n]: key }) })) }, 'Learn')); }),
-      h('p', { class: 'hint' }, 'Press Learn, then move a knob or fader on anything plugged into ' + S.midi_name + '.')));
+      h('p', { class: 'hint' }, 'Press Learn, then move a knob or fader on anything plugged into ' + S.midi_name + '.'),
+      has('scene_pal') && SHOWS.length && h('div', { class: 'row' }, h('span', null, 'Start and stop play'), (() => {
+        const m = h('select', { class: 'field' }, option('', 'Nothing', S.midi_show || ''), SHOWS.map(x => option(x.id, x.name, S.midi_show || '')));
+        m.addEventListener('change', () => act({ op: 'set', midi_show: m.value })); return m; })())));
 }
 // Wait for the next note or knob to come in over MIDI, and hand over its number.
 async function learn(kind, button, on) {

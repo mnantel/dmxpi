@@ -623,6 +623,17 @@ class IdeasTest(ControllerTest):
         self.cmd(op="set", favs=["ocean", "embers"])
         self.ctl.midi.feed(bytes([0xC0, 1]), 8.0)
         self.assertEqual(self.ctl.state()["scene"], "embers")
+        # a scene can keep colours of its own
+        self.cmd(op="show.stop")
+        self.assertTrue(self.cmd(op="set", scene_palette={"scene": "rainbow", "palette": ["#00ff00"]})["ok"])
+        self.cmd(op="set", scene="rainbow", mode="scene", master=1.0, fade=0)
+        self.run_engine(3)
+        for _ in range(8):
+            self.run_engine(.5)
+            self.assertEqual([(self.rgb(i)[0], self.rgb(i)[2]) for i in range(4)], [(0, 0)] * 4)
+        self.assertFalse(self.cmd(op="set", scene_palette={"scene": "nope", "palette": []})["ok"])
+        self.cmd(op="set", scene_palette={"scene": "rainbow", "palette": []})
+        self.assertEqual(self.ctl.state()["palettes"], {})
         # a step of a show can bring its own colours
         self.cmd(op="show.put", show={"id": "p", "name": "P", "fade": 0, "steps": [{"scene": "rainbow", "secs": 30, "palette": ["#ff0000", "#00ff00"]}]})
         self.cmd(op="show.play", id="p")
@@ -630,6 +641,13 @@ class IdeasTest(ControllerTest):
         for _ in range(12):
             self.run_engine(.5)
             self.assertEqual([self.rgb(i)[2] for i in range(4)], [0] * 4)
+        # MIDI start and stop can run a show
+        self.assertTrue(self.cmd(op="set", midi_show="p")["ok"])
+        self.assertFalse(self.cmd(op="set", midi_show="zz")["ok"])
+        self.ctl.midi.feed(bytes([0xFC]), 20.0)
+        self.assertEqual(self.ctl.state()["show"], "")
+        self.ctl.midi.feed(bytes([0xFA]), 21.0)
+        self.assertEqual(self.ctl.state()["show"], "p")
 
 
 def bundle(files, version="9.9.9"):
