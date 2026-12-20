@@ -131,6 +131,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate, NetLinkDe
             if netOK { net.lost(); route() } else { link.reconnect() }
         case "update":
             startUpdate()
+        case "awake":       // the Live screen is up: the phone must not go to sleep in the middle of a set
+            UIApplication.shared.isIdleTimerDisabled = (m["on"] as? Bool) ?? false
         case "open":
             if let url = (m["url"] as? String).flatMap(URL.init(string:)), url.scheme == "http" || url.scheme == "https" {
                 UIApplication.shared.open(url)

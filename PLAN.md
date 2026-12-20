@@ -119,6 +119,9 @@ Item 4 is only partly done: see its note.
     can and falls back by itself. Controllers announce themselves by Bonjour. Tried in the
     simulator against a real Pi over the network; the Bluetooth side of the switch-over needs a phone.
 
+45. A Live screen: big Blackout / Flash / Hit / Next / Tap / Fog, brightness and energy, favourites and
+    shows as large buttons, and nothing else. The phone stays awake while it is up.
+
 ## Later
 
 - Raise the 16-light limit (64 looks right), with a header that copes with many lights, and a load figure in Setup.

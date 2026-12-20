@@ -118,6 +118,26 @@ progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accen
 .live { display: flex; gap: 8px; margin-top: 6px; }
 .live .btn { flex: 1; margin: 0; padding: 10px 4px; font-size: 14px; touch-action: none; }
 .btn.hot { background: var(--bad); color: #fff; }
+/* The Live screen: only what is wanted while the lights are in use, and big enough to hit without looking. */
+body[data-view=live] #top > .slide, body[data-view=live] #top #live { display: none !important; }
+.lvnow { display: flex; align-items: center; gap: 12px; }
+.lvnow small { display: block; font-size: 12px; color: var(--dim); }
+.lvnow b { display: block; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lvnow > div { flex: 1; min-width: 0; }
+#lvn-bpm { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; padding: 8px 12px; border-radius: 12px; background: var(--raised); transition: background .25s; }
+#lvn-bpm.hit { background: var(--accent); color: #2a1a00; transition: none; }
+#lvn-bpm:empty { display: none; }
+.lvpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.lvb { min-height: 88px; border-radius: 16px; background: var(--raised); font-weight: 700; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.lvb small { font-weight: 500; font-size: 11px; color: var(--dim); }
+.lvb:active { filter: brightness(1.35); }
+.lvb.hot { background: var(--bad); color: #fff; }
+.lvb.hot small { color: #fff; }
+#lvp-black { box-shadow: inset 0 0 0 2px var(--bad); }
+#lvp-flash, #lvp-tap { touch-action: none; }
+.lvtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.lvt { min-height: 62px; border-radius: 14px; background: var(--raised); font-weight: 600; padding: 8px 10px; overflow: hidden; }
+.lvt.on { background: var(--accent); color: #2a1a00; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pills .pill { flex: none; }
 .days .pill { padding: 7px 0; width: 38px; text-align: center; }
@@ -161,6 +181,8 @@ nav button { flex: 1; padding: 9px 0 8px; color: var(--dim); font-size: 11px; di
 nav button svg { width: 24px; height: 24px; }
 nav button.on { color: var(--accent); }
 nav button.dot::after { content: ""; position: absolute; top: 7px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+nav button.live { margin-top: 0; gap: 3px; }
+nav button em { position: absolute; }
 nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
 /* ---- overlays */
@@ -193,7 +215,7 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
    the lights shrink to a strip, and the name and lights share less height. */
 /* While another controller leads this one, what would not show on the lights is drawn faint. */
 #led-card { border: 1px solid var(--accent); }
-body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.led #v-scenes, body.led #v-shows, body.led #scene-side { opacity: .4; }
+body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.led #v-scenes, body.led #v-shows, body.led #v-live, body.led #scene-side { opacity: .4; }
 @media (max-width: 899px) {
   body:not([data-view=color]) #stage { padding: 10px 0 6px; gap: 10px; }
   body:not([data-view=color]) .par { width: 26px; height: 26px; border-width: 1.5px; }
@@ -259,6 +281,24 @@ body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.l
       <option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option></select></div>
     <div class="row"><span>Let scenes use the fog machine</span><button class="switch" id="fog-cues" aria-label="Let scenes use the fog machine"></button></div>
   </div>
+  <section class="view" id="v-live">
+    <div class="card lvnow"><div><small id="lvn-what">Now playing</small><b id="lvn-name"></b></div><span id="lvn-bpm"></span></div>
+    <div class="lvpad">
+      <button class="lvb" id="lvp-black">Blackout<small id="lvp-black-s">tap to go dark</small></button>
+      <button class="lvb" id="lvp-flash">Flash<small>hold for white</small></button>
+      <button class="lvb" id="lvp-hit">Hit<small>3 s strobe</small></button>
+      <button class="lvb" id="lvp-next">Next<small id="lvp-next-s">another scene</small></button>
+      <button class="lvb" id="lvp-tap">Tap<small>the beat</small></button>
+      <button class="lvb" id="lvp-fog">Fog<small id="lvp-fog-s">a burst</small></button>
+    </div>
+    <div class="card">
+      <div class="slide"><label>Brightness</label><input id="lv-master" type="range" min="0" max="100" step="1"><output id="lv-master-out"></output></div>
+      <div class="slide"><label>Energy</label><input id="lv-speed" type="range" min="0" max="100" step="1"><output id="lv-speed-out"></output></div>
+    </div>
+    <div class="card"><h2>Favourites</h2><div class="lvtiles" id="lv-favs"></div>
+      <p class="hint" id="lv-nofav">Nothing here yet. In Scenes, tap the ⋯ on a scene and add it to favourites: it then sits here as a big button.</p></div>
+    <div class="card" id="lv-shows-card"><h2>Shows</h2><div class="lvtiles" id="lv-shows"></div></div>
+  </section>
   <section class="view" id="v-color">
     <div class="card">
       <div class="targets"><span id="target-text">All lights</span><button class="pill" id="all" style="margin-left:auto">Select all</button></div>
@@ -382,6 +422,7 @@ body.led #stage, body.led #top .slide, body.led #live, body.led #v-color, body.l
 </main>
 
 <nav>
+  <button data-view="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="currentColor"/></svg>Live</button>
   <button data-view="color"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.4" fill="currentColor"/><circle cx="7.8" cy="13.5" r="1.4" fill="currentColor"/><circle cx="16.2" cy="13.5" r="1.4" fill="currentColor"/></svg>Colour<em></em></button>
   <button data-view="scenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.2 5.6L20 9.3l-4.4 3.9L17 19l-5-3.1L7 19l1.4-5.8L4 9.3l5.8-.7z"/></svg>Scenes<em></em></button>
   <button data-view="shows" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14.5v5l4-2.5z" fill="currentColor"/></svg>Shows<em></em></button>
@@ -995,6 +1036,8 @@ function paintMeter(r) {
   r.mic.forEach((v, i) => bars[i] && bars[i].style.setProperty('--v', v + '%'));
   $('#meter em').classList.toggle('hit', lastBeat !== null && r.beat !== lastBeat);
   lastBeat = r.beat;
+  $('#lvn-bpm').textContent = r.bpm && S && S.music ? r.bpm + ' bpm' : '';
+  $('#lvn-bpm').classList.toggle('hit', $('#meter em').classList.contains('hit'));
   $('#bpm').textContent = r.bpm ? r.bpm + (r.src && r.src !== 'mic' ? ' ' + r.src : ' bpm') : 'db' in r ? r.db + ' dB' : 'quiet';
 }
 
@@ -1012,7 +1055,7 @@ function render() {
     : (S.dmx === 'connecting' ? 'Looking for the DMX adapter…' : 'DMX adapter: ' + S.dmx);
   $('#power').classList.toggle('on', S.on);
   slider('master', pct(S.master), pct(S.master) + '%');
-  $('#fog-card').style.display = S.fog.length && view !== 'setup' ? '' : 'none';
+  $('#fog-card').style.display = S.fog.length && view !== 'setup' && view !== 'live' ? '' : 'none';
   if (S.fog.length) {
     slider('fog-level', pct(S.fog_level), pct(S.fog_level) + '%');
     $('#fog-cues').classList.toggle('on', !!S.fog_cues);
@@ -1040,6 +1083,7 @@ function render() {
   $('#music-card').style.display = S.mic === 'ok' || has('tap') ? '' : 'none';
   $('#live').style.display = has('live') ? '' : 'none';
   $('#lv-black').classList.toggle('hot', !!S.blackout);
+  renderLive();
   $('#snap-card').style.display = has('editor') ? '' : 'none';
   const zones = has('groups') ? zonesOf(S) : [];
   if (zoneSel && !zones.includes(zoneSel)) zoneSel = '';
@@ -1291,8 +1335,50 @@ $('#shuffle-favs').addEventListener('click', () => S && set({ shuffle_favs: !S.s
 $('#tap').addEventListener('pointerdown', e => { e.preventDefault(); send({ op: 'live', tap: true }).catch(fail); });
 $('#tap-stop').addEventListener('click', () => act({ op: 'live', tap: false }));
 $('#lv-black').addEventListener('click', () => S && act({ op: 'live', blackout: !S.blackout }));
+// ---- the Live screen
+let liveSig = '';
+function renderLive() {
+  const show = S.show && SHOWS.find(x => x.id === S.show), favs = (S.favs || []).filter(k => INFO && INFO.scenes.some(x => x.key === k));
+  $('#lvn-what').textContent = !S.on ? 'Off' : S.blackout ? 'Blacked out' : show ? 'Show: ' + show.name : S.mode === 'scene' ? (S.shuffle ? 'Now playing · shuffle' : 'Now playing') : 'Now showing';
+  $('#lvn-name').textContent = S.mode === 'scene' ? sceneName(S.scene) : 'A colour';
+  $('#lvp-black').classList.toggle('hot', !!S.blackout);
+  $('#lvp-black-s').textContent = S.blackout ? 'tap to bring back' : 'tap to go dark';
+  $('#lvp-hit').style.display = has('live') ? '' : 'none';
+  $('#lvp-flash').style.display = has('live') ? '' : 'none';
+  $('#lvp-black').style.display = has('live') ? '' : 'none';
+  $('#lvp-tap').style.display = has('tap') ? '' : 'none';
+  $('#lvp-fog').style.display = S.fog.length ? '' : 'none';
+  $('#lvp-fog').classList.toggle('hot', !!fogging);
+  $('#lvp-fog-s').textContent = fogging ? 'tap to stop' : 'a burst';
+  $('#lvp-next-s').textContent = show ? 'step of the show' : favs.length > 1 ? 'favourite' : 'another scene';
+  slider('lv-master', pct(S.master), pct(S.master) + '%');
+  slider('lv-speed', pct(S.speed), pct(S.speed) + '%');
+  const sig = JSON.stringify([favs, favs.map(sceneName), S.scene, S.mode, S.show, SHOWS.map(x => [x.id, x.name])]);
+  if (sig === liveSig) return;
+  liveSig = sig;
+  $('#lv-nofav').style.display = favs.length ? 'none' : '';
+  $('#lv-favs').replaceChildren(...favs.map(k => h('button', { class: 'lvt' + (S.mode === 'scene' && !S.show && S.scene === k ? ' on' : ''), onclick: () => playScene(k) }, sceneName(k))));
+  $('#lv-shows-card').style.display = has('shows') && SHOWS.length ? '' : 'none';
+  $('#lv-shows').replaceChildren(...SHOWS.map(x => h('button', { class: 'lvt' + (x.id === S.show ? ' on' : ''),
+    onclick: () => send(x.id === S.show ? { op: 'show.stop' } : { op: 'show.play', id: x.id }).catch(fail) }, x.name)));
+}
+function playScene(key) { const p = { scene: key, mode: 'scene', on: true }; if (S.show) { S.show = ''; S.show_step = -1; } set(p); }
+$('#lvp-black').addEventListener('click', () => S && act({ op: 'live', blackout: !S.blackout }));
+$('#lvp-hit').addEventListener('click', () => send({ op: 'cue', scene: 'blitz', secs: 3, fog: true }).catch(fail));
+$('#lvp-fog').addEventListener('click', () => send({ op: 'fog.burst', seconds: fogging ? 0 : S.fog_for }).catch(fail));
+$('#lvp-tap').addEventListener('pointerdown', e => { e.preventDefault(); send({ op: 'live', tap: true }).catch(fail); });
+$('#lvp-next').addEventListener('click', () => {
+  if (!S) return;
+  if (S.show) return send({ op: 'show.go', to: 'next' }).catch(fail);
+  const all = (INFO && INFO.scenes) || [], hidden = S.hidden || [], favs = (S.favs || []).filter(k => all.some(x => x.key === k) && k !== S.scene);
+  const group = (all.find(x => x.key === S.scene) || {}).group;
+  const pool = favs.length ? favs : all.filter(x => x.shuffle && !x.midi && x.key !== S.scene && !hidden.includes(x.key) && (S.mode !== 'scene' || x.group === group)).map(x => x.key);
+  if (pool.length) playScene(pool[Math.floor(Math.random() * pool.length)]);
+});
+bind('lv-master', v => set({ master: v }));
+bind('lv-speed', v => set({ speed: v }));
 $('#lv-hit').addEventListener('click', () => send({ op: 'cue', scene: 'blitz', secs: 3, fog: true }).catch(fail));
-{ const b = $('#lv-flash'); let held = false;   // white for as long as it is held
+for (const b of [$('#lv-flash'), $('#lvp-flash')]) { let held = false;   // white for as long as it is held
   const go = on => { if (on === held) return; held = on; b.classList.toggle('hot', on); send({ op: 'live', flash: on ? 10 : 0 }).catch(() => {}); };
   b.addEventListener('pointerdown', e => { e.preventDefault(); go(true); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => go(false)); }
@@ -1792,7 +1878,7 @@ $('#led-stop').addEventListener('click', () => openSheet(h('h3', null, 'Stop fol
 let ledSaid = 0;
 document.addEventListener('pointerdown', e => {
   if (!document.body.classList.contains('led') || Date.now() - ledSaid < 6000) return;
-  if (e.target.closest && e.target.closest('#stage, #top .slide, #live, #v-color, #v-scenes, #v-shows, #scene-side')) { ledSaid = Date.now(); toast('Led by ' + S.taken + ': this will not show on the lights'); }
+  if (e.target.closest && e.target.closest('#stage, #top .slide, #live, #v-live, #v-color, #v-scenes, #v-shows, #scene-side')) { ledSaid = Date.now(); toast('Led by ' + S.taken + ': this will not show on the lights'); }
 }, true);
 $('#art-in').addEventListener('click', () => S && act({ op: 'set', artnet_in: { on: !(S.artnet_in || {}).on, universe: (S.artnet_in || {}).universe || 0 } }));
 $('#art-alone').addEventListener('change', () => S && act({ op: 'set', artnet_in: Object.assign({}, S.artnet_in, { alone: $('#art-alone').value }) }));
@@ -2065,6 +2151,7 @@ function show(v) {
   for (const s of document.querySelectorAll('.view')) s.classList.toggle('show', s.id === 'v-' + v);
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.view === v);
   if (v !== 'setup') fxDraft = null;
+  if (NATIVE) NATIVE.postMessage({ t: 'awake', on: v === 'live' });     // the phone stays awake on the Live screen
   render();
 }
 for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => show(b.dataset.view));
@@ -2084,7 +2171,7 @@ if (NATIVE && DEMO && AUTODEMO) setTimeout(async () => {
   $('#demo-card').style.display = 'none';
   await new Promise(r => setTimeout(r, 400));
   if (scene) await send({ op: 'set', scene }).catch(() => {});
-  if (['color', 'scenes', 'shows', 'setup'].includes(v)) show(v);
+  if (['live', 'color', 'scenes', 'shows', 'setup'].includes(v)) show(v);
   if (sheet === 'library') sceneSheet();
 }, 0);
 })();
