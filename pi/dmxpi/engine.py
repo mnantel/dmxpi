@@ -55,6 +55,7 @@ def recolour(col, pal):
     return SC.scale(SC.lerp((1, 1, 1, .6, .4, 0), tuple(x / top for x in want), s), v)
 
 
+FLASH_MIN = .15   # the shortest flash: a quick tap still shows on lights that hear of it a little late
 CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
 UNIVERSES = 8           # this controller's own adapter, and up to seven units on the network
 
@@ -125,7 +126,28 @@ class Engine:
         self.cue_req = (key, seconds, fog)
 
     def flash_for(self, seconds):
-        self.flash_until = time.monotonic() + seconds if seconds else 0.0
+        """White for that long; 0 ends it, but never before a tap has had time to show on every unit."""
+        now = time.monotonic()
+        if seconds:
+            self.flash_from, self.flash_until = now, now + seconds
+        else:
+            self.flash_until = min(self.flash_until, max(now, getattr(self, "flash_from", 0.0) + FLASH_MIN))
+
+    def led(self, universe, channels):
+        """A leader's frame for this controller's own adapter has just arrived: put it out at once,
+        with the safety settings applied, rather than at the next turn of the loop."""
+        if universe != (self.s.get("artnet_in") or {}).get("universe", 0):
+            return
+        buf = bytearray(channels)
+        uv_ok, calm = not self.s.get("no_uv"), bool(self.s.get("no_strobe"))
+        for addr, prof in list(self.lights):
+            if addr + prof.n - 1 > 512:
+                continue
+            if not uv_ok and "uv" in prof.where:
+                buf[addr - 1 + prof.where["uv"]] = 0
+            if calm and prof.strobe:
+                buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+        self.dmx.set_universe(buf)
 
     def preview(self):
         """[[r, g, b, strobing]] per fixture, 0..255, as currently output."""

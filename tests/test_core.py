@@ -683,6 +683,11 @@ class IdeasTest(ControllerTest):
         self.run_engine(.1)
         self.assertEqual(list(self.dmx.buf[0:11]), [10, 20, 30, 40, 50, 60, 0, 0, 0, 90, 200])
         self.assertEqual(self.ctl.state()["taken"], "10.0.0.9")
+        art.on_dmx = self.ctl.engine.led                                 # and it goes out as it arrives, not a turn later
+        quick = bytes([1, 2, 3]) + frame[3:]
+        art.take(artnet.dmx_packet(0, 3, quick), "10.0.0.9", time.monotonic())
+        self.assertEqual(list(self.dmx.buf[0:3]), [1, 2, 3])
+        art.take(artnet.dmx_packet(0, 4, frame), "10.0.0.9", time.monotonic())
         self.cmd(op="set", no_uv=True, no_strobe=True)                   # the guards hold even then
         self.run_engine(.1)
         self.assertEqual((self.dmx.buf[5], self.dmx.buf[9], self.dmx.buf[0]), (0, 40, 10))
@@ -696,6 +701,17 @@ class IdeasTest(ControllerTest):
         self.run_engine(.5)
         self.assertEqual(sum(self.dmx.buf[0:80]), 0)
         self.assertFalse(self.cmd(op="set", artnet_in={"on": True, "universe": 0, "alone": "x"})["ok"])
+
+    def test_a_tapped_flash_lasts_long_enough_to_see(self):
+        eng = self.ctl.engine
+        self.cmd(op="live", flash=5)
+        self.cmd(op="live", flash=0)
+        left = eng.flash_until - time.monotonic()
+        self.assertTrue(.1 < left < .2, left)
+        eng.flash_from -= 1                                  # held for a second, then let go: it ends at once
+        eng.flash_until = time.monotonic() + 4
+        self.cmd(op="live", flash=0)
+        self.assertLessEqual(eng.flash_until, time.monotonic())
 
     def test_a_cue_plays_over_a_picked_colour_too(self):
         self.cmd(op="set", color=[0, 0, 1, 0, 0, 0], master=1.0)

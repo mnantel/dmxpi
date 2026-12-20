@@ -63,6 +63,7 @@ class ArtNet:
         self.error = ""
         self.sent = 0
         self.heard = {}             # universe -> (512 channels, when, who from)
+        self.on_dmx = None          # (universe, channels): called as each frame arrives, so it need not wait for a turn
         self.seen = {}              # node address -> (its reply, when it last answered a poll)
         self.since = time.monotonic()
         self._replies = {}
@@ -127,7 +128,10 @@ class ArtNet:
                     pass
         elif op == 0x5000 and self.listen and len(data) >= 18 and not self._mine(sender):
             n = struct.unpack(">H", data[16:18])[0]
-            self.heard[struct.unpack("<H", data[14:16])[0] & 0x7FFF] = (bytes(data[18:18 + min(n, 512)]).ljust(512, b"\0"), now, sender)
+            universe, channels = struct.unpack("<H", data[14:16])[0] & 0x7FFF, bytes(data[18:18 + min(n, 512)]).ljust(512, b"\0")
+            self.heard[universe] = (channels, now, sender)
+            if self.on_dmx:
+                self.on_dmx(universe, channels)
 
     def external(self, universe, now, fresh=2.5):
         """The channels another program is sending for a universe, while it keeps sending; else None."""

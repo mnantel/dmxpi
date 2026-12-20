@@ -15,6 +15,7 @@ class OpenDMX:
         self.fps = fps
         self.data = bytearray(513)  # slot 0 = start code (0)
         self.lock = threading.Lock()
+        self.fresh = threading.Event()  # new channel values are waiting to go out
         self.ftdi = None
         self.error = "connecting"
         self.connected = False
@@ -47,8 +48,11 @@ class OpenDMX:
 
     def set_universe(self, buf):
         """Replace all 512 channels."""
+        new = bytes(buf[:512]).ljust(512, b"\0")
         with self.lock:
-            self.data[1:513] = bytes(buf[:512]).ljust(512, b"\0")
+            if self.data[1:513] != new:
+                self.data[1:513] = new
+                self.fresh.set()
 
     def blackout(self):
         with self.lock:
@@ -83,6 +87,7 @@ class OpenDMX:
     def _send(self):
         with self.lock:
             frame = bytes(self.data)
+            self.fresh.clear()
         self.ftdi.set_break(True)
         time.sleep(0.00015)   # break >= 88us
         self.ftdi.set_break(False)
@@ -111,5 +116,7 @@ class OpenDMX:
                         break
                     time.sleep(0.1)
                 continue
-            # never break before the previous frame has left the chip's FIFO
-            time.sleep(max(period - (time.monotonic() - t0), FRAME_TX_TIME + 0.002))
+            # never break before the previous frame has left the chip's FIFO; after that, a change goes
+            # out at once rather than waiting for the next turn, and with no change the frame repeats
+            time.sleep(max(FRAME_TX_TIME + 0.002 - (time.monotonic() - t0), 0))
+            self.fresh.wait(max(period - (time.monotonic() - t0), 0))

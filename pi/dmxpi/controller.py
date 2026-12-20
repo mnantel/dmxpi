@@ -196,6 +196,7 @@ class Controller:
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
+        self.artnet.on_dmx = self.engine.led
         # a follower tells its leader what it hears; a leader takes that only from DMXPi units it leads
         self.ears = Ears(self.audio, lambda: self._leader(), lambda ip: any(u["ip"] == ip and u["kind"] == "pi" for u in self.cfg["units"]))
         self.ears.on_event = self._from_follower
