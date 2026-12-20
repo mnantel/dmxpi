@@ -526,6 +526,16 @@ class IdeasTest(ControllerTest):
         md.feed(bytes([0x90, 61, 127]), self.clock)
         self.run_engine(.1)
         self.assertEqual([max(self.rgb(i)) > 100 for i in range(4)], [True] * 4)
+        # and a made scene can put notes over anything else
+        own = {"id": "n", "name": "N", "group": "mine", "desc": "x", "layers": [
+            {"pattern": "solid", "colors": ["#000040"]}, {"pattern": "notes", "colors": ["#00ff00"], "how": 0, "pitch": 0, "decay": .3}]}
+        self.assertTrue(self.cmd(op="scene.put", scene=own)["ok"])
+        self.cmd(op="set", scene=scenedata.PREFIX + "n")
+        self.run_engine(4)
+        self.assertEqual([self.rgb(i)[:3] for i in range(4)], [[0, 0, 64]] * 4)
+        md.feed(bytes([0x90, 62, 127]), self.clock)
+        self.run_engine(.05)
+        self.assertEqual([self.rgb(i)[1] > 150 for i in range(4)], [False, False, True, False])
         self.cmd(op="set", scene="noterun")
         self.run_engine(6)
         lit = []
@@ -1002,7 +1012,7 @@ class SceneDataTest(unittest.TestCase):
                         self.assertTrue(sh is None or SC.STROBE_SLOW <= sh <= SC.STROBE_FAST)
                         lit += sum(col)
                 self.assertGreater(lit, 1, path.name + " stays dark")
-        self.assertEqual(used | {"each"}, set(scenedata.PATTERNS))    # the library exercises every pattern (snapshots use "each")
+        self.assertEqual(used | {"each", "notes"}, set(scenedata.PATTERNS))    # the library exercises every pattern ("each" and "notes" have tests of their own)
 
     def test_a_scene_can_be_added_played_and_removed(self):
         tmp = tempfile.TemporaryDirectory()

@@ -76,6 +76,9 @@ PATTERNS = {
     "strike": {"gap": None},
     "sound": {"band": (0, 3, 0), "spread": (0, 1, 0), "floor": (0, 1, 0)},
     "each": {},
+    # MIDI notes: "how" 0 = a light per note, 1 = every light, 2 = the next light along;
+    # "pitch" 1 = coloured by pitch, 0 = in the layer's own colours
+    "notes": {"how": (0, 2, 0), "decay": (.03, 5, .4), "pitch": (0, 1, 1)},
 }
 
 
@@ -348,7 +351,22 @@ class Sound(Layer):
         return out
 
 
-LAYERS = {"solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pulse": Pulse, "snap": Snap,
+class Notes(Layer):
+    notes = None
+
+    def draw(self, p, t, act):
+        how, decay, n = int(round(self.s["how"])), self.s["decay"], self.n
+        out = [SC.BLACK] * n
+        for k, v, age, serial in self.notes or []:
+            if age < 6 * decay:
+                col = SC.hue((k % 12) / 12) if self.s["pitch"] >= .5 else self.cols[k % len(self.cols)]
+                col = SC.scale(col, (.35 + .65 * v / 127) * math.exp(-age / decay))
+                for i in (range(n) if how == 1 else [(serial if how == 2 else k) % n]):
+                    out[i] = tuple(max(a, b) for a, b in zip(out[i], col))
+        return out
+
+
+LAYERS = {"notes": Notes, "solid": Solid, "fade": Fade, "rainbow": Rainbow, "chase": Chase, "pulse": Pulse, "snap": Snap,
           "wobble": Wobble, "breathe": Breathe, "sparkle": Sparkle, "strike": Strike, "sound": Sound, "each": Each}
 
 
@@ -366,7 +384,7 @@ class DataScene(SC.Scene):
     def frame(self, t, act):
         cols = None
         for layer in self.layers:
-            layer.sync, layer.sound = self.sync, self.sound
+            layer.sync, layer.sound, layer.notes = self.sync, self.sound, self.notes
             got = layer.frame(t, act)
             cols = got if cols is None else [SC.add(a, b) for a, b in zip(cols, got)]
         strobe = self.d.get("strobe")

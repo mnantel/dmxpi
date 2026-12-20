@@ -82,6 +82,8 @@ Item 4 is only partly done: see its note.
 29. **Scenes played by MIDI notes** — MIDI keys (each note lights its own light), MIDI hits
     (every note flashes everything) and MIDI run (each note moves to the next light); colour
     follows pitch, brightness follows velocity, Energy sets how fast they fade.
+30. **A "played by MIDI notes" layer in the scene editor** — put notes over any other layers:
+    a light per note, all lights, or the next light along; coloured by pitch or in your colours.
 
 ## Later
 
