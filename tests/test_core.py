@@ -511,6 +511,31 @@ class IdeasTest(ControllerTest):
         self.assertGreaterEqual(len(changes), 4)
         self.assertEqual(set(changes), {1})                              # always on the first beat of a bar
 
+    def test_midi_notes_can_play_the_lights(self):
+        self.ctl.engine.midi = md = self.ctl.midi
+        self.cmd(op="set", scene="keys", mode="scene", master=1.0, fade=0)
+        self.run_engine(1)
+        self.assertEqual([max(self.rgb(i)) < 20 for i in range(4)], [True] * 4)           # nothing played: nearly dark
+        md.feed(bytes([0x90, 61, 127]), self.clock)                                        # note 61 is light 2 of 4
+        self.run_engine(.1)
+        self.assertEqual([max(self.rgb(i)) > 100 for i in range(4)], [False, True, False, False])
+        self.run_engine(6)
+        self.assertLess(max(self.rgb(1)), 20)                                              # and it fades
+        self.cmd(op="set", scene="notehit")
+        self.run_engine(.5)
+        md.feed(bytes([0x90, 61, 127]), self.clock)
+        self.run_engine(.1)
+        self.assertEqual([max(self.rgb(i)) > 100 for i in range(4)], [True] * 4)
+        self.cmd(op="set", scene="noterun")
+        self.run_engine(6)
+        lit = []
+        for _ in range(3):
+            md.feed(bytes([0x90, 61, 127]), self.clock)
+            self.run_engine(.1)
+            lit.append(max(range(4), key=lambda i: max(self.rgb(i))))
+            self.run_engine(6)
+        self.assertEqual([(b - a) % 4 for a, b in zip(lit, lit[1:])], [1, 1])              # the same note moves along
+
     def test_uv_can_be_ruled_out(self):
         self.cmd(op="set", scene="uvfull", master=1.0, fade=0)
         self.run_engine(1)

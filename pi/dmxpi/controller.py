@@ -42,7 +42,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon"]
+FEATURES = ["lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 KNOBS = ("master", "speed", "scene_level", "fog_level")   # what a MIDI knob can drive
@@ -183,6 +183,7 @@ class Controller:
         self.midi.on_pc = self.program
         self.midi.on_transport = self.transport
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
+        self.engine.midi = self.midi
         self.on_rename = None       # set by the Bluetooth service
         self._save_timer = None
         self._stopping = threading.Event()

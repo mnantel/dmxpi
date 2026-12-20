@@ -79,6 +79,9 @@ Item 4 is only partly done: see its note.
     count, live, for checking a connection.
 28. **Bar-aware shows** — with a MIDI clock and music followed, a show changes step on the first
     beat of a bar (bars count from MIDI start).
+29. **Scenes played by MIDI notes** — MIDI keys (each note lights its own light), MIDI hits
+    (every note flashes everything) and MIDI run (each note moves to the next light); colour
+    follows pitch, brightness follows velocity, Energy sets how fast they fade.
 
 ## Later
 

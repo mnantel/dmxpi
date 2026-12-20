@@ -75,6 +75,7 @@ class Scene:
     shuffle = True     # eligible for shuffle
     sync = None        # set by the engine while music is followed: beats heard, as a rising number
     sound = None       # set by the engine while a microphone hears something: [loudness, bass, mids, highs]
+    notes = None       # set by the engine: MIDI notes played lately, as (note, velocity, seconds ago, number in the order played)
 
     def __init__(self, n, rng):
         self.n, self.rng = n, rng
@@ -512,9 +513,48 @@ class StrobeBouts(Scene):
         return [((WHITE_UV, STROBE_FAST) if t < self.until[i] else (scale(UVC, .05), None)) for i in range(self.n)]
 
 
+class NoteScene(Scene):
+    """Played by MIDI notes: each one lights something up in a colour of its pitch, then fades."""
+    group, shuffle = "music", False
+
+    def glow(self, act):
+        """Per note still glowing: (note, its number in the order played, colour scaled by how hard it was hit and how long ago)."""
+        fade = .12 + .9 * (1 - act)             # more Energy: shorter flashes
+        return [(k, serial, scale(hue((k % 12) / 12), (.35 + .65 * v / 127) * math.exp(-age / fade)))
+                for k, v, age, serial in self.notes or [] if age < 6 * fade]
+
+    @staticmethod
+    def top(cols):
+        return tuple(max(c[j] for c in cols) for j in range(6)) if cols else (0, 0, .03, 0, 0, 0)
+
+
+class NoteKeys(NoteScene):
+    key, name, desc = "keys", "MIDI keys", "each MIDI note lights its own light, coloured by pitch"
+
+    def frame(self, t, act):
+        lit = self.glow(act)
+        return [(self.top([c for k, _, c in lit if k % self.n == i]), None) for i in range(self.n)]
+
+
+class NoteHits(NoteScene):
+    key, name, desc = "notehit", "MIDI hits", "every MIDI note flashes all the lights in the colour of its pitch"
+
+    def frame(self, t, act):
+        return [(self.top([c for _, _, c in self.glow(act)]), None)] * self.n
+
+
+class NoteRun(NoteScene):
+    key, name, desc = "noterun", "MIDI run", "each MIDI note jumps to the next light along"
+
+    def frame(self, t, act):
+        lit = self.glow(act)
+        return [(self.top([c for _, serial, c in lit if serial % self.n == i]), None) for i in range(self.n)]
+
+
 SCENES = [WarmGlow, ColorFade, Ocean, Sunset, Aurora,
           Rainbow, Disco, Pulse, ColorChase, PartyStrobe,
           Embers, Candles, UVHaze, UVFull, Fog, Ghosts, DeadAir, Brew, Heartbeat, Lightning,
-          PumpkinChase, BloodDrip, Possessed, StrobePanic, Thunderclap, Blitz, StrobeBouts]
+          PumpkinChase, BloodDrip, Possessed, StrobePanic, Thunderclap, Blitz, StrobeBouts,
+          NoteKeys, NoteHits, NoteRun]
 SCENE_BY_KEY = {s.key: s for s in SCENES}
 GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky"), ("music", "Sound reactive"), ("mine", "My scenes")]

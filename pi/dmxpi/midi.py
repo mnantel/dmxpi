@@ -8,6 +8,7 @@ interface) for two things:
 
 The ports are read as plain files (/dev/snd/midiC*D*), so no extra packages are needed.
 """
+import collections
 import glob
 import os
 import select
@@ -17,6 +18,8 @@ import time
 
 class Midi:
     def __init__(self, on_beat=None, on_note=None, on_change=None, on_cc=None):
+        self.hits = collections.deque(maxlen=48)    # recent note-ons: (note, velocity, time), for scenes played by notes
+        self.played = 0                 # note-ons so far
         self.count = 0                  # bytes received since the controller started
         self.heard = None               # the last thing that came in, in words: (text, time)
         self.on_transport = None        # (True on start or continue, False on stop)
@@ -70,6 +73,8 @@ class Midi:
                     self.heard = ("%s (channel %d)" % (what % args, ch), now)
                 if self._need == 0 and self._msg[0] & 0xF0 == 0x90 and self._msg[2] > 0:
                     self.last = ("note", self._msg[1], now)
+                    self.played += 1
+                    self.hits.append((self._msg[1], self._msg[2], now, self.played))
                     if self.on_note:
                         self.on_note(self._msg[1], self._msg[2])
                 elif self._need == 0 and self._msg[0] & 0xF0 == 0xC0:
@@ -84,7 +89,9 @@ class Midi:
         self.clock_at = now
         self.times = (self.times + [now])[-49:]
         if len(self.times) >= 13:                   # tempo over up to the last two beats
-            self.period = (self.times[-1] - self.times[0]) / (len(self.times) - 1) * 24
+            est = (self.times[-1] - self.times[0]) / (len(self.times) - 1) * 24
+            steady = self.period and abs(est - self.period) < .06 * self.period     # ticks arrive in bursts over USB: smooth them
+            self.period = self.period + (est - self.period) * .15 if steady else est
         if self.ticks == 0 and self.on_beat:
             self.on_beat(now, self.period)
         self.ticks = (self.ticks + 1) % 24

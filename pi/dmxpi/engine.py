@@ -298,9 +298,11 @@ class Engine:
                 sync = au.position(now) if au and self.music > .5 else None
                 sound = [au.level] + list(au.bands) if au and au.status == "ok" and au.active(now) else None
                 levels = s.get("levels") or {}
+                md = getattr(self, "midi", None)
+                notes = [(k, v, now - at, serial) for k, v, at, serial in list(md.hits) if now - at < 4] if md else None
 
                 def play(scene, t, label):
-                    scene.sync, scene.sound = sync, sound
+                    scene.sync, scene.sound, scene.notes = sync, sound, notes
                     try:
                         return scene.frame(t, act)
                     except Exception as e:
