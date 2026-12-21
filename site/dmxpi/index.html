@@ -55,6 +55,8 @@ h2 { font-size: clamp(26px, 4vw, 34px); margin: 0 0 10px; letter-spacing: -.01em
 .sub { color: var(--dim); margin: 0 0 30px; max-width: 40em; }
 .grid { display: grid; gap: 14px; }
 .card { background: var(--card); border-radius: 18px; padding: 22px; }
+.grp { margin: 38px 0 12px; font-size: 13px; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+.sub + .grp { margin-top: 0; }
 .card h3 { margin: 0 0 6px; font-size: 18px; } .card p { margin: 0; color: var(--dim); font-size: 16px; }
 .step b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #2b2416; color: var(--accent); margin-bottom: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
@@ -72,7 +74,7 @@ footer a { color: var(--dim); text-decoration: underline; }
 <div class="wrap">
   <header>
     <a class="logo" href="./"><i></i>DMXPi</a>
-    <nav><a class="wide" href="#how">How it works</a><a class="wide" href="#specs">Specs</a><a href="https://github.com/mnantel/dmxpi">GitHub</a><a href="/">wtfisthismat</a></nav>
+    <nav><a class="wide" href="#how">How it works</a><a class="wide" href="#features">Features</a><a class="wide" href="#specs">Specs</a><a href="https://github.com/mnantel/dmxpi">GitHub</a><a href="/">wtfisthismat</a></nav>
   </header>
 
   <div class="hero">
@@ -97,23 +99,53 @@ footer a { color: var(--dim); text-decoration: underline; }
   <div class="grid g3">
     <div class="card step"><b>1</b><h3>Flash the card</h3><p>Build the SD card image from the <a href="https://github.com/mnantel/dmxpi">source on GitHub</a> and write it to a card. The controller software is already on it; there is nothing to set up on the Pi. A ready-made download is on the way.</p></div>
     <div class="card step"><b>2</b><h3>Plug it in</h3><p>Connect the DMX adapter and power. The lights come up warm white, and the controller starts advertising over Bluetooth.</p></div>
-    <div class="card step"><b>3</b><h3>Open the app</h3><p>It finds the controller on its own. Choose colours and scenes, put the Pi on Wi-Fi if there is one, and keep it up to date.</p></div>
+    <div class="card step"><b>3</b><h3>Open the app</h3><p>It finds the controller on its own. Choose colours and scenes, put the Pi on Wi-Fi if there is one, and keep it up to date. No controller yet? The app has a pretend rig to try.</p></div>
   </div>
 </div></section>
 
-<section><div class="wrap">
+<section id="features"><div class="wrap">
   <h2>What it does</h2>
   <p class="sub">Built for a small rig of lights, and maybe a fog machine, at a party, a gig, or a haunted driveway.</p>
+  <h3 class="grp">Running the night</h3>
   <div class="grid g2">
-    <div class="card"><h3>Works without Wi-Fi</h3><p>The app talks to the controller over Bluetooth, so it works in a field, a hall, or anywhere the network is not yours.</p></div>
-    <div class="card"><h3>Or from any browser</h3><p>On Wi-Fi, the same controls are a web page served by the Pi. Anyone on the network can open it; nothing to install.</p></div>
-    <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of more than 230 fixtures from 57 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
-    <div class="card"><h3>Scenes and colour mixing</h3><p>27 built-in scenes, from ambient washes to a full set of spooky looks, more to add from a scene library, and red, green, blue, lime, amber and UV for each light or all at once.</p></div>
-    <div class="card"><h3>Follows the music</h3><p>Plug in a small USB microphone and the lights pick up the beat: scenes surge forward and the brightness pulses with it.</p></div>
+    <div class="card"><h3>A screen made for the show</h3><p>The Live screen holds only what you need while people are watching: Blackout, Flash, Hit, next scene, tap tempo and fog, with brightness and speed under your thumb. What is playing, the tempo and the lights themselves stay in view at the top.</p></div>
+    <div class="card"><h3>Buttons of your own</h3><p>Add up to 12 buttons that do what you choose: start a scene or a show, throw a look up for a few seconds, or fire the fog.</p></div>
+    <div class="card"><h3>Shuffle that listens</h3><p>Let the controller move from scene to scene by itself. When it can hear the music it changes on four-bar blocks, not in the middle of a phrase, and it skips scenes that need something you have not plugged in.</p></div>
     <div class="card"><h3>Fog on cue</h3><p>Add a DMX fog machine for a burst on demand, a puff every few minutes, or fog when a scene calls for it.</p></div>
-    <div class="card"><h3>A PIN, if you want one</h3><p>Lock the controller so only people who know the PIN can change the lights or its Wi-Fi.</p></div>
-    <div class="card"><h3>Updates from your phone</h3><p>When the app carries newer controller software it offers to install it over Bluetooth. Updates are signed, and a bad one rolls itself back.</p></div>
+  </div>
+  <h3 class="grp">Scenes and colour</h3>
+  <div class="grid g2">
+    <div class="card"><h3>50 scenes built in</h3><p>Soft ambient washes, party chases that hit on the beat, a full set of spooky looks, and scenes you play from a keyboard. More come from a scene library that grows without an app update.</p></div>
+    <div class="card"><h3>Six-colour mixing</h3><p>Red, green, blue, lime, amber and UV, for every light at once, one light, or a group. Each scene can be given its own colours, and a look you like can be saved as a scene of your own and kept with your favourites.</p></div>
+    <div class="card"><h3>Build your own scenes</h3><p>Stack layers of patterns and colours in the editor. For full control a layer can be a formula: a small sum, worked out for every light, that can use time, the beat, the light's place in the rig and what the microphone hears. A scene can have one or two sliders of its own.</p></div>
+    <div class="card"><h3>Share them</h3><p>Any scene you build can be shared as a short piece of text and imported on another controller. A shared scene can do arithmetic and nothing else, so one from a stranger is safe to try.</p></div>
+  </div>
+  <h3 class="grp">Following the music</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Hears the beat</h3><p>Plug in a small USB microphone and the controller finds the tempo and keeps counting through the quiet parts of a song. No microphone? Follow a MIDI clock, or tap the tempo in.</p></div>
+    <div class="card"><h3>Three sliders for how hard</h3><p>Pulse sets how far the lights dip between beats. Dynamics makes the whole rig rise and fall with the loudness. Kick makes it jump with the bass drum. They work on every scene.</p></div>
+    <div class="card"><h3>Half time and double time</h3><p>No ear can say whether a song is felt at 60 or 120. The &frac12;&times; and 2&times; buttons follow the same music at half or double the tempo found.</p></div>
+    <div class="card"><h3>Play the lights</h3><p>Connect a MIDI keyboard and play the lights like an instrument. Map its knobs to brightness, speed, the music sliders or a scene's own sliders, and start scenes and shows from notes.</p></div>
+  </div>
+  <h3 class="grp">Shows and schedules</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Shows</h3><p>String scenes from any section into a show, each for as long as you like, and let it loop.</p></div>
+    <div class="card"><h3>Schedules</h3><p>Start a scene or a show at a set time or at sunset, and turn the lights off again later.</p></div>
+  </div>
+  <h3 class="grp">Your rig</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of more than 240 fixtures from 57 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
+    <div class="card"><h3>More than one cable</h3><p>One controller can lead Art-Net nodes and other DMXPi controllers, up to seven, as a single rig. A controller that is being led says so, so nobody wonders why it is ignoring them.</p></div>
+    <div class="card"><h3>See what is sent</h3><p>A monitor shows the exact value on every DMX channel, which settles most &ldquo;why is that light doing that&rdquo; questions.</p></div>
+    <div class="card"><h3>Safety switches</h3><p>One switch keeps UV off, another rules out fast flashing in every scene, for rooms where either is a bad idea.</p></div>
+  </div>
+  <h3 class="grp">Set and forget</h3>
+  <div class="grid g2">
+    <div class="card"><h3>Works without Wi-Fi</h3><p>The app talks to the controller over Bluetooth, so it works in a field, a hall, or anywhere the network is not yours. When the controller is on your network the app moves to it for a faster link, and falls back by itself.</p></div>
+    <div class="card"><h3>Or from any browser</h3><p>On a network, the same controls are a web page served by the Pi. Nothing to install.</p></div>
     <div class="card"><h3>Wi-Fi setup from the app</h3><p>Move the controller to a new venue's network, or forget an old one, without a keyboard, a screen, or a cable.</p></div>
+    <div class="card"><h3>A PIN, if you want one</h3><p>Lock the controller so only people who know the PIN can change the lights or its Wi-Fi.</p></div>
+    <div class="card"><h3>Updates from your phone</h3><p>When the app carries newer controller software it offers to install it. Updates are signed, and a bad one rolls itself back.</p></div>
     <div class="card"><h3>Hard to upset</h3><p>Unplug the adapter and plug it back in; it carries on. Pull the power; it returns with the same look when it is back.</p></div>
   </div>
 </div></section>
@@ -123,13 +155,13 @@ footer a { color: var(--dim); text-decoration: underline; }
   <p class="sub">What it runs on today.</p>
   <div class="card"><table>
     <tr><td>Controller</td><td>Raspberry Pi 3 Model B (built-in Bluetooth LE and Wi-Fi)</td></tr>
-    <tr><td>DMX output</td><td>Enttec Open DMX USB, one universe at 30 frames per second</td></tr>
-    <tr><td>Fixtures</td><td>Up to 16 fixed colour lights of mixed types and 4 fog machines. Moving heads and lasers are not supported.</td></tr>
-    <tr><td>Music</td><td>Optional: any USB microphone, or a USB sound card fed from a mixer</td></tr>
-    <tr><td>Control</td><td>iOS app over Bluetooth LE; web page over Wi-Fi or Ethernet</td></tr>
+    <tr><td>DMX output</td><td>Enttec Open DMX USB, one universe at 30 frames per second. More through Art-Net nodes and other DMXPi controllers, up to seven.</td></tr>
+    <tr><td>Fixtures</td><td>Up to 16 lights of mixed types and 4 fog machines. Colour-mixing lights work best; moving heads get simple movement, and lasers are not supported.</td></tr>
+    <tr><td>Music</td><td>Optional: any USB microphone, or a USB sound card fed from a mixer; a MIDI clock, keyboard or knobs over USB</td></tr>
+    <tr><td>Control</td><td>iOS app over Bluetooth LE or the network; web page over Wi-Fi or Ethernet</td></tr>
     <tr><td>Software</td><td>Raspberry Pi OS Lite (64-bit) with the controller preinstalled</td></tr>
     <tr><td>Licence</td><td>Open source (MIT). <a href="https://github.com/mnantel/dmxpi">Source on GitHub</a></td></tr>
-    <tr><td>Status</td><td>Working prototype, tested on one rig. The iOS app is not yet on the App Store; for now it is built from source.</td></tr>
+    <tr><td>Status</td><td>Working, and tested on one rig: four lights, two controllers and an Art-Net node. The iOS app can be built from source today.</td></tr>
   </table></div>
 </div></section>
 
