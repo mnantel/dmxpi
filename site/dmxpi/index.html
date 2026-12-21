@@ -68,6 +68,70 @@ footer a { color: var(--dim); text-decoration: underline; }
   .hero { grid-template-columns: 1.15fr .85fr; padding: 60px 0 90px; }
   .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---- the rig across the top ---- */
+:root { --a:#ff5a3c; --b:#ffd23c; --c:#3cff9a; --d:#3c9bff; }
+.stage { position: relative; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--line); }
+#beams { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; filter: blur(16px) saturate(1.25); }
+.haze { position: absolute; inset: -10% -20%; z-index: -2; pointer-events: none; opacity: .35; transition: opacity 5s;
+  background: radial-gradient(38% 30% at 18% 62%, rgba(255,255,255,.11), transparent 70%), radial-gradient(34% 26% at 72% 48%, rgba(255,255,255,.09), transparent 70%), radial-gradient(50% 30% at 46% 88%, rgba(255,255,255,.10), transparent 70%);
+  animation: drift 38s ease-in-out infinite alternate; }
+.haze.on { opacity: 1; transition: opacity .7s; }
+@keyframes drift { from { transform: translateX(-6%) scale(1); } to { transform: translateX(6%) scale(1.15); } }
+.truss { position: absolute; top: 0; left: 0; right: 0; height: 18px; z-index: -1; display: flex; justify-content: space-around;
+  background: repeating-linear-gradient(60deg, #24242c 0 2px, transparent 2px 13px), repeating-linear-gradient(-60deg, #24242c 0 2px, transparent 2px 13px), #101015; border-bottom: 2px solid #2b2b35; }
+.truss i { width: 30px; height: 30px; margin-top: 8px; border-radius: 50%; border: 4px solid #07070a; background: #222; }
+.stage .hero { padding-top: 84px; }
+h1 em { background: linear-gradient(90deg, var(--a), var(--b), var(--c), var(--d)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo i { background: var(--b); box-shadow: 0 0 18px var(--b); }
+.try { text-align: center; color: var(--dim); font-size: 14px; margin: 14px 0 0; }
+.try b { color: var(--text); }
+
+/* ---- the phone is a working Live screen ---- */
+.phone { box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 90px -20px var(--b); transition: box-shadow .4s; }
+.screen { padding: 22px 14px 16px; }
+.screen button { font: inherit; color: var(--text); border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.s-top .bpm { width: auto; height: auto; box-shadow: none; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 99px; background: var(--raised); }
+.bpm::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 5px; opacity: var(--beat, 1); }
+.pars { margin: 14px 0 12px; }
+.pars i { animation: none; background: #222; }
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.pads button { padding: 13px 0; border-radius: 12px; background: var(--raised); font-size: 13px; font-weight: 700; }
+.pads button:active, .pads button.on { background: var(--accent); color: #2a1a00; }
+.mults { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 9px 0; background: var(--card); border-radius: 10px; padding: 3px; }
+.mults button { padding: 7px 0; border-radius: 8px; background: none; font-size: 12px; font-weight: 600; color: var(--dim); }
+.mults button.on { background: var(--raised); color: var(--text); }
+.tiles { margin-top: 0; }
+.tiles button { text-align: left; background: var(--raised); border-radius: 10px; padding: 8px 9px; font-size: 11px; font-weight: 600; border: 1.5px solid transparent; }
+.tiles button small { display: block; font-weight: 400; color: var(--dim); font-size: 9px; }
+.tiles button.on { border-color: var(--accent); background: #2b2416; }
+
+/* ---- numbers, and the scene ticker ---- */
+.nums { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 14px; padding: 46px 0; text-align: center; }
+.nums b { display: block; font-size: clamp(44px, 9vw, 76px); line-height: 1; letter-spacing: -.03em; background: linear-gradient(120deg, var(--a), var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nums div:nth-child(even) b { background-image: linear-gradient(120deg, var(--b), var(--d)); }
+.nums span { color: var(--dim); font-size: 15px; }
+.ticker { overflow: hidden; padding: 6px 0 40px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.ticker div { display: flex; gap: 10px; width: max-content; animation: tick 70s linear infinite; margin-bottom: 10px; }
+.ticker div + div { animation-direction: reverse; animation-duration: 85s; }
+.ticker span { white-space: nowrap; padding: 8px 16px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 15px; font-weight: 600; }
+.ticker span:nth-child(4n+1) { color: #ff7a5c; } .ticker span:nth-child(4n+2) { color: #ffd23c; } .ticker span:nth-child(4n+3) { color: #5cf0b0; } .ticker span:nth-child(4n) { color: #7ab4ff; }
+@keyframes tick { to { transform: translateX(-50%); } }
+
+/* ---- feature groups, each in its own colour ---- */
+.grp { color: var(--g); display: flex; align-items: center; gap: 9px; }
+.grp::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--g); box-shadow: 0 0 14px 2px var(--g); }
+.k0 { --g:#ffb454; } .k1 { --g:#ff5fa8; } .k2 { --g:#3ce6c8; } .k3 { --g:#b78cff; } .k4 { --g:#7ad64a; } .k5 { --g:#5aa9ff; }
+.card { position: relative; border: 1px solid transparent; transition: transform .25s, border-color .25s, box-shadow .25s; }
+.grid[class*=" k"] .card { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, -40%), color-mix(in srgb, var(--g) 16%, transparent), transparent 70%), var(--card); }
+.grid[class*=" k"] .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--g) 55%, transparent); box-shadow: 0 14px 40px -18px var(--g); }
+.grid[class*=" k"] .card h3 { color: color-mix(in srgb, var(--g) 30%, var(--text)); }
+h2 { display: inline-block; }
+h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--a), var(--b), var(--c), var(--d)); }
+.rv { opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s; }
+.rv.in { opacity: 1; transform: none; }
+@media (min-width: 760px) { .nums { grid-template-columns: repeat(4, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .haze, .ticker div { animation: none; } .ticker div { flex-wrap: wrap; width: auto; justify-content: center; } .ticker div + div { display: none; } .card { transition: none; } }
 </style>
 </head>
 <body>
@@ -76,22 +140,40 @@ footer a { color: var(--dim); text-decoration: underline; }
     <a class="logo" href="./"><i></i>DMXPi</a>
     <nav><a class="wide" href="#how">How it works</a><a class="wide" href="#features">Features</a><a class="wide" href="#specs">Specs</a><a href="https://github.com/mnantel/dmxpi">GitHub</a><a href="/">wtfisthismat</a></nav>
   </header>
+</div>
 
-  <div class="hero">
+<div class="stage" id="stage">
+  <canvas id="beams" aria-hidden="true"></canvas>
+  <div class="haze" id="haze" aria-hidden="true"></div>
+  <div class="truss" id="truss" aria-hidden="true"></div>
+  <div class="wrap"><div class="hero">
     <div>
       <h1>Stage lighting,<br>run from <em>your phone</em>.</h1>
       <p class="lede">DMXPi turns a Raspberry Pi and a USB DMX adapter into a set-and-forget light controller. Plug it in, open the app, and pick a colour or a scene. No lighting desk, no laptop, and no Wi-Fi needed.</p>
       <div class="cta"><a class="btn" href="#how">See how it works</a><a class="pill" href="https://github.com/mnantel/dmxpi" style="text-decoration:none">Open source on GitHub</a></div>
     </div>
-    <div class="phone" aria-hidden="true"><div class="screen">
-      <div class="s-top"><div><b>Stage Left</b><small>● Rainbow</small></div><span></span></div>
-      <div class="pars"><i></i><i></i><i></i><i></i></div>
-      <div class="track"></div>
-      <div class="sw"><i style="background:#ffc86b"></i><i style="background:#fff7d6"></i><i style="background:#ff3b30"></i><i style="background:#ff9f0a"></i><i style="background:#ffe14d"></i><i style="background:#30d158"></i><i style="background:#3ce6c8"></i><i style="background:#0a84ff"></i><i style="background:#b04cff"></i><i style="background:#ff5fa8"></i></div>
-      <div class="tiles"><div class="on">Rainbow<small>rolling across the lights</small></div><div>Warm Glow<small>soft, gently breathing</small></div><div>Ocean<small>deep blue and teal</small></div><div>Pulse<small>thumps on the beat</small></div></div>
-    </div></div>
+    <div>
+      <div class="phone"><div class="screen">
+        <div class="s-top"><div><b id="p-name">Rainbow</b><small id="p-sub">Shuffle &middot; Stage Left</small></div><span class="bpm" id="p-bpm">88 bpm</span></div>
+        <div class="pars" id="p-pars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="pads"><button data-a="black">Blackout</button><button data-a="flash">Flash</button><button data-a="fog">Fog</button><button data-a="next">Next scene</button></div>
+        <div class="mults" id="p-mults"><button data-m="0.5">&frac12;&times;</button><button data-m="1" class="on">1&times;</button><button data-m="2">2&times;</button></div>
+        <div class="tiles" id="p-tiles"></div>
+      </div></div>
+      <p class="try"><b>Go on, press something.</b> The lights above are yours.</p>
+    </div>
+  </div></div>
+</div>
+
+<div class="wrap">
+  <div class="nums">
+    <div><b>50</b><span>scenes built in</span></div>
+    <div><b>240+</b><span>fixtures in the library</span></div>
+    <div><b>12</b><span>buttons of your own</span></div>
+    <div><b>0</b><span>Wi-Fi networks needed</span></div>
   </div>
 </div>
+<div class="ticker" aria-hidden="true"><div id="tk1"></div><div id="tk2"></div></div>
 
 <section id="how"><div class="wrap">
   <h2>Three steps, then forget about it</h2>
@@ -106,41 +188,41 @@ footer a { color: var(--dim); text-decoration: underline; }
 <section id="features"><div class="wrap">
   <h2>What it does</h2>
   <p class="sub">Built for a small rig of lights, and maybe a fog machine, at a party, a gig, or a haunted driveway.</p>
-  <h3 class="grp">Running the night</h3>
-  <div class="grid g2">
+  <h3 class="grp k0">Running the night</h3>
+  <div class="grid g2 k0">
     <div class="card"><h3>A screen made for the show</h3><p>The Live screen holds only what you need while people are watching: Blackout, Flash, Hit, next scene, tap tempo and fog, with brightness and speed under your thumb. What is playing, the tempo and the lights themselves stay in view at the top.</p></div>
     <div class="card"><h3>Buttons of your own</h3><p>Add up to 12 buttons that do what you choose: start a scene or a show, throw a look up for a few seconds, or fire the fog.</p></div>
     <div class="card"><h3>Shuffle that listens</h3><p>Let the controller move from scene to scene by itself. When it can hear the music it changes on four-bar blocks, not in the middle of a phrase, and it skips scenes that need something you have not plugged in.</p></div>
     <div class="card"><h3>Fog on cue</h3><p>Add a DMX fog machine for a burst on demand, a puff every few minutes, or fog when a scene calls for it.</p></div>
   </div>
-  <h3 class="grp">Scenes and colour</h3>
-  <div class="grid g2">
+  <h3 class="grp k1">Scenes and colour</h3>
+  <div class="grid g2 k1">
     <div class="card"><h3>50 scenes built in</h3><p>Soft ambient washes, party chases that hit on the beat, a full set of spooky looks, and scenes you play from a keyboard. More come from a scene library that grows without an app update.</p></div>
     <div class="card"><h3>Six-colour mixing</h3><p>Red, green, blue, lime, amber and UV, for every light at once, one light, or a group. Each scene can be given its own colours, and a look you like can be saved as a scene of your own and kept with your favourites.</p></div>
     <div class="card"><h3>Build your own scenes</h3><p>Stack layers of patterns and colours in the editor. For full control a layer can be a formula: a small sum, worked out for every light, that can use time, the beat, the light's place in the rig and what the microphone hears. A scene can have one or two sliders of its own.</p></div>
     <div class="card"><h3>Share them</h3><p>Any scene you build can be shared as a short piece of text and imported on another controller. A shared scene can do arithmetic and nothing else, so one from a stranger is safe to try.</p></div>
   </div>
-  <h3 class="grp">Following the music</h3>
-  <div class="grid g2">
+  <h3 class="grp k2">Following the music</h3>
+  <div class="grid g2 k2">
     <div class="card"><h3>Hears the beat</h3><p>Plug in a small USB microphone and the controller finds the tempo and keeps counting through the quiet parts of a song. No microphone? Follow a MIDI clock, or tap the tempo in.</p></div>
     <div class="card"><h3>Three sliders for how hard</h3><p>Pulse sets how far the lights dip between beats. Dynamics makes the whole rig rise and fall with the loudness. Kick makes it jump with the bass drum. They work on every scene.</p></div>
     <div class="card"><h3>Half time and double time</h3><p>No ear can say whether a song is felt at 60 or 120. The &frac12;&times; and 2&times; buttons follow the same music at half or double the tempo found.</p></div>
     <div class="card"><h3>Play the lights</h3><p>Connect a MIDI keyboard and play the lights like an instrument. Map its knobs to brightness, speed, the music sliders or a scene's own sliders, and start scenes and shows from notes.</p></div>
   </div>
-  <h3 class="grp">Shows and schedules</h3>
-  <div class="grid g2">
+  <h3 class="grp k3">Shows and schedules</h3>
+  <div class="grid g2 k3">
     <div class="card"><h3>Shows</h3><p>String scenes from any section into a show, each for as long as you like, and let it loop.</p></div>
     <div class="card"><h3>Schedules</h3><p>Start a scene or a show at a set time or at sunset, and turn the lights off again later.</p></div>
   </div>
-  <h3 class="grp">Your rig</h3>
-  <div class="grid g2">
+  <h3 class="grp k4">Your rig</h3>
+  <div class="grid g2 k4">
     <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of more than 240 fixtures from 57 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
     <div class="card"><h3>More than one cable</h3><p>One controller can lead Art-Net nodes and other DMXPi controllers, up to seven, as a single rig. A controller that is being led says so, so nobody wonders why it is ignoring them.</p></div>
     <div class="card"><h3>See what is sent</h3><p>A monitor shows the exact value on every DMX channel, which settles most &ldquo;why is that light doing that&rdquo; questions.</p></div>
     <div class="card"><h3>Safety switches</h3><p>One switch keeps UV off, another rules out fast flashing in every scene, for rooms where either is a bad idea.</p></div>
   </div>
-  <h3 class="grp">Set and forget</h3>
-  <div class="grid g2">
+  <h3 class="grp k5">Set and forget</h3>
+  <div class="grid g2 k5">
     <div class="card"><h3>Works without Wi-Fi</h3><p>The app talks to the controller over Bluetooth, so it works in a field, a hall, or anywhere the network is not yours. When the controller is on your network the app moves to it for a faster link, and falls back by itself.</p></div>
     <div class="card"><h3>Or from any browser</h3><p>On a network, the same controls are a web page served by the Pi. Nothing to install.</p></div>
     <div class="card"><h3>Wi-Fi setup from the app</h3><p>Move the controller to a new venue's network, or forget an old one, without a keyboard, a screen, or a cable.</p></div>
@@ -169,5 +251,104 @@ footer a { color: var(--dim); text-decoration: underline; }
   DMXPi is one of the projects at <a href="/">wtfisthismat.com</a>. <a href="privacy.html">Privacy</a><br>
   Raspberry Pi, Enttec and Eliminator are trademarks of their respective owners; DMXPi is not affiliated with or endorsed by them.
 </div></footer>
+<script>
+(function () {
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (q) { return document.querySelector(q); };
+  function hsv(h, s, v) { var i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+    return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][((i % 6) + 6) % 6]; }
+  function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+  function rnd(i, k) { var x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+  var NEON = [[1, .15, .7], [0, .9, 1], [.6, 1, .1], [1, .9, .1]], FIRE = [[1, .1, .05], [1, .55, 0], [1, .1, .6], [.2, .4, 1]];
+  // Small versions of six of the built-in scenes: time t, beat b, light i of n -> [colour, level]
+  var SCENES = [
+    ['Rainbow', 'rolling across the lights', function (t, b, i, n) { return [hsv((t * .09 + i / n) % 1, 1, 1), 1]; }],
+    ['Aurora', 'green, teal and violet curtains', function (t, b, i) { var k = .5 + .5 * Math.sin(t * .5 + i * .9), j = .5 + .5 * Math.sin(t * .31 - i * 1.7);
+      return [mix([.1, 1, .45], [.55, .2, 1], k), .35 + .65 * j]; }],
+    ['Neon Pulse', 'thumping on the beat', function (t, b, i) { var s = Math.floor(b), f = b - s; return [NEON[(i + s) % 4], .3 + .7 * Math.exp(-f * 2.4)]; }],
+    ['Wildfire', 'two halves trading blows', function (t, b, i, n) { var s = Math.floor(b), f = b - s, bar = Math.floor(b / 4), mine = (i < n / 2) === (s % 2 === 0);
+      return [FIRE[bar % 4], mine ? .3 + .7 * Math.exp(-f * 2.2) : .12]; }],
+    ['Beat Runner', 'one light a beat', function (t, b, i, n) { var s = Math.floor(b), f = b - s; return (s % n === i) ? [[.6, 1, .1], .5 + .5 * Math.exp(-f * 1.6)] : [[.05, .15, 1], .45]; }],
+    ["Witch's Brew", 'toxic green and purple, bubbling', function (t, b, i) { var k = rnd(i, Math.floor(t * 1.3 + i * .37)), w = .5 + .5 * Math.sin(t * 1.1 + i * 2.1);
+      return [k > .6 ? [.6, .1, 1] : [.25, 1, .1], .35 + .65 * w]; }]
+  ];
+  var BPM = 88, mult = 1, scene = 0, shuffle = true, black = false, flash = 0, haze = 0, beat0 = 0, lastBar = 0;
+  var stage = $('#stage'), cv = $('#beams'), ctx = cv.getContext('2d'), truss = $('#truss'), pars = $('#p-pars').children, tiles = $('#p-tiles');
+  var N = 0, lamps = [], cur = [], seen = true, t0 = performance.now(), lastVars = 0;
+
+  function size() {
+    var w = stage.clientWidth, h = stage.clientHeight, n = w < 620 ? 5 : w < 1000 ? 7 : 9;
+    cv.width = Math.round(w / 3); cv.height = Math.round(h / 3);
+    if (n !== N) { N = n; truss.innerHTML = ''; lamps = []; cur = [];
+      for (var i = 0; i < n; i++) { lamps.push(truss.appendChild(document.createElement('i'))); cur.push([0, 0, 0, 0]); } }
+  }
+  function css(c, l) { return 'rgb(' + Math.round(c[0] * 255 * l) + ',' + Math.round(c[1] * 255 * l) + ',' + Math.round(c[2] * 255 * l) + ')'; }
+  function frame(now) {
+    var t = (now - t0) / 1000, b = (t - beat0) * BPM * mult / 60, ago = (b - Math.floor(b)) * 60 / (BPM * mult);
+    if (shuffle && !still && Math.floor(b / mult / 16) !== lastBar) { lastBar = Math.floor(b / mult / 16); pick((scene + 1) % SCENES.length, true); }
+    var pulse = 1 - .3 * (1 - Math.exp(-ago / .18)), f = SCENES[scene][2], w = cv.width, h = cv.height, k = still ? 1 : .22;
+    haze = Math.max(0, haze - .0022);
+    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h); ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < N; i++) {
+      var o = f(t, b, i, N), c = o[0], l = o[1] * pulse;
+      if (black) l = 0;
+      if (now < flash) { c = [1, 1, 1]; l = 1; }
+      var u = cur[i]; u[0] += (c[0] - u[0]) * k; u[1] += (c[1] - u[1]) * k; u[2] += (c[2] - u[2]) * k; u[3] += (l - u[3]) * k;
+      var x = (i + .5) / N * w, y = 8, ang = (i - (N - 1) / 2) * .11 + (still ? 0 : Math.sin(t * .33 + i * 1.3) * .13), L = h * 1.2, half = .1;
+      var a = u[3] * (.5 + .4 * haze), rgb = Math.round(u[0] * 255) + ',' + Math.round(u[1] * 255) + ',' + Math.round(u[2] * 255);
+      var g = ctx.createLinearGradient(x, y, x + Math.sin(ang) * L, y + Math.cos(ang) * L);
+      g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(.55, 'rgba(' + rgb + ',' + a * .32 + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y);
+      ctx.lineTo(x + Math.sin(ang + half) * L, y + Math.cos(ang + half) * L); ctx.lineTo(x + Math.sin(ang - half) * L, y + Math.cos(ang - half) * L); ctx.fill();
+      var lit = css(u, u[3]);
+      lamps[i].style.background = 'radial-gradient(circle at 40% 35%, #fff ' + Math.round(u[3] * 14) + '%, ' + lit + ' 65%)';
+      lamps[i].style.boxShadow = '0 0 ' + Math.round(26 * u[3]) + 'px ' + lit;
+    }
+    for (var j = 0; j < 4; j++) { var q = cur[Math.round(j * (N - 1) / 3)], col = css(q, q[3]);
+      pars[j].style.background = 'radial-gradient(circle at 35% 30%, #fff ' + Math.round(q[3] * 10) + '%, ' + col + ' 62%)'; pars[j].style.boxShadow = '0 0 18px ' + col; }
+    if (now - lastVars > 110) { lastVars = now; var r = document.documentElement.style;
+      ['--a', '--b', '--c', '--d'].forEach(function (v, j) { var q = cur[Math.round(j * (N - 1) / 3)], m = Math.max(q[0], q[1], q[2], .01); r.setProperty(v, css([q[0] / m, q[1] / m, q[2] / m], .55 + .45 * q[3])); });
+      r.setProperty('--beat', (.35 + .65 * Math.exp(-ago / .18)).toFixed(2)); }
+    if (!still && seen) requestAnimationFrame(frame);
+  }
+  function kick() { if (still) frame(performance.now()); }
+  function pick(i, auto) {
+    scene = i; if (!auto) { shuffle = false; $('#p-sub').textContent = 'Stage Left'; }
+    $('#p-name').textContent = SCENES[i][0];
+    [].forEach.call(tiles.children, function (el, j) { el.classList.toggle('on', j === i); });
+    kick();
+  }
+  SCENES.forEach(function (s, i) { var el = document.createElement('button'); el.textContent = s[0];
+    el.appendChild(document.createElement('small')).textContent = s[1]; el.onclick = function () { pick(i); }; tiles.appendChild(el); });
+  document.querySelectorAll('.pads button').forEach(function (el) { el.onclick = function () {
+    var a = el.dataset.a;
+    if (a === 'black') { black = !black; el.classList.toggle('on', black); }
+    if (a === 'flash') flash = performance.now() + 220;
+    if (a === 'fog') { haze = 1; $('#haze').classList.add('on'); setTimeout(function () { $('#haze').classList.remove('on'); }, 3500); }
+    if (a === 'next') pick((scene + 1) % SCENES.length);
+    kick(); if (still && a === 'flash') setTimeout(kick, 260);
+  }; });
+  document.querySelectorAll('#p-mults button').forEach(function (el) { el.onclick = function () {
+    var t = (performance.now() - t0) / 1000, b = (t - beat0) * BPM * mult / 60, m = +el.dataset.m;
+    beat0 = t - b * 60 / (BPM * m); mult = m;       // keep the place in the bar
+    $('#p-bpm').textContent = Math.round(BPM * m) + ' bpm';
+    document.querySelectorAll('#p-mults button').forEach(function (o) { o.classList.toggle('on', o === el); });
+  }; });
+
+  var NAMES = ['Warm Glow', 'Color Fade', 'Ocean', 'Sunset', 'Aurora', 'Rainbow', 'Disco', 'Pulse', 'Chase', 'Embers', 'Candle Vigil', 'UV Haze', 'Graveyard Fog', 'Ghost Drift', 'Dead Air', "Witch's Brew", 'Heartbeat', 'Lightning Storm', 'Pumpkin Chase', 'Blood Drip', 'Possessed', 'Thunderclap', 'Colour Organ', 'Level Meter', 'Bass Hit', 'Beat Wheel', 'Shimmer', 'Heat Map', 'Sunburst', 'Neon Pulse', 'Ice and Fire', 'Beat Runner', 'Canopy', 'Offbeat', 'Ripple', 'Scatter', 'Riot', 'Switchback', 'Pinball', 'Build-up', 'Wildfire', 'Limelight'];
+  [['#tk1', 0], ['#tk2', 1]].forEach(function (p) { var el = $(p[0]), half = NAMES.filter(function (x, i) { return i % 2 === p[1]; });
+    half.concat(still ? [] : half).forEach(function (x) { el.appendChild(document.createElement('span')).textContent = x; }); });
+
+  document.querySelectorAll('.card').forEach(function (el) { el.addEventListener('pointermove', function (e) { var r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (e.clientX - r.left) + 'px'); el.style.setProperty('--my', (e.clientY - r.top) + 'px'); }); });
+  if (!still && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('.card, .nums div').forEach(function (el) { el.classList.add('rv'); io.observe(el); });
+    new IntersectionObserver(function (es) { var was = seen; seen = es[0].isIntersecting; if (seen && !was) requestAnimationFrame(frame); }).observe(stage);
+  }
+  addEventListener('resize', function () { size(); kick(); });
+  size(); pick(0, true); requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>

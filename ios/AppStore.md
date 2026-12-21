@@ -3,7 +3,7 @@
 Text to paste into App Store Connect. Limits are Apple's: name 30 characters, subtitle 30,
 promotional text 170, keywords 100.
 
-App version 1.5.0, build 2 (set in the Xcode project). The controller bundle inside it is 1.5.0.
+App version 1.5.0, build 3 (set in the Xcode project). The controller bundle inside it is 1.5.0.
 
 ## Name
 
@@ -59,13 +59,40 @@ Primary: Utilities. Secondary: Music.
 
 ## What's new (version 1.5.0)
 
-    • Shows, schedules and triggers
-    • Follow a MIDI clock, play the lights from a keyboard, map knobs
-    • Groups, per-scene colours, favourites, snapshots, and live Blackout, Flash and Hit buttons
+Everything since 1.0.
+
+    A big update: DMXPi goes from a remote for colours and scenes to something you can run a night with.
+
+    LIVE
+    • A new Live screen with only what you need mid-show: Blackout, Flash, Hit, next scene, tap tempo and fog, with the scene, the tempo and the lights always in view
+    • Add up to 12 buttons of your own for scenes, shows, quick looks and fog
+    • Favourites, one tap away
+
+    SCENES
+    • 50 built-in scenes, up from 27, with many new ones that hit on the beat or react to the sound
+    • Build scenes from layers of patterns, or write a formula for full control, and give a scene sliders of its own
+    • Share a scene as text and import one from someone else
+    • Groups of lights, and each scene with its own colours
+
+    MUSIC
+    • Steadier tempo tracking that keeps counting through quiet passages
+    • Pulse, Dynamics and Kick sliders set how hard the lights follow the beat, the loudness and the bass drum
+    • ½× and 2× to follow at half or double time
+    • Shuffle changes scene on four-bar blocks, in time with the music
+    • Follow a MIDI clock, play the lights from a MIDI keyboard, and map its knobs
+
+    SHOWS
+    • String scenes into shows
+    • Start things on a schedule or at sunset, or from a MIDI note
+
+    YOUR RIG
     • Lead Art-Net nodes and other DMXPi controllers as one rig
-    • Safety switches for UV and fast flashing
-    • A new layout, and a monitor showing exactly what is sent to the lights
-    • Uses your Wi-Fi when the controller is on it, for a faster link, and Bluetooth when it is not
+    • Simple movement for moving heads, and on/off devices
+    • Safety switches that keep UV off and rule out fast flashing
+    • A monitor showing exactly what is sent to the lights
+
+    CONNECTION
+    • Uses your network when the controller is on it, for a faster link, and Bluetooth when it is not, switching by itself
 
 ## Keywords
 
