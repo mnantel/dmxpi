@@ -50,6 +50,17 @@ h1 .q { display: inline-block; background-image: repeating-linear-gradient(0deg,
 .cue { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); padding: 9px 16px; border: 2px solid var(--acid); background: rgba(0,0,0,.8); color: var(--acid); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; white-space: nowrap; box-shadow: 4px 4px 0 #000; }
 #scroll { position: absolute; left: 0; bottom: 6px; width: 100%; height: 72px; image-rendering: pixelated; }
 
+/* ---- the consequences ---- */
+#burn { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; }
+#rip { position: fixed; z-index: 31; left: max(24px, 8vw); top: 50%; transform: translateY(-50%); max-width: 30em; }
+#rip h2 { margin: 10px 0 12px; font: 900 clamp(28px, 5vw, 56px)/1 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.04em; }
+#rip .fine { color: var(--dim); font-size: 12px; margin-top: 18px; }
+.quake > .wrap, .quake .cue, .quake .hud, .quake #scroll { animation: quake .13s linear infinite; }
+@keyframes quake { 25% { transform: translate(2px, -1px); } 50% { transform: translate(-2px, 1px); } 75% { transform: translate(1px, 2px); } }
+.quake .cue { animation-name: none; }
+.hud div[hidden] { display: none; }
+.ash .hero > :not(#gl), .ash section, .ash footer { visibility: hidden; }
+
 /* ---- the paperwork ---- */
 #gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: start center; overflow: auto; padding: 4vh 14px; background: rgba(4,3,8,.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
 .form { width: min(700px, 100%); background: #0d0b12; border: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--hot); }
@@ -104,6 +115,7 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
   h1 { font-size: clamp(40px, 12.4vw, 96px); }
   .mid { justify-content: flex-end; padding-bottom: 128px; }
   .shade { background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px), linear-gradient(0deg, rgba(8,6,12,.92) 30%, rgba(8,6,12,.2) 62%, transparent 75%); }
+  #rip { left: 24px; right: 24px; top: auto; bottom: 7vh; transform: none; }
   .hud { display: none; } .cue { bottom: 80px; font-size: 10px; } #scroll { height: 60px; } .bar span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
@@ -126,7 +138,7 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
   </div>
   <dl class="hud" aria-hidden="true">
     <div>FPS <b id="h-fps">--</b></div><div>SEED <b id="h-seed"></b></div><div>PX <b id="h-px">0,0</b></div>
-    <div class="tap" id="h-palrow" title="Click to change">PAL <b id="h-pal">UV</b></div><div>POKES <b id="h-poke">0</b></div><div>SLEEP <b>0H</b></div>
+    <div class="tap" id="h-palrow" title="Click to change">PAL <b id="h-pal">UV</b></div><div>POKES <b id="h-poke">0</b></div><div id="h-burnrow" hidden>BURNT DOWN <b id="h-burn"></b></div><div>SLEEP <b>0H</b></div>
   </dl>
   <a class="cue" href="#prods">The actual things are down there &#9660;</a>
   <canvas id="scroll" aria-hidden="true"></canvas>
@@ -195,13 +207,13 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
     ['ACID', [[6,9,6],[16,46,14],[56,112,0],[160,208,0],[236,255,150]], [.9,0,.5]],
     ['EMBER', [[10,6,6],[70,10,6],[160,30,0],[240,110,0],[255,226,130]], [.2,.9,.8]],
     ['ICE', [[5,8,13],[8,30,72],[14,84,150],[40,170,220],[220,248,255]], [1,.7,0]]
-  ], pal = 0, pokes = 0, shot = 0;
+  ], pal = 0, pokes = 0, shot = 0, fury = 0, fire = null, burnt = 0;
   function setPal(i) { pal = (i + PALS.length) % PALS.length; $('#h-pal').textContent = shot > 0 ? 'BLOODSHOT' : PALS[pal][0]; draw(); }
 
   // ---- the eye: one fragment shader, rendered small and scaled up ----
   var FS = [
     'precision highp float;',
-    'uniform vec2 R, L, O; uniform float T, K, B, Z; uniform vec3 P[5]; uniform vec3 A;',
+    'uniform vec2 R, L, O; uniform float T, K, B, Z, F; uniform vec3 P[5]; uniform vec3 A;',
     'float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}',
     'float blobs(vec3 p){float d=9.;for(int i=0;i<5;i++){float f=float(i);',
     ' vec3 c=vec3(sin(T*.45+f*1.257)*2.15,sin(T*.6+f*2.1)*.85,cos(T*.45+f*1.257)*2.15);',
@@ -215,7 +227,7 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
     ' vec2 uv=(gl_FragCoord.xy-.5*R)/R.y; vec3 ro=vec3(-O.x,-O.y,Z), rd=normalize(vec3(uv,-1.6));',
     ' float t=0.,d=0.; bool hit=false;',
     ' for(int i=0;i<60;i++){d=map(ro+rd*t); if(d<.003){hit=true;break;} t+=d; if(t>30.)break;}',
-    ' float v=.07+.34*pow(max(0.,1.-length(uv-O*1.6/Z)*1.05),2.); vec3 over=vec3(-1.);',
+    ' float v=.07+(.34+.5*F)*pow(max(0.,1.-length(uv-O*1.6/Z)*1.05),2.); vec3 over=vec3(-1.);',
     ' if(hit){ vec3 p=ro+rd*t, n=nrm(p), l=normalize(vec3(-.5,.8,.6));',
     '  float dif=max(dot(n,l),0.), rim=pow(1.-max(dot(n,-rd),0.),2.5);',
     '  if(length(p)<1.02){',
@@ -224,7 +236,8 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
     '   v-=(.12+K*.3)*smoothstep(.35,-.5,a)*(.5+.5*sin(atan(n.y,n.x)*9.+sin(n.z*7.+n.y*5.)*2.5));',
     '   if(a>.80){ float ang=atan(dot(n,cross(g,vec3(0.,1.,0.))),dot(n,cross(g,vec3(1.,0.,0.))));',
     '    over=mix(A,vec3(1.,.1,.2),K)*(.55+.45*sin(ang*26.+(a-.8)*45.))*(.65+.45*dif);',
-    '    if(a<.816) over=vec3(.03); if(a>.955-.022*K) over=vec3(.02);',
+    '    over=mix(over,vec3(1.,.82,.5)*(.72+.28*sin(ang*26.-T*7.)),F);',
+    '    if(a<.816) over=vec3(.03); if(a>.955-.022*K+.034*F) over=vec3(.02);',
     '    if(dot(n,normalize(g+vec3(-.25,.3,.2)))>.9925) over=vec3(1.); }',
     '   if(abs(n.y)>1.-B*1.02){ over=vec3(-1.); v=.15+.22*dif; }',
     '  } else if(flr(p)<.02){',
@@ -248,7 +261,7 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
       gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0);
-      ['R', 'L', 'O', 'T', 'K', 'B', 'Z', 'P', 'A'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n === 'P' ? 'P[0]' : n); });
+      ['R', 'L', 'O', 'T', 'K', 'B', 'Z', 'F', 'P', 'A'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n === 'P' ? 'P[0]' : n); });
     } catch (e) { console.warn('the eye could not open:', e.message); gl = null; }
   }
   function size() {
@@ -269,10 +282,10 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
     lx += (tx - lx) * (still ? 1 : .1); ly += (ty - ly) * (still ? 1 : .1);
     if (t > nextBlink) { blink = t; nextBlink = t + 2.5 + Math.random() * 6; }
     var b = still ? 0 : Math.max(0, 1 - Math.abs((t - blink) / .11 - 1)), P = PALS[pal], flat = [];
-    shot = Math.max(0, shot - .0018); if (shot === 0 && $('#h-pal').textContent === 'BLOODSHOT') $('#h-pal').textContent = P[0];
+    if (!fire) shot = Math.max(0, shot - .0018); if (shot === 0 && $('#h-pal').textContent === 'BLOODSHOT') $('#h-pal').textContent = P[0];
     P[1].forEach(function (c) { flat.push(c[0] / 255 * (1 + (shot > 0 ? .0 : 0)), c[1] / 255 * (1 - .6 * shot), c[2] / 255 * (1 - .6 * shot)); });
     gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.L, lx, ly); gl.uniform2f(U.O, ox, oy);
-    gl.uniform1f(U.T, t); gl.uniform1f(U.K, shot); gl.uniform1f(U.B, b); gl.uniform1f(U.Z, cz);
+    gl.uniform1f(U.T, t); gl.uniform1f(U.K, shot); gl.uniform1f(U.B, b); gl.uniform1f(U.Z, cz); gl.uniform1f(U.F, fury);
     gl.uniform3fv(U.P, new Float32Array(flat)); gl.uniform3f(U.A, P[2][0], P[2][1], P[2][2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -280,13 +293,55 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
     tx = dx / d * k; ty = -dy / d * k; $('#h-px').textContent = Math.round(x) + ',' + Math.round(y); if (still) draw(); }
   addEventListener('pointermove', function (e) { seen = performance.now(); look(e.clientX, e.clientY); });
   addEventListener('pointerdown', function (e) { seen = performance.now(); look(e.clientX, e.clientY); });
-  var OW = ['ow.', 'that is an eye.', 'please.', 'the management has been notified.', 'now look what you did.', 'it remembers this.', 'still an eye.', 'you ticked a box about this.'];
-  poke.onclick = function () { pokes++; $('#h-poke').textContent = pokes; blink = (performance.now() - T0) / 1000; nextBlink = blink + 3;
-    ouch.textContent = OW[Math.min(pokes - 1, 4) === 4 && pokes > 5 ? 5 + (pokes % 3) : Math.min(pokes - 1, 4)]; ouch.classList.add('on');
-    clearTimeout(poke.t); poke.t = setTimeout(function () { ouch.classList.remove('on'); }, 2200);
+  // ---- poke it ten times and it burns the place down ----
+  try { burnt = +sessionStorage.getItem('wtf.burnt') || 0; } catch (e) {}
+  if (burnt) { $('#h-burnrow').hidden = false; $('#h-burn').textContent = burnt; }
+  var OW = ['ow.', 'that is an eye.', 'please.', 'the management has been notified.', 'now look what you did.', 'it remembers this.', 'stop.', 'you ticked a box about this.', 'last warning.'];
+  if (burnt) OW[0] = 'we only just rebuilt.';
+  poke.onclick = function () {
+    if (fire) return;
+    pokes++; $('#h-poke').textContent = pokes; blink = (performance.now() - T0) / 1000; nextBlink = blink + 3; clearTimeout(poke.t);
+    if (pokes >= 10) return ignite();
+    ouch.textContent = OW[pokes - 1]; ouch.classList.add('on'); poke.t = setTimeout(function () { ouch.classList.remove('on'); }, 2200);
     if (pokes >= 5) { shot = 1; $('#h-pal').textContent = 'BLOODSHOT'; } if (still) draw(); };
-  $('#h-palrow').onclick = function () { setPal(pal + 1); };
-  addEventListener('keydown', function (e) { if (e.key === 'p' && !e.metaKey && !e.ctrlKey && $('#gate') === null) setPal(pal + 1); });
+  function ignite() {
+    fire = { t0: performance.now(), em: [] }; shot = 1; blink = -9; nextBlink = 1e9;
+    $('#h-pal').textContent = 'FURIOUS'; ouch.textContent = 'ENOUGH.'; ouch.classList.add('on');
+    scrollTo(0, 0); document.documentElement.style.overflow = 'hidden'; hero.classList.add('quake');
+    fire.cv = document.body.appendChild(document.createElement('canvas')); fire.cv.id = 'burn'; fire.c = fire.cv.getContext('2d');
+    try { sessionStorage.setItem('wtf.burnt', burnt + 1); } catch (e) {}
+    if (still) { fire.t0 -= 99999; burn(performance.now()); draw(); }
+  }
+  function burn(now) {
+    var f = fire, t = (now - f.t0) / 1000, c = f.c, w = f.cv.width = innerWidth, h = f.cv.height = innerHeight, far = Math.hypot(w, h), hole = rad * 1.3;
+    if (!f.done) fury = Math.min(1, t / 1.4);
+    if (t < 1.4) return;                                                     // winding up
+    var k = Math.min(1, (t - 1.4) / 4), e = k * k * (3 - 2 * k), a0 = Math.PI * .93, a = a0 - e * Math.PI * 2;
+    c.fillStyle = '#050307'; c.beginPath();                                    // everything the beam has crossed is gone
+    if (k >= 1) { c.rect(0, 0, w, h); c.arc(cx, cy, hole, 0, 7); c.fill('evenodd'); }
+    else { c.arc(cx, cy, far, a0, a, true); c.arc(cx, cy, hole, a, a0, false); c.closePath(); c.fill(); }
+    c.strokeStyle = 'rgba(255,90,0,.55)'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, hole, a0, k >= 1 ? a0 - 7 : a, true); c.stroke();
+    c.globalCompositeOperation = 'lighter';
+    if (k < 1) {
+      var dx = Math.cos(a), dy = Math.sin(a); tx = dx; ty = -dy; c.lineCap = 'round';
+      [[120, 'rgba(255,40,0,.22)'], [58, 'rgba(255,120,20,.5)'], [24, 'rgba(255,220,140,.9)'], [9, '#fff']].forEach(function (b) {
+        c.strokeStyle = b[1]; c.lineWidth = b[0] * (1 + .08 * Math.sin(t * 9)); c.beginPath(); c.moveTo(cx + dx * rad * .45, cy + dy * rad * .45); c.lineTo(cx + dx * far, cy + dy * far); c.stroke(); });
+      for (var i = 0; i < 7; i++) { var r = rad + Math.random() * far * .7; f.em.push([cx + dx * r, cy + dy * r, Math.random() * 2 - 1, -1 - Math.random() * 2.5, 1]); }
+    }
+    f.em = f.em.filter(function (p) { p[0] += p[2]; p[1] += p[3]; p[4] -= .012; if (p[4] <= 0) return false;
+      c.fillStyle = 'rgba(255,' + Math.round(80 + 130 * p[4]) + ',20,' + p[4].toFixed(2) + ')'; c.fillRect(Math.round(p[0] / 4) * 4, Math.round(p[1] / 4) * 4, 4, 4); return true; });
+    c.globalCompositeOperation = 'source-over';
+    if (k >= 1 && !f.done) { f.done = true; fury = .3; document.body.classList.add('ash'); hero.classList.remove('quake'); ouch.classList.remove('on'); epitaph(); }
+  }
+  function epitaph() {
+    var d = document.body.appendChild(document.createElement('div')); d.id = 'rip'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-labelledby', 'rip-t');
+    d.innerHTML = '<div class="lab">Fatal // poke budget exceeded</div><h2 id="rip-t">You burnt the website down.</h2>' +
+      '<p>Technically the eye did. But box 04 was very clear. Nothing is left except the eye, and the eye is not sorry.</p>' +
+      '<button class="btn">&#8635; Reload to rebuild</button><p class="fine">Damage: 1 website. Websites lost this visit: ' + (burnt + 1) + '.</p>';
+    d.querySelector('button').onclick = function () { location.reload(); }; d.querySelector('button').focus();
+  }
+  $('#h-palrow').onclick = function () { if (!fire) setPal(pal + 1); };
+  addEventListener('keydown', function (e) { if (e.key === 'p' && !e.metaKey && !e.ctrlKey && $('#gate') === null && !fire) setPal(pal + 1); });
 
   // ---- the scroller: drawn tiny, then thresholded so the letters are made of real pixels ----
   var sc = $('#scroll'), sx = sc.getContext('2d', { willReadFrequently: true }), SK = 4, pos = 0;
@@ -316,6 +371,7 @@ footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: 
   function frame(now) {
     var t = (now - T0) / 1000;
     if (now - seen > 2600 && Math.floor(t / 1.7) !== frame.w) { frame.w = Math.floor(t / 1.7); tx = Math.random() * 1.6 - .8; ty = Math.random() * 1.2 - .6; }
+    if (fire) burn(now);
     draw(now); scroll(t); if (Math.floor(t * 22) !== frame.k) { frame.k = Math.floor(t * 22); type(); }
     frames++; if (now - fpsAt > 1000) { $('#h-fps').textContent = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
     if (vis) requestAnimationFrame(frame);
