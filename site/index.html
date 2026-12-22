@@ -4,192 +4,363 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wtf is this, Mat?</title>
-<meta name="description" content="A small museum of things Mat made instead of sleeping.">
-<meta name="theme-color" content="#efe9da">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23efe9da'/%3E%3Cellipse cx='32' cy='32' rx='24' ry='15' fill='%23fff' stroke='%23161412' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23161412'/%3E%3C/svg%3E">
+<meta name="description" content="Things Mat made instead of sleeping. One of them works.">
+<meta name="theme-color" content="#08060c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308060c'/%3E%3Cellipse cx='32' cy='32' rx='24' ry='15' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23c8f000'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%2308060c'/%3E%3C/svg%3E">
 <style>
-:root { --paper:#efe9da; --ink:#161412; --faint:#6f685c; --rule:#c9c0ab; --acid:#c8f000; --pink:#e6007e; }
+:root { --bg:#08060c; --ink:#f1ede3; --dim:#9a93a8; --line:#3a3348; --acid:#c8f000; --hot:#e6007e; --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace; }
 * { box-sizing: border-box; }
-html { background: var(--paper); }
-body { margin: 0; color: var(--ink); overflow-x: hidden;
-  font: 19px/1.6 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  background: radial-gradient(ellipse at 50% 0, #f8f4ea, var(--paper) 70%); }
+html { background: var(--bg); scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); font: 15px/1.65 var(--mono); overflow-x: hidden; }
 a { color: inherit; }
-.wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
-.caps { font: 600 12px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.lab { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--acid); }
 
-header { border-bottom: 1px solid var(--rule); padding: 16px 0; }
-header .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-
-/* the eye */
-.eye { display: block; width: min(300px, 62vw); margin: 54px auto 6px; overflow: visible; }
-.lid { transform-origin: 50% 50%; animation: blink 7s infinite; }
-@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.06); } }
-.eye-note { text-align: center; margin: 0 0 26px; }
-
-h1 { text-align: center; font-weight: 400; font-size: clamp(46px, 11vw, 104px); line-height: 1; letter-spacing: -.02em; margin: 0 0 30px; }
-h1 i { font-style: italic; }
-h1 .hook { display: inline-block; transform-origin: 50% 8%; animation: swing 4.2s ease-in-out infinite; color: var(--pink); }
+/* ---- the lobby ---- */
+.hero { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; image-rendering: pixelated; background: radial-gradient(60% 50% at 70% 45%, #3a0a52, var(--bg) 75%); }
+.shade { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(8,6,12,.86), rgba(8,6,12,.25) 55%, transparent 75%); }
+#poke { position: absolute; z-index: 1; border-radius: 50%; background: none; border: 0; cursor: crosshair; padding: 0; transform: translate(-50%, -50%); -webkit-tap-highlight-color: transparent; }
+#ouch { position: absolute; z-index: 1; transform: translate(-50%, 0); background: var(--ink); color: #000; padding: 3px 10px; font-size: 12px; white-space: nowrap; box-shadow: 4px 4px 0 var(--hot); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#ouch.on { opacity: 1; }
+.hero > .wrap { width: 100%; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; font-size: 12px; color: var(--dim); }
+.bar b { color: var(--ink); font-size: 15px; display: flex; align-items: center; gap: 10px; }
+.bar b i { display: grid; place-items: center; width: 28px; height: 28px; background: var(--hot); color: #fff; font-style: normal; box-shadow: 3px 3px 0 var(--acid); }
+.bar span::before { content: "● "; color: var(--acid); }
+.mid { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 150px; }
+h1 { margin: 10px 0 0; font: 900 clamp(44px, 9.4vw, 132px)/.92 "Arial Black", "Helvetica Neue", Impact, sans-serif; letter-spacing: -.055em; white-space: nowrap;
+  filter: drop-shadow(5px 5px 0 #000); }
+h1 span { background: repeating-linear-gradient(0deg, var(--ink) 0 3px, #bdb7aa 3px 4px); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h1 .w { background-image: repeating-linear-gradient(0deg, var(--hot) 0 3px, #9c0058 3px 4px); }
+h1 .q { display: inline-block; background-image: repeating-linear-gradient(0deg, var(--acid) 0 3px, #8fae00 3px 4px); transform-origin: 50% 10%; animation: swing 4.2s ease-in-out infinite; }
 @keyframes swing { 0%, 100% { transform: rotate(13deg); } 50% { transform: rotate(-13deg); } }
-.intro { max-width: 31em; margin: 0 auto 64px; text-align: center; font-size: 21px; }
-sup { font: 600 11px/1 "Helvetica Neue", Arial, sans-serif; color: var(--pink); }
+.typed { min-height: 1.7em; margin: 22px 0 6px; color: var(--acid); }
+.typed i { display: inline-block; width: 9px; height: 17px; background: var(--acid); vertical-align: -3px; margin-left: 3px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.lede { margin: 0 0 26px; max-width: 34em; font-size: 16px; } .lede b { color: var(--acid); font-weight: 600; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 12px 18px; font: 700 12px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; text-decoration: none; background: var(--hot); color: #fff; border: 2px solid var(--hot); box-shadow: 4px 4px 0 var(--acid); transition: transform .12s, box-shadow .12s; cursor: pointer; }
+.btn:hover, .btn:focus-visible { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--acid); outline: none; }
+.btn.ghost { background: #000; border-color: var(--ink); box-shadow: 4px 4px 0 var(--hot); }
+.btn.ghost:hover, .btn.ghost:focus-visible { box-shadow: 6px 6px 0 var(--hot); }
+.hud { position: absolute; right: 24px; bottom: 150px; margin: 0; text-align: right; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.hud div { cursor: default; } .hud b { color: var(--acid); font-weight: 600; } .hud .tap { cursor: pointer; }
+.cue { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); padding: 9px 16px; border: 2px solid var(--acid); background: rgba(0,0,0,.8); color: var(--acid); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; white-space: nowrap; box-shadow: 4px 4px 0 #000; }
+#scroll { position: absolute; left: 0; bottom: 6px; width: 100%; height: 72px; image-rendering: pixelated; }
 
-/* exhibits */
-.case { position: relative; display: block; text-decoration: none; background: #fbf9f2; border: 1px solid var(--ink); padding: 26px 26px 22px; margin: 0 0 34px;
-  box-shadow: 7px 7px 0 var(--ink); transition: transform .18s, box-shadow .18s; }
-a.case:hover, a.case:focus-visible { transform: translate(-3px, -3px) rotate(-.4deg); box-shadow: 12px 12px 0 var(--acid), 12px 12px 0 1px var(--ink); outline: none; }
-.case header { all: unset; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 18px; }
-.case h2 { font-weight: 400; font-size: 40px; line-height: 1; margin: 0; }
-.fig { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-.orbs { display: grid; grid-template-columns: repeat(4, 34px); gap: 12px; padding: 16px; background: var(--ink); flex: none; }
-.orbs i { width: 34px; height: 34px; border-radius: 50%; animation: hue 12s linear infinite; background: radial-gradient(circle at 35% 30%, #fff 8%, hsl(28 100% 56%) 62%); box-shadow: 0 0 16px hsl(28 100% 56%); }
-.orbs i:nth-child(2) { animation-delay: -3s; } .orbs i:nth-child(3) { animation-delay: -6s; } .orbs i:nth-child(4) { animation-delay: -9s; }
+/* ---- the paperwork ---- */
+#gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: start center; overflow: auto; padding: 4vh 14px; background: rgba(4,3,8,.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.form { width: min(700px, 100%); background: #0d0b12; border: 2px solid var(--ink); box-shadow: 9px 9px 0 var(--hot); }
+.form header { display: flex; border-bottom: 2px solid var(--ink); }
+.form .rate { flex: none; width: 108px; display: grid; place-content: center; text-align: center; background: var(--ink); color: #000; font: 900 34px/1 "Arial Black", Impact, sans-serif; }
+.form .rate small { display: block; font: 600 8px/1.4 var(--mono); letter-spacing: .2em; margin-top: 4px; }
+.form header div + div { padding: 14px 18px; }
+.form h2 { margin: 4px 0 0; font: 900 clamp(20px, 4.4vw, 30px)/1.05 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.03em; }
+.form .body { padding: 16px 18px 20px; font-size: 13.5px; }
+.form .fine { color: var(--dim); font-size: 12px; margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
+.form .fine b { color: var(--acid); }
+.boxes { display: grid; gap: 10px 22px; margin: 16px 0; counter-reset: n; }
+.boxes label { display: grid; grid-template-columns: 22px 20px 1fr; gap: 8px; align-items: start; cursor: pointer; counter-increment: n; }
+.boxes label::before { content: counter(n, decimal-leading-zero); font-size: 10px; color: var(--dim); padding-top: 3px; }
+.boxes input { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; margin: 2px 0 0; border: 2px solid var(--ink); background: #000; cursor: pointer; }
+.boxes input:checked { background: var(--acid); box-shadow: inset 0 0 0 3px #000; }
+.boxes input:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.meter { height: 8px; background: #000; border: 1px solid var(--line); } .meter i { display: block; height: 100%; width: 0; background: var(--acid); transition: width .2s; }
+.count { color: var(--dim); font-size: 12px; margin: 8px 0 14px; }
+.btn[disabled] { background: #1b1822; border-color: var(--line); color: var(--dim); box-shadow: none; cursor: not-allowed; transform: none; }
+.nope { animation: nope .35s; }
+@keyframes nope { 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+
+/* ---- cartridges ---- */
+section { padding: 76px 0; border-top: 2px solid var(--line); background: var(--bg); }
+.head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+.head h2 { margin: 0; font: 900 clamp(26px, 5vw, 44px)/1 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.04em; }
+.carts { display: grid; gap: 26px; }
+.cart { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 20px; text-decoration: none; background: #0f0c15; border: 2px solid var(--ink); box-shadow: 7px 7px 0 var(--hot); transition: transform .14s, box-shadow .14s; }
+a.cart:hover, a.cart:focus-visible { transform: translate(-3px, -3px) rotate(-.5deg); box-shadow: 11px 11px 0 var(--acid); outline: none; }
+.cart .no { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .2em; color: var(--dim); }
+.cart h3 { margin: 0; font: 900 30px/1 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.04em; }
+.cart p { margin: 0; color: #cfc9d8; flex: 1; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; } .tags i { font-style: normal; font-size: 10.5px; letter-spacing: .08em; padding: 2px 8px; border: 1px solid var(--line); color: var(--dim); }
+.load { align-self: flex-start; font: 700 12px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; padding: 8px 12px; background: var(--acid); color: #000; border: 0; cursor: pointer; }
+.orbs { display: flex; gap: 10px; padding: 12px; background: #000; align-self: flex-start; }
+.orbs i { width: 30px; height: 30px; border-radius: 50%; animation: hue 9s linear infinite; background: radial-gradient(circle at 35% 30%, #fff 8%, hsl(28 100% 56%) 62%); box-shadow: 0 0 16px hsl(28 100% 56%); }
+.orbs i:nth-child(2) { animation-delay: -2.2s; } .orbs i:nth-child(3) { animation-delay: -4.5s; } .orbs i:nth-child(4) { animation-delay: -6.7s; }
 @keyframes hue { to { filter: hue-rotate(360deg); } }
-figcaption, .cap { font: italic 15px/1.4 Georgia, serif; color: var(--faint); margin-top: 8px; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 18px; margin: 20px 0 16px; font-size: 17px; }
-dt { font: 600 11px/2.4 "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
-dd { margin: 0; }
-.examine { display: inline-block; background: var(--acid); padding: 4px 12px; border: 1px solid var(--ink); font: 600 14px/1.6 "Helvetica Neue", Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.scrawl { position: absolute; right: -14px; top: -26px; transform: rotate(7deg); color: var(--pink); font: 24px/1 "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; white-space: nowrap; pointer-events: none; }
-.scrawl::after { content: "↙"; display: block; font-size: 30px; margin: -2px 0 0 26px; }
-.empty { border-style: dashed; box-shadow: none; background: transparent; color: var(--faint); }
-.empty h2 { color: var(--faint); }
-.empty .glass { height: 92px; border: 1px dashed var(--rule); display: grid; place-items: center; font-style: italic; }
+.cart.gone { border-style: dashed; border-color: var(--line); box-shadow: none; background: transparent; }
+.cart.gone h3, .cart.gone p { color: var(--dim); }
+.glass { height: 54px; border: 1px dashed var(--line); display: grid; place-items: center; color: var(--dim); font-size: 12px; }
+.cart.zz { box-shadow: 7px 7px 0 #4a2bd0; }
 
-.notes { border-top: 1px solid var(--rule); margin-top: 60px; padding: 18px 0 110px; font-size: 15px; color: var(--faint); }
-.notes p { margin: 0 0 4px; }
-#clock { font-variant-numeric: tabular-nums; }
+pre.nfo { margin: 0; padding: 22px; overflow-x: auto; background: #000; border: 2px solid var(--line); color: #cfc9d8; font: 13px/1.7 var(--mono); white-space: pre-wrap; }
+pre.nfo b { color: var(--acid); font-weight: 600; } pre.nfo .art { display: block; color: var(--hot); line-height: 1.05; white-space: pre; margin-bottom: 14px; }
+footer { border-top: 2px solid var(--line); padding: 26px 0 60px; color: var(--dim); font-size: 12px; }
+footer p { margin: 0 0 4px; } #clock { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* the attendant */
-#critter { position: fixed; bottom: 8px; left: 0; z-index: 3; font: 17px/1 "Courier New", monospace; color: var(--ink); white-space: nowrap; pointer-events: none; will-change: transform; }
-#critter span { display: inline-block; background: var(--paper); padding: 2px 4px; }
-#critter em { font: italic 13px Georgia, serif; color: var(--faint); margin-left: 8px; opacity: 0; transition: opacity .4s; }
-#critter.says em { opacity: 1; }
-
-@media (max-width: 560px) { .scrawl { right: 6px; top: -30px; font-size: 20px; } .case h2 { font-size: 32px; } body { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #critter { display: none; } }
+@media (min-width: 820px) { .carts { grid-template-columns: repeat(3, 1fr); } .boxes { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 819px) {
+  h1 { font-size: clamp(40px, 12.4vw, 96px); }
+  .mid { justify-content: flex-end; padding-bottom: 128px; }
+  .shade { background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px), linear-gradient(0deg, rgba(8,6,12,.92) 30%, rgba(8,6,12,.2) 62%, transparent 75%); }
+  .hud { display: none; } .cue { bottom: 80px; font-size: 10px; } #scroll { height: 60px; } .bar span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-<header><div class="wrap caps"><span>The Museum of Things Mat Made Instead of Sleeping</span><span>Open always · Admission: your attention</span></div></header>
 
-<div class="wrap">
-  <svg class="eye" viewBox="0 0 300 170" role="img" aria-label="A large eye. It is looking at you.">
-    <defs><clipPath id="almond"><path d="M8 85 Q150 -35 292 85 Q150 205 8 85Z"/></clipPath></defs>
-    <g class="lid">
-      <path d="M8 85 Q150 -35 292 85 Q150 205 8 85Z" fill="#fff" stroke="#161412" stroke-width="5" stroke-linejoin="round"/>
-      <g clip-path="url(#almond)">
-        <g id="iris">
-          <circle cx="150" cy="85" r="46" fill="#c8f000" stroke="#161412" stroke-width="5"/>
-          <circle cx="150" cy="85" r="21" fill="#161412"/>
-          <circle cx="139" cy="74" r="7" fill="#fff"/>
-        </g>
-      </g>
-    </g>
-  </svg>
-  <p class="eye-note caps">Fig. 0 — the management</p>
-
-  <h1>wtf is this, <i>Mat</i><span class="hook">?</span></h1>
-  <p class="intro">A fair question, and one this institution was founded to avoid answering.<sup>1</sup> What follows is the complete collection: every side project that worked well enough to be put behind glass.</p>
-
-  <a class="case" href="/dmxpi/">
-    <span class="scrawl" aria-hidden="true">this one actually works</span>
-    <header><span class="caps">Specimen 001</span><span class="caps">On display</span></header>
-    <div class="fig">
-      <figure style="margin:0">
-        <div class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <figcaption>Fig. 1 — four lights. They are not eyes.<sup>2</sup></figcaption>
-      </figure>
-      <div style="flex:1;min-width:230px">
-        <h2>DMXPi</h2>
-        <p style="margin:8px 0 0">A Raspberry Pi persuaded to run stage lights from a phone, over Bluetooth or Wi-Fi.</p>
-      </div>
-    </div>
-    <dl>
-      <dt>Classification</dt><dd>Light controller, domesticated</dd>
-      <dt>Habitat</dt><dd>Garages, driveways, one haunted house</dd>
-      <dt>Diet</dt><dd>Five volts, taken continuously</dd>
-      <dt>Temperament</dt><dd>Obedient. Glows when spoken to.</dd>
-    </dl>
-    <span class="examine">Examine the specimen →</span>
-  </a>
-
-  <div class="case empty">
-    <header><span class="caps">Specimen 002</span><span class="caps">Whereabouts unknown</span></header>
-    <div class="glass">This case is empty. It was not empty yesterday.</div>
-    <p class="cap">If found, do not plug it in.</p>
+<div class="hero" id="hero">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="shade"></div>
+  <button id="poke" aria-label="The eye. Please do not poke it."></button>
+  <div id="ouch" aria-live="polite"></div>
+  <div class="wrap bar"><b><i>?</i>wtfisthismat</b><span>1 visitor (it's you)</span></div>
+  <div class="wrap mid">
+    <div class="lab">Mat presents // things made instead of sleeping // 1 prod loaded</div>
+    <h1><span class="w">wtf</span><span>isthismat</span><span class="q">?</span></h1>
+    <p class="typed"><span id="typed">&gt; a fair question</span><i></i></p>
+    <p class="lede">Side projects, kept behind glass and watched over by a large eye. <b>1 prod. 0 hours of sleep.</b> Built in a garage, obviously.</p>
+    <div class="cta"><a class="btn" href="#prods">&#9654; Load the prods</a><a class="btn ghost" href="#nfo">Read the .nfo</a></div>
   </div>
-
-  <div class="notes">
-    <p><sup>1</sup> It has not succeeded.</p>
-    <p><sup>2</sup> The eye at the top is an eye. That one is on purpose.</p>
-    <p style="margin-top:14px">Museum time is <span id="clock">—</span>. <span id="verdict"></span></p>
-    <p>No cookies, no tracking. The only thing watching you here is Fig. 0.</p>
-  </div>
+  <dl class="hud" aria-hidden="true">
+    <div>FPS <b id="h-fps">--</b></div><div>SEED <b id="h-seed"></b></div><div>PX <b id="h-px">0,0</b></div>
+    <div class="tap" id="h-palrow" title="Click to change">PAL <b id="h-pal">UV</b></div><div>POKES <b id="h-poke">0</b></div><div>SLEEP <b>0H</b></div>
+  </dl>
+  <a class="cue" href="#prods">The actual things are down there &#9660;</a>
+  <canvas id="scroll" aria-hidden="true"></canvas>
 </div>
 
-<div id="critter" aria-hidden="true"><span id="face">(·_·)</span><em id="say"></em></div>
+<section id="prods"><div class="wrap">
+  <div class="head"><h2>// select a prod</h2><span class="lab">Insert cartridge &middot; press start</span></div>
+  <div class="carts">
+    <a class="cart" href="/dmxpi/">
+      <div class="no"><span>01</span><span>ON DISPLAY</span></div>
+      <div class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <h3>DMXPi</h3>
+      <p>A Raspberry Pi persuaded to run stage lights from a phone. 50 scenes, a fog machine, and no lighting desk. Obedient. Glows when spoken to.</p>
+      <div class="tags"><i>hardware</i><i>ios</i><i>open-source</i><i>actually-works</i></div>
+      <span class="load">Load &#9654;</span>
+    </a>
+    <div class="cart gone">
+      <div class="no"><span>02</span><span>WHEREABOUTS UNKNOWN</span></div>
+      <div class="glass">[ no cartridge ]</div>
+      <h3>???</h3>
+      <p>This slot is empty. It was not empty yesterday. If found, do not plug it in.</p>
+      <div class="tags"><i>missing</i><i>possibly-sentient</i></div>
+    </div>
+    <div class="cart zz" id="zz">
+      <div class="no"><span>03</span><span>PERPETUAL BETA</span></div>
+      <div class="glass">z z z</div>
+      <h3>Sleep</h3>
+      <p>A long-running project, often deprioritised. The roadmap says "soon". The roadmap has said "soon" for years.</p>
+      <div class="tags"><i>very-early-wip</i><i>blocked</i></div>
+      <button class="load" id="zzb">Load &#9654;</button>
+    </div>
+  </div>
+</div></section>
+
+<section id="nfo"><div class="wrap">
+  <div class="head"><h2>// readme.nfo</h2><span class="lab">Mandatory reading &middot; not legally binding</span></div>
+<pre class="nfo"><span class="art" aria-hidden="true">  █   █   █████   █████   ████
+  █   █     █     █           █
+  █ █ █     █     ████      ██
+  ██ ██     █     █
+  █   █     █     █         █</span>
+<b>STATUS ......</b> One (1) project on display. The rest are "nearly done", which is a place you can live for years.
+<b>SUPPORT .....</b> There is a GitHub. There is also Mat, and Mat is tired.
+<b>BUILT WITH ..</b> A soldering iron, a Raspberry Pi, and the hours between midnight and regret.
+<b>WARRANTY ....</b> None. If it glows, that is the feature.
+<b>SIDE FX .....</b> Buying DMX cables. Explaining DMX cables to your family.
+<b>RULES .......</b> Do not poke the eye. Do not ask about cartridge 02. Hydrate.
+<b>PRIVACY .....</b> No cookies, no tracking, no accounts. The only thing watching you is the eye.
+<b>GREETZ ......</b> Everyone who said "you could just buy one of those". You were right. We do not talk about it.</pre>
+</div></section>
+
+<footer><div class="wrap">
+  <p>Local time is <span id="clock">--:--</span>. <span id="verdict"></span></p>
+  <p>The paperwork at the door is remembered in this tab only, and forgotten when you close it.</p>
+</div></footer>
 
 <script>
-(() => {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+(function () {
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (q) { return document.querySelector(q); };
+  var hero = $('#hero'), cv = $('#gl'), poke = $('#poke'), ouch = $('#ouch');
 
-  // Fig. 0 looks at whatever moves. Left alone, it looks around by itself.
-  const eye = document.querySelector('.eye'), iris = document.getElementById('iris');
-  let tx = 0, ty = 0, x = 0, y = 0, lastSeen = 0;
-  const look = (cx, cy) => {
-    const r = eye.getBoundingClientRect();
-    const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-    const d = Math.hypot(dx, dy) || 1, reach = Math.min(1, d / 260);
-    tx = dx / d * 58 * reach; ty = dy / d * 26 * reach;
-  };
-  addEventListener('pointermove', e => { lastSeen = performance.now(); look(e.clientX, e.clientY); });
-  addEventListener('pointerdown', e => { lastSeen = performance.now(); look(e.clientX, e.clientY); });
-  if (!still) {
-    setInterval(() => {
-      if (performance.now() - lastSeen > 2600) { tx = (Math.random() * 2 - 1) * 52; ty = (Math.random() * 2 - 1) * 20; }
-    }, 1700);
-    (function ease() {
-      x += (tx - x) * .12; y += (ty - y) * .12;
-      iris.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-      requestAnimationFrame(ease);
-    })();
+  // ---- palettes: five steps from dark to light, and the colour of the iris ----
+  var PALS = [
+    ['UV', [[8,6,12],[38,10,74],[104,16,150],[230,0,126],[255,170,214]], [.78,.94,0]],
+    ['ACID', [[6,9,6],[16,46,14],[56,112,0],[160,208,0],[236,255,150]], [.9,0,.5]],
+    ['EMBER', [[10,6,6],[70,10,6],[160,30,0],[240,110,0],[255,226,130]], [.2,.9,.8]],
+    ['ICE', [[5,8,13],[8,30,72],[14,84,150],[40,170,220],[220,248,255]], [1,.7,0]]
+  ], pal = 0, pokes = 0, shot = 0;
+  function setPal(i) { pal = (i + PALS.length) % PALS.length; $('#h-pal').textContent = shot > 0 ? 'BLOODSHOT' : PALS[pal][0]; draw(); }
+
+  // ---- the eye: one fragment shader, rendered small and scaled up ----
+  var FS = [
+    'precision highp float;',
+    'uniform vec2 R, L, O; uniform float T, K, B, Z; uniform vec3 P[5]; uniform vec3 A;',
+    'float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}',
+    'float blobs(vec3 p){float d=9.;for(int i=0;i<5;i++){float f=float(i);',
+    ' vec3 c=vec3(sin(T*.45+f*1.257)*2.15,sin(T*.6+f*2.1)*.85,cos(T*.45+f*1.257)*2.15);',
+    ' d=smin(d,length(p-c)-(.27+.09*sin(T*1.3+f*1.7)),.7);}return d;}',
+    'float flr(vec3 p){return p.y+1.75+.1*sin(p.x*1.7+T)*sin(p.z*1.7-T*.7);}',
+    'float map(vec3 p){return min(min(length(p)-1.,blobs(p)),flr(p));}',
+    'vec3 nrm(vec3 p){vec2 e=vec2(.002,0.);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}',
+    'float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}',
+    'float b4(vec2 a){return b2(.5*a)*.25+b2(a);}',
+    'void main(){',
+    ' vec2 uv=(gl_FragCoord.xy-.5*R)/R.y; vec3 ro=vec3(-O.x,-O.y,Z), rd=normalize(vec3(uv,-1.6));',
+    ' float t=0.,d=0.; bool hit=false;',
+    ' for(int i=0;i<60;i++){d=map(ro+rd*t); if(d<.003){hit=true;break;} t+=d; if(t>30.)break;}',
+    ' float v=.07+.34*pow(max(0.,1.-length(uv-O*1.6/Z)*1.05),2.); vec3 over=vec3(-1.);',
+    ' if(hit){ vec3 p=ro+rd*t, n=nrm(p), l=normalize(vec3(-.5,.8,.6));',
+    '  float dif=max(dot(n,l),0.), rim=pow(1.-max(dot(n,-rd),0.),2.5);',
+    '  if(length(p)<1.02){',
+    '   vec3 g=normalize(vec3(L.x*.8,L.y*.6,1.)); float a=dot(n,g);',
+    '   v=.56+.44*dif;',
+    '   v-=(.12+K*.3)*smoothstep(.35,-.5,a)*(.5+.5*sin(atan(n.y,n.x)*9.+sin(n.z*7.+n.y*5.)*2.5));',
+    '   if(a>.80){ float ang=atan(dot(n,cross(g,vec3(0.,1.,0.))),dot(n,cross(g,vec3(1.,0.,0.))));',
+    '    over=mix(A,vec3(1.,.1,.2),K)*(.55+.45*sin(ang*26.+(a-.8)*45.))*(.65+.45*dif);',
+    '    if(a<.816) over=vec3(.03); if(a>.955-.022*K) over=vec3(.02);',
+    '    if(dot(n,normalize(g+vec3(-.25,.3,.2)))>.9925) over=vec3(1.); }',
+    '   if(abs(n.y)>1.-B*1.02){ over=vec3(-1.); v=.15+.22*dif; }',
+    '  } else if(flr(p)<.02){',
+    '   vec2 q=abs(fract(p.xz*.8)-.5); v=(.06+.62*smoothstep(.46,.5,max(q.x,q.y)))*exp(-t*.085);',
+    '   v*=.35+.65*smoothstep(.6,2.2,length(p.xz));',
+    '  } else { v=.16+.6*dif+.55*rim; }',
+    '  v=mix(v,.08,smoothstep(9.,28.,t)); }',
+    ' v=clamp(v,0.,.999); float f=v*4., i=floor(f)+step(b4(gl_FragCoord.xy),fract(f)); vec3 c=P[0];',
+    ' for(int j=1;j<5;j++){ if(float(j)<=i+.5) c=P[j]; }',
+    ' if(over.x>=0.) c=over;',
+    ' gl_FragColor=vec4(c,1.); }'
+  ].join('\n');
+  var gl = null, U = {}, cx = 0, cy = 0, rad = 0, cz = 5, ox = 0, oy = 0;
+  try { gl = cv.getContext('webgl', { antialias: false, alpha: false }); } catch (e) {}
+  if (gl) {
+    var sh = function (type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    try {
+      var pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0);
+      ['R', 'L', 'O', 'T', 'K', 'B', 'Z', 'P', 'A'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n === 'P' ? 'P[0]' : n); });
+    } catch (e) { console.warn('the eye could not open:', e.message); gl = null; }
+  }
+  function size() {
+    var w = hero.clientWidth, h = hero.clientHeight, wide = w >= 820;
+    var px = Math.max(3, Math.ceil(Math.sqrt(w * h / 170000)));          // about 170,000 pixels to trace, however big the window
+    cv.width = Math.ceil(w / px); cv.height = Math.ceil(h / px);
+    rad = wide ? Math.min(h * .27, w * .165) : Math.min(h * .17, w * .34);
+    cx = wide ? w * .8 : w * .5; cy = wide ? h * .47 : h * .25;
+    cz = 1.6 * h / rad; ox = (cx - w / 2) / h * cz / 1.6; oy = (h / 2 - cy) / h * cz / 1.6;
+    poke.style.left = cx + 'px'; poke.style.top = cy + 'px'; poke.style.width = poke.style.height = rad * 1.9 + 'px';
+    ouch.style.left = cx + 'px'; ouch.style.top = cy + rad * 1.08 + 'px';
+    if (gl) gl.viewport(0, 0, cv.width, cv.height);
+  }
+  var lx = 0, ly = 0, tx = 0, ty = 0, seen = 0, blink = -9, nextBlink = 4, T0 = performance.now(), vis = true, frames = 0, fpsAt = T0;
+  function draw(now) {
+    if (!gl) return;
+    now = now || performance.now(); var t = still ? 7.3 : (now - T0) / 1000;
+    lx += (tx - lx) * (still ? 1 : .1); ly += (ty - ly) * (still ? 1 : .1);
+    if (t > nextBlink) { blink = t; nextBlink = t + 2.5 + Math.random() * 6; }
+    var b = still ? 0 : Math.max(0, 1 - Math.abs((t - blink) / .11 - 1)), P = PALS[pal], flat = [];
+    shot = Math.max(0, shot - .0018); if (shot === 0 && $('#h-pal').textContent === 'BLOODSHOT') $('#h-pal').textContent = P[0];
+    P[1].forEach(function (c) { flat.push(c[0] / 255 * (1 + (shot > 0 ? .0 : 0)), c[1] / 255 * (1 - .6 * shot), c[2] / 255 * (1 - .6 * shot)); });
+    gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.L, lx, ly); gl.uniform2f(U.O, ox, oy);
+    gl.uniform1f(U.T, t); gl.uniform1f(U.K, shot); gl.uniform1f(U.B, b); gl.uniform1f(U.Z, cz);
+    gl.uniform3fv(U.P, new Float32Array(flat)); gl.uniform3f(U.A, P[2][0], P[2][1], P[2][2]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function look(x, y) { var r = hero.getBoundingClientRect(), dx = x - r.left - cx, dy = y - r.top - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (rad * 2.2));
+    tx = dx / d * k; ty = -dy / d * k; $('#h-px').textContent = Math.round(x) + ',' + Math.round(y); if (still) draw(); }
+  addEventListener('pointermove', function (e) { seen = performance.now(); look(e.clientX, e.clientY); });
+  addEventListener('pointerdown', function (e) { seen = performance.now(); look(e.clientX, e.clientY); });
+  var OW = ['ow.', 'that is an eye.', 'please.', 'the management has been notified.', 'now look what you did.', 'it remembers this.', 'still an eye.', 'you ticked a box about this.'];
+  poke.onclick = function () { pokes++; $('#h-poke').textContent = pokes; blink = (performance.now() - T0) / 1000; nextBlink = blink + 3;
+    ouch.textContent = OW[Math.min(pokes - 1, 4) === 4 && pokes > 5 ? 5 + (pokes % 3) : Math.min(pokes - 1, 4)]; ouch.classList.add('on');
+    clearTimeout(poke.t); poke.t = setTimeout(function () { ouch.classList.remove('on'); }, 2200);
+    if (pokes >= 5) { shot = 1; $('#h-pal').textContent = 'BLOODSHOT'; } if (still) draw(); };
+  $('#h-palrow').onclick = function () { setPal(pal + 1); };
+  addEventListener('keydown', function (e) { if (e.key === 'p' && !e.metaKey && !e.ctrlKey && $('#gate') === null) setPal(pal + 1); });
+
+  // ---- the scroller: drawn tiny, then thresholded so the letters are made of real pixels ----
+  var sc = $('#scroll'), sx = sc.getContext('2d', { willReadFrequently: true }), SK = 4, pos = 0;
+  var MSG = '*** WTFISTHISMAT.COM ***  1 PROD LOADED . 0 SLEEP . 100% GARAGE  ***  GREETINGS TO: THE FOG MACHINE . ALL FOUR PAR CANS . THE USB DONGLE THAT STARTED THIS . CARTRIDGE 02 WHEREVER YOU ARE . EVERY RASPBERRY PI IN A DRAWER  ***  DO NOT POKE THE EYE  ***  ';
+  var INK = ['#e6007e', '#c8f000', '#ffd23c', '#f1ede3'];
+  function scroll(t) {
+    var w = sc.width = Math.ceil(sc.clientWidth / SK), h = sc.height = Math.ceil(sc.clientHeight / SK), cw = 7;
+    sx.font = 'bold 10px "Courier New", monospace'; sx.textBaseline = 'middle';
+    var total = MSG.length * cw; pos = still ? 0 : (t * 34) % total;
+    for (var i = Math.floor(pos / cw), x = -(pos % cw); x < w; i++, x += cw) {
+      var ch = MSG[i % MSG.length]; if (ch === ' ') continue;
+      sx.fillStyle = INK[Math.floor(i / 3) % 4]; sx.fillText(ch, x, h / 2 + (still ? 0 : Math.sin(t * 3 + x * .07) * (h * .22)));
+    }
+    var im = sx.getImageData(0, 0, w, h), d = im.data;
+    for (var k = 3; k < d.length; k += 4) d[k] = d[k] > 96 ? 255 : 0;
+    sx.putImageData(im, 0, 0);
   }
 
-  // museum time, with an opinion
-  const clock = document.getElementById('clock'), verdict = document.getElementById('verdict');
-  const tell = () => {
-    const d = new Date(), h = d.getHours();
-    clock.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    verdict.textContent = h < 5 ? 'You should not be here. Neither should we.' : h < 9 ? 'Suspiciously early.' :
-      h < 17 ? 'You are presumably meant to be working.' : h < 22 ? 'A reasonable hour to look at a light controller.' : 'Later than either of us would like.';
-  };
+  // ---- the typed line ----
+  var LINES = ['a fair question', 'a small museum of bad ideas, executed well', 'now with 100% more fog', 'the eye is fine. do not worry about the eye', 'cartridge 02 was right here', 'admission: your attention'];
+  var typed = $('#typed'), li = 0, ci = LINES[0].length, hold = 90, del = false;
+  function type() { if (hold > 0) { hold--; return; }
+    if (del) { ci--; if (ci <= 0) { del = false; li = (li + 1) % LINES.length; } }
+    else { ci++; if (ci >= LINES[li].length) { del = true; hold = 110; } }
+    typed.textContent = '> ' + LINES[li].slice(0, ci); }
+
+  function frame(now) {
+    var t = (now - T0) / 1000;
+    if (now - seen > 2600 && Math.floor(t / 1.7) !== frame.w) { frame.w = Math.floor(t / 1.7); tx = Math.random() * 1.6 - .8; ty = Math.random() * 1.2 - .6; }
+    draw(now); scroll(t); if (Math.floor(t * 22) !== frame.k) { frame.k = Math.floor(t * 22); type(); }
+    frames++; if (now - fpsAt > 1000) { $('#h-fps').textContent = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
+    if (vis) requestAnimationFrame(frame);
+  }
+  $('#h-seed').textContent = '0x' + Math.floor(Math.random() * 0xffffff).toString(16).toUpperCase().padStart(6, '0');
+  addEventListener('resize', function () { size(); if (still) { draw(); scroll(0); } });
+  size();
+  if (still) { draw(); scroll(0); }
+  else { requestAnimationFrame(frame);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { var was = vis; vis = es[0].isIntersecting; if (vis && !was) requestAnimationFrame(frame); }).observe(hero); }
+
+  // ---- cartridge 03 does not load ----
+  var ZZ = ['not tonight', 'maybe tomorrow', 'one more thing first', 'error: caffeine', 'load failed'], zi = 0;
+  $('#zzb').onclick = function () { var c = $('#zz'); c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); this.textContent = ZZ[zi++ % ZZ.length] + ' ✕'; };
+
+  // ---- the time, with an opinion ----
+  function tell() { var d = new Date(), h = d.getHours(); $('#clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('#verdict').textContent = h < 5 ? 'You should not be here. Neither should we.' : h < 9 ? 'Suspiciously early.' : h < 17 ? 'You are presumably meant to be working.' :
+      h < 22 ? 'A reasonable hour to look at a light controller.' : 'Later than either of us would like.'; }
   tell(); setInterval(tell, 20000);
 
-  // the attendant paces the bottom of the page and occasionally has a thought
-  if (!still) {
-    const c = document.getElementById('critter'), face = document.getElementById('face'), say = document.getElementById('say');
-    const thoughts = ['please do not tap the glass', 'we close never', 'the eye is fine. do not worry about the eye', 'specimen 002 was right here', 'no flash photography', 'i only work here'];
-    let px = 30, dir = 1, pause = 0, t = 0;
-    (function walk() {
-      const max = innerWidth - 90;
-      if (pause > 0) {
-        pause--;
-        if (pause === 0) { c.classList.remove('says'); face.textContent = dir > 0 ? '(·_·)' : '(·_·)'; }
-      } else {
-        px += dir * .7;
-        face.textContent = dir > 0 ? ' (·_·)›' : '‹(·_·) ';
-        if (px > max) { px = max; dir = -1; } else if (px < 8) { px = 8; dir = 1; }
-        if (Math.random() < .0022) {
-          pause = 260; face.textContent = '(o_o)';
-          say.textContent = thoughts[t++ % thoughts.length]; c.classList.add('says');
-          if (px > innerWidth * .55) say.textContent = '';   // no room to speak near the right edge
-        }
-      }
-      c.style.transform = `translateX(${px.toFixed(1)}px)`;
-      requestAnimationFrame(walk);
-    })();
-  }
+  // ---- the paperwork at the door ----
+  var done = false; try { done = sessionStorage.getItem('wtf.gate') === '1'; } catch (e) {}
+  if (done || location.hash) return;
+  var BOXES = ['I typed this address on purpose.', 'Nobody dared me.', 'I understand these are side projects, and that "finished" is a strong word.', 'I will not poke the eye.',
+    'If I poke the eye anyway, that is between me and the eye.', 'I will not ask where cartridge 02 went.', 'I have slept recently. (One of us should.)', 'I will not plug in anything I find here without adult supervision.',
+    'I am the adult supervision.', 'I read every box above this one.', 'I did not skim box 03.', 'I accept that ticking this many boxes was completely unnecessary.'];
+  var g = document.createElement('div'); g.id = 'gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-labelledby', 'gt');
+  g.innerHTML = '<div class="form"><header><div class="rate">WTF<small>UNPLANNED<br>VISITOR</small></div><div><div class="lab">&#9888; Supervision gently advised</div><h2 id="gt">Oh. A visitor. That was not in the plan.</h2></div></header>' +
+    '<div class="body"><p class="fine">Rated <b>WTF</b> for: unfinished side projects, mild soldering, scenes of a Raspberry Pi, one fog machine with opinions, and an eye.</p>' +
+    '<p>Sorry about the state of the place. Before you come in, a few things to confirm. It is mostly for the eye\'s peace of mind.</p><div class="boxes"></div>' +
+    '<div class="meter"><i></i></div><p class="count"></p><div class="cta"><button class="btn" id="g-in" disabled>Enter (locked)</button><button class="btn ghost" id="g-all">&#9745; Tick them all for me</button><button class="btn ghost" id="g-no">Actually, never mind</button></div></div></div>';
+  document.body.appendChild(g); document.documentElement.style.overflow = 'hidden';
+  var bx = g.querySelector('.boxes'), go = g.querySelector('#g-in'), cnt = g.querySelector('.count'), fill = g.querySelector('.meter i');
+  BOXES.forEach(function (s) { var l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; l.appendChild(i); l.appendChild(document.createElement('span')).textContent = s; bx.appendChild(l); });
+  function tally() { var n = bx.querySelectorAll('input:checked').length, all = n === BOXES.length; fill.style.width = n / BOXES.length * 100 + '%';
+    cnt.textContent = n + ' / ' + BOXES.length + ' acknowledgements · ' + (all ? 'thank you. the eye feels better.' : n > 6 ? 'nearly there. no rush.' : 'take your time. we have nowhere to be.');
+    go.disabled = !all; go.textContent = all ? 'Enter ▶' : 'Enter (locked)'; }
+  function enter() { try { sessionStorage.setItem('wtf.gate', '1'); } catch (e) {} g.remove(); document.documentElement.style.overflow = ''; }
+  bx.addEventListener('change', tally); go.onclick = enter;
+  g.querySelector('#g-all').onclick = function () { bx.querySelectorAll('input').forEach(function (i) { i.checked = true; }); tally(); go.focus(); };
+  var NO = ['The exit is also through here.', 'There is no outside. Only the lobby.', 'Fine. But tick the boxes on your way out.'], ni = 0;
+  g.querySelector('#g-no').onclick = function () { var f = g.querySelector('.form'); f.classList.remove('nope'); void f.offsetWidth; f.classList.add('nope'); this.textContent = NO[ni++ % NO.length]; };
+  g.addEventListener('keydown', function (e) { if (e.key === 'Escape') enter(); });
+  tally(); bx.querySelector('input').focus();
 })();
 </script>
 </body>
