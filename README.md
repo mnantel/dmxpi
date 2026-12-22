@@ -68,6 +68,9 @@ retries the adapter if it is unplugged, and is managed from the web UI or the ap
 
 ## iOS app
 
+The app is on the App Store: <https://apps.apple.com/app/dmxpi/id6849662429>. To build it
+yourself instead:
+
 Open `ios/DMXPi.xcodeproj`, pick your team under Signing & Capabilities (and change the
 bundle identifier `com.wtfisthismat.dmxpi` if Xcode asks), and run it on your iPhone. Bluetooth does
 not exist in the simulator, so it only shows "No Bluetooth" there.
