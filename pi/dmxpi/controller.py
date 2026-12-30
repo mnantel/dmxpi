@@ -4,6 +4,7 @@ Every client (web UI over HTTP, iOS app over Bluetooth) sends the same JSON comm
 to Controller.handle() and gets a JSON reply: {"ok": true, ...} or {"ok": false, "err": "..."}.
 """
 import collections
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -29,16 +30,16 @@ from .ears import Ears
 from .audio import Audio
 from .midi import Midi
 from . import profiles
-from . import scenedata
+from . import codehost, ofl, parts, scenecode, scenedata, stage, tune
 from .engine import FPS, Engine
 from .updater import UpdateError, Updater
 from .version import __version__
 
 PROTO = 2
 KDF_ITERS = 20000    # PBKDF2-HMAC-SHA256 rounds the clients use to turn a PIN into a key
-MAX_FIXTURES = 16
+MAX_FIXTURES = 64       # what a Pi 3 keeps up with easily, with units on the network for the channels; see tools/soak.py
 MAX_UNITS = 7
-MAX_FOG = 4
+MAX_FOG = 8
 MAX_LIBRARY = 64
 MAX_SCENES = 40           # scenes stored on the controller, beyond the built-in ones
 MAX_SHOWS = 12
@@ -47,10 +48,25 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["music_more", "beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears"]
+FEATURES = ["music_more", "beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears", "looks", "fixtures2", "dmx_test", "room", "aims", "group_levels", "scene_code", "backup", "mcp", "board", "scene_moves", "scene_help", "heads", "movers", "tune"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 MAX_PADS = 12             # buttons of the user's own on the Live screen
+MAX_AIMS = 24             # saved positions of the moving heads
+MAX_PAGES, MAX_WIDGETS = 8, 40     # boards: pages of controls laid out by the user
+WIDGETS = ("scene", "show", "aim", "color", "level", "xy", "beam", "pad", "fader", "stage", "lights", "text", "play")
+TEST_SECS = 20            # a channel being tried out by hand goes back to normal after this, unless it is asked for again
+CHUNK = 30000             # a backup travels in pieces that fit in one Bluetooth message
+MAX_BACKUP = 6000000
+PARTS = {                 # what a backup holds, by the names the user ticks
+    "rig": ("fixtures", "profiles", "fog", "library", "lights", "colors", "units", "room", "aims", "fog_level", "fog_every", "fog_for", "fog_cues", "zones", "zone_levels"),
+    "scenes": ("scene_lib", "levels", "palettes", "favs", "hidden", "shuffle_favs", "movers", "palette"),
+    "shows": ("shows", "midi_show"),
+    "plan": ("schedule", "triggers", "tz", "place", "midi_cc"),
+    "board": ("board", "pads"),
+    "settings": ("master", "speed", "strobe", "dwell", "fade", "music", "music_depth", "music_dyn", "music_kick", "beat_mult", "mic_pick", "no_strobe", "no_uv", "knob_a", "knob_b", "artnet_in"),
+    "name": ("name",),
+}
 KNOBS = ("master", "speed", "scene_level", "fog_level", "knob_a", "knob_b", "music_depth", "music_dyn", "music_kick")   # what a MIDI knob can drive
 DOES = ("on", "off", "toggle", "scene", "show", "cue", "fog")   # what a schedule entry or a trigger can do   # what this controller can do beyond the first protocol
 FOG_EVERY = (30, 3600)   # automatic fog: seconds between puffs
@@ -92,6 +108,7 @@ DEFAULTS = {
     "favs": [],               # favourite scenes
     "hidden": [],             # scenes kept out of the way
     "shuffle_favs": False,    # shuffle among the favourites rather than the group
+    "movers": False,          # show and shuffle only the scenes that move the heads, from every group
     "schedule": [],           # see check_plan
     "triggers": [],
     "pads": [],               # the user's own Live buttons: {"id", "name", "do", ...} (see check_pad)
@@ -104,11 +121,16 @@ DEFAULTS = {
     "midi_cc": {},            # MIDI knobs: controller number -> what it drives (see KNOBS)
     "artnet_in": {"on": False, "universe": 0, "alone": "carry"},   # let other lighting software drive the lights over Art-Net
     "units": [],          # the other units this one leads, each a universe: [{"id", "ip", "universe", "name", "label", "kind": node | pi}]
+    "room": dict(stage.ROOM),  # the room the lights are in, in metres: {"w", "d", "h"} (see stage.py)
+    "aims": [],               # saved positions: [{"id", "name", "lights": {light id: {"pan", "tilt", "beam"}}}]
+    "zone_levels": {},        # group of lights -> its brightness (absent = full)
+    "board": [],              # pages of controls: [{"id", "name", "items": [widget]}] (see check_board)
+    "mcp": {},                # AI tools: {"on", "hash": of the key they must show} (see mcp.py)
     "no_strobe": False,       # safety: no strobing, and no flashing faster than about three times a second
     "no_uv": False,           # safety: never light a UV emitter, whatever a scene or a colour asks for
 }
 # Commands that can take seconds: transports run these off their event loop.
-SLOW = {"wifi.scan", "wifi.connect", "wifi.saved", "wifi.forget", "update.commit", "sys.logs"}
+SLOW = {"wifi.scan", "wifi.connect", "wifi.saved", "wifi.forget", "update.commit", "sys.logs", "scene.check", "scene.save", "scene.try", "config.import", "config.undo"}
 SSH_USER = "dmx"  # created by tools/build_image.sh when the image is built with an SSH key
 
 
@@ -152,7 +174,7 @@ def _color(v):
     return [_unit(x, "colour") for x in v]
 
 
-BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5}
+BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "id": "", "pos": [], "rot": [], "home": [.5, .5], "flip": [], "beam": {}, "follow": True, "amount": .7, "limit": [], "tune": {}}
 MOVES = ("still", "circle", "sweep", "nod", "eight")      # how a moving head sways around where it is aimed
 
 
@@ -201,6 +223,9 @@ class Controller:
         self.midi.on_pc = both("pc", self.program)
         self.midi.on_transport = both("transport", lambda start: self.transport(bool(start)))
         self.engine = Engine(self.cfg, self.dmx, self.lock, on_shuffle=self._bump, audio=self.audio)
+        self.engine.wall = self._wall
+        self.host, self.bench = codehost.Host(), codehost.Host()     # the user's own scenes: one process to play them, one to try them out
+        self.engine.host = self.host
         self.engine.midi = self.midi
         self.engine.artnet = self.artnet
         self.artnet.on_dmx = self.engine.led
@@ -218,6 +243,8 @@ class Controller:
         self.clock = lambda: datetime.datetime.now(datetime.timezone.utc)   # tests put their own in
         self._minute = None         # the last minute the schedule looked at
         self._pin_state = {}        # trigger id -> [was triggered, time it last fired]
+        self.looks = {}             # drawings of scenes, once asked for
+        self._coming = {}           # a backup being sent in pieces
         self._check_pin_reset()
 
     # ---- lifecycle
@@ -245,6 +272,8 @@ class Controller:
             for k in range(len(self.cfg["units"])):  # leave the other units' lights dark too
                 self.artnet.send(k, bytes(512))
         self.dmx.stop()
+        self.host.kill()
+        self.bench.kill()
 
     def _watch(self):
         """Notice adapter and network changes so clients hear about them."""
@@ -272,6 +301,18 @@ class Controller:
             return None
         zone = self._zone(self.cfg["tz"])
         return now.astimezone(zone) if zone else now
+
+    def _wall(self):
+        """The time of day for scenes: hours as numbers, 21.5 for half past nine."""
+        now = self.local_now()
+        if now is None:
+            return None
+        out = {"hour": round(now.hour + now.minute / 60, 2), "weekday": now.weekday()}
+        for k in ("sunrise", "sunset") if self.cfg["place"] else ():
+            t = sun_time(now, self.cfg["place"][0], self.cfg["place"][1], k == "sunrise")
+            t = t and t.astimezone(now.tzinfo)
+            out[k] = round(t.hour + t.minute / 60, 2) if t else None
+        return out
 
     def entry_time(self, e, day):
         """"HH:MM" at which a schedule entry fires on a day (a local datetime), or None."""
@@ -558,10 +599,21 @@ class Controller:
 
     # ---- settings
     def _load(self):
-        cfg = json.loads(json.dumps(DEFAULTS))
         saved = {}
         try:
             saved = json.loads((self.data / "config.json").read_text())
+        except (OSError, ValueError):
+            pass
+        if isinstance(saved, dict):         # scenes in Python are kept as files, each in a folder of its own
+            lib = saved.get("scene_lib") if isinstance(saved.get("scene_lib"), dict) else {}
+            saved["scene_lib"] = dict({k: v for k, v in lib.items() if not scenedata.is_code(v)}, **scenecode.read_store(self.data / "scenes"))
+        return self._clean(saved)
+
+    def _clean(self, saved, strict=False):
+        """Settings from a file, checked one by one: what makes no sense is left out. With strict, a rig
+        that makes no sense is refused instead of being replaced by the default one."""
+        cfg = json.loads(json.dumps(DEFAULTS))
+        try:
             if isinstance(saved, dict):
                 cfg.update({k: v for k, v in saved.items() if k in DEFAULTS and type(v) is type(DEFAULTS[k])
                             or k in ("master", "strobe", "speed", "fog_level", "fade", "music_depth", "music_dyn", "music_kick", "knob_a", "knob_b") and isinstance(v, (int, float))})
@@ -587,12 +639,17 @@ class Controller:
             good = {}
             for sid, d in cfg["scene_lib"].items():
                 try:
-                    good[sid] = scenedata.check(d)
-                except ValueError:
+                    if scenedata.is_code(d):
+                        good[self._scene_id(sid)] = {"files": scenecode.check_files(d["files"]), "meta": self._scene_meta(d.get("meta"))}
+                    else:
+                        good[sid] = scenedata.check(d)
+                except (ValueError, Err):
                     pass
-            cfg["scene_lib"] = good
-            if cfg["mode"] not in ("color", "scene") or not scenedata.known(cfg["scene"], good):
+            cfg["scene_lib"] = dict(list(good.items())[:MAX_SCENES])
+            if cfg["mode"] not in ("color", "scene"):
                 raise Err("bad mode")
+            if not scenedata.known(cfg["scene"], good):     # it went with whatever this file replaced
+                cfg["scene"] = SC.SCENES[0].key
             cfg["levels"] = {k: _unit(v, "level") for k, v in cfg["levels"].items() if scenedata.known(k, good)}
             try:
                 cfg["palettes"] = {k: self._palette(v) for k, v in cfg["palettes"].items() if scenedata.known(k, good) and v}
@@ -600,6 +657,11 @@ class Controller:
                 cfg["palettes"] = {}
             if not isinstance(cfg["midi_show"], str):
                 cfg["midi_show"] = ""
+            try:
+                cfg["room"] = stage.check_room(cfg["room"])
+            except ValueError:
+                cfg["room"] = dict(stage.ROOM)
+            cfg["aims"] = self._keep(cfg["aims"][:MAX_AIMS], self.check_aim)
             shows = []
             for d in cfg["shows"][:MAX_SHOWS]:
                 try:
@@ -612,7 +674,10 @@ class Controller:
             try:
                 cfg["lights"] = self._check_lights(cfg["lights"], len(cfg["fixtures"]))
             except Err:
-                cfg["lights"] = []
+                cfg["lights"] = self._check_lights([], len(cfg["fixtures"]))
+            cfg["zone_levels"] = {z: _unit(v, "level") for z, v in cfg["zone_levels"].items() if isinstance(z, str) and isinstance(v, (int, float))}
+            cfg["pads"] = self._keep(cfg["pads"][:MAX_PADS], lambda d: self.check_pad(d, good, shows))
+            cfg["board"] = self._keep(cfg["board"][:MAX_PAGES], lambda d: self.check_page(d, lenient=True))
             cfg["favs"], cfg["hidden"] = self._scene_keys(cfg["favs"], good), self._scene_keys(cfg["hidden"], good)
             cfg["zones"] = {z: k for z, k in cfg["zones"].items() if isinstance(z, str) and scenedata.known(k, good)}
             try:
@@ -636,8 +701,11 @@ class Controller:
                 cfg["midi_cc"] = self._knobs(cfg["midi_cc"])
             except Err:
                 cfg["midi_cc"] = {}
-        except Err:
+        except (Err, ValueError, TypeError, AttributeError, KeyError) as e:
+            if strict:
+                raise Err("that backup could not be used: %s" % e)
             cfg = json.loads(json.dumps(DEFAULTS))
+            cfg["lights"] = self._check_lights([], len(cfg["fixtures"]))
         cfg["name"] = str(cfg["name"]).strip()[:20] or "DMXPi-" + self.id
         if not re.match(r"^([A-Z]{2})?$", cfg["country"]):
             cfg["country"] = ""
@@ -648,8 +716,23 @@ class Controller:
                 cfg["pin"] = {"salt": pin["salt"], "key": pin["key"], "iters": int(pin.get("iters", KDF_ITERS))}
         except (KeyError, TypeError, ValueError):
             pass
+        key = saved.get("mcp") if isinstance(saved, dict) else None
+        good_key = isinstance(key, dict) and isinstance(key.get("hash"), str) and re.match(r"^[0-9a-f]{64}$", key["hash"])
+        cfg["mcp"] = {"on": bool(key.get("on")), "hash": key["hash"]} if good_key else {}
         self._fit_colors(cfg)
         return cfg
+
+    @staticmethod
+    def _keep(items, check):
+        out = []
+        for d in items:
+            try:
+                d = check(d)
+            except (Err, ValueError):
+                continue
+            if not any(x["id"] == d["id"] for x in out):
+                out.append(d)
+        return out
 
     @staticmethod
     def _range(v, lo, hi, what):
@@ -668,7 +751,7 @@ class Controller:
         """Per-light settings for n lights; missing ones get the defaults."""
         if not isinstance(v, list):
             raise Err("bad lights")
-        out = []
+        out, used = [], set()
         for d in v[:n]:
             if not isinstance(d, dict):
                 raise Err("bad lights")
@@ -685,12 +768,168 @@ class Controller:
                 raise Err("extra channels are {channel: 0..255}")
             if d.get("move", "still") not in MOVES:
                 raise Err("a light moves: " + ", ".join(MOVES))
+            home, flip, lid = d.get("home") or [.5, .5], d.get("flip") or [], d.get("id")
+            if not isinstance(home, list) or len(home) != 2:
+                raise Err("home is [pan, tilt]")
+            if not isinstance(flip, list) or any(f not in ("pan", "tilt") for f in flip):
+                raise Err("flip is a list of pan and tilt")
+            if not isinstance(lid, str) or not re.match(r"^l\d{1,4}$", lid) or lid in used:
+                lid = ""
+            used.add(lid)
+            limit = d.get("limit") or []
+            if not isinstance(limit, list) or limit and (len(limit) != 2 or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= 360 for x in limit)):
+                raise Err("limit is [lean, turn]: degrees either side of the middle, or []")
+            try:
+                pos = stage.triple(d["pos"], "a position", -5, 105) if d.get("pos") else []
+                rot = [round(a % 360, 1) for a in stage.triple(d["rot"], "an orientation", -720, 720)] if d.get("rot") else []
+                tuned = tune.check(d.get("tune"))
+            except ValueError as e:
+                raise Err(str(e))
             out.append({"name": name.strip(), "level": _unit(d.get("level", 1.0), "level"), "scenes": role, "zone": zone.strip(),
                         "move": d.get("move", "still"), "swing": _unit(d.get("swing", .5), "swing"),
                         "pan": _unit(d.get("pan", .5), "pan"), "tilt": _unit(d.get("tilt", .5), "tilt"),
-                        "extra": {str(int(k)): v for k, v in extra.items()}})
+                        "extra": {str(int(k)): v for k, v in extra.items()},
+                        "id": lid, "pos": pos, "rot": rot, "home": [_unit(x, "home") for x in home], "flip": sorted(set(flip)), "beam": Controller._beam(d.get("beam")),
+                        "follow": bool(d.get("follow", True)), "amount": _unit(d.get("amount", .7), "amount"), "limit": [round(float(x), 1) for x in limit], "tune": tuned})
         while len(out) < n:
-            out.append(dict(BLANK, extra={}))
+            out.append(json.loads(json.dumps(dict(BLANK, extra={}))))
+        free = 1
+        for x in out:                   # every light has an id that stays with it when others are added or moved
+            while not x["id"]:
+                if "l%d" % free not in used:
+                    x["id"] = "l%d" % free
+                    used.add(x["id"])
+                free += 1
+        return out
+
+    @staticmethod
+    def _beam(v):
+        """A light's own zoom, gobo and so on: which one for wheels, by number; the rest 0..1."""
+        if v is None:
+            return {}
+        if not isinstance(v, dict) or any(k not in profiles.BEAM for k in v):
+            raise Err("beam settings are " + ", ".join(profiles.BEAM))
+        out = {}
+        for k, x in v.items():
+            if x is None:               # back to how it is when nothing sets it
+                continue
+            if k in profiles.SLOTTED:
+                if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= 255:
+                    raise Err("%s is a slot number" % k)
+                out[k] = int(x)
+            else:
+                out[k] = _unit(x, k)
+        return out
+
+    @staticmethod
+    def check_aim(d):
+        """A saved position: {"id", "name", "lights": {light id: {"pan", "tilt", "beam"}}}."""
+        if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", d["id"]):
+            raise Err("bad id")
+        name, lights = d.get("name"), d.get("lights")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 20 or not name.isprintable():
+            raise Err("a position needs a name of up to 20 characters")
+        if not isinstance(lights, dict) or any(not re.match(r"^l\d{1,4}$", str(k)) or not isinstance(v, dict) for k, v in lights.items()):
+            raise Err("a position is {light id: {pan, tilt, beam}}")
+        return {"id": d["id"], "name": name.strip(), "lights": {k: {"pan": round(_unit(v.get("pan", .5), "pan"), 4), "tilt": round(_unit(v.get("tilt", .5), "tilt"), 4),
+                                                                   "beam": Controller._beam(v.get("beam"))} for k, v in lights.items()}}
+
+    @staticmethod
+    def check_page(d, lenient=False):
+        """A page of the user's own controls: {"id", "name", "items": [{"id", "type", "w": 1..4, "h": 1..4, ...}]}.
+        type, and what else it takes:
+          scene {scene}  show {show}  aim {aim}: a button for one      pad {pad}: one of the "pads" buttons
+          play: what is playing, with next and shuffle                  text {name}: a heading
+          color {sel}  level {sel}  xy {sel}  beam {sel, what}: for the lights in sel (see _pick)
+          fader {what: one of KNOBS}    stage: the room in 3D           lights {sel}: a tile for each light"""
+        if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", d["id"]):
+            raise Err("bad id")
+        name, items = d.get("name"), d.get("items")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 16 or not name.isprintable():
+            raise Err("a page needs a name of up to 16 characters")
+        if not isinstance(items, list) or len(items) > MAX_WIDGETS:
+            raise Err("a page holds up to %d controls" % MAX_WIDGETS)
+        out, seen = [], set()
+        for x in items:
+            try:
+                if not isinstance(x, dict) or x.get("type") not in WIDGETS:
+                    raise Err("a control is one of " + ", ".join(WIDGETS))
+                w = {"id": x.get("id"), "type": x["type"]}
+                if not isinstance(w["id"], str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,23}$", w["id"]) or w["id"] in seen:
+                    raise Err("each control needs an id of its own")
+                for k, most in (("w", 4), ("h", 4)):
+                    v = x.get(k, 1)
+                    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= most:
+                        raise Err("%s is 1 to %d" % (k, most))
+                    w[k] = v
+                for k in ("name", "scene", "show", "aim", "pad", "sel", "what"):
+                    if x.get(k) is not None:
+                        if not isinstance(x[k], str) or len(x[k]) > 80 or not x[k].isprintable():
+                            raise Err("bad " + k)
+                        w[k] = x[k].strip()
+                need = {"scene": "scene", "show": "show", "aim": "aim", "pad": "pad", "beam": "what", "fader": "what", "text": "name"}.get(w["type"])
+                if need and not w.get(need):
+                    raise Err("a %s control needs %s" % (w["type"], need))
+                if w["type"] == "fader" and w["what"] not in KNOBS or w["type"] == "beam" and w["what"] not in profiles.BEAM:
+                    raise Err("unknown " + w["what"])
+            except Err:
+                if lenient:
+                    continue
+                raise
+            seen.add(w["id"])
+            out.append(w)
+        return {"id": d["id"], "name": name.strip(), "items": out}
+
+    def _pick(self, sel):
+        """The lights a client means, as positions in the list: a list of positions or light ids, or
+        "all", "heads", "zone:<group>", "type:<fixture type id>" or "light:<light id>"."""
+        lights, n = self.cfg["lights"], len(self.cfg["fixtures"])
+        ids = {x["id"]: i for i, x in enumerate(lights)}
+        if isinstance(sel, list):
+            out = [ids.get(x, -1) if isinstance(x, str) else x for x in sel]
+            if any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < n for i in out):
+                raise Err("bad fixture")
+            return list(dict.fromkeys(out))
+        if not isinstance(sel, str):
+            raise Err("which lights?")
+        kind, _, what = sel.partition(":")
+        if sel in ("", "all"):
+            return list(range(n))
+        if sel == "heads":
+            return [i for i, (_, p) in enumerate(profiles.rig(self.cfg)[0]) if "pan" in p.where or "tilt" in p.where]
+        if kind == "zone":
+            return [i for i, x in enumerate(lights) if x["zone"] == what]
+        if kind == "type":
+            return [i for i, x in enumerate(self.cfg["profiles"]) if x == what]
+        if kind == "light" and what in ids:
+            return [ids[what]]
+        raise Err("which lights?")
+
+    @staticmethod
+    def _scene_id(sid):
+        if not isinstance(sid, str) or not (sid.startswith(scenedata.OVER) and sid[1:] in SC.SCENE_BY_KEY or re.match(r"^[a-z0-9][a-z0-9_-]{0,31}$", sid)):
+            raise Err("bad scene id")
+        return sid
+
+    @staticmethod
+    def _scene_meta(d):
+        """What is known of a scene in Python from when it was last tried out, checked again: it can come from a file."""
+        if not isinstance(d, dict) or not isinstance(d.get("name"), str) or not 1 <= len(d["name"]) <= 30 or d.get("group") not in dict(SC.GROUPS):
+            raise Err("bad scene")
+        out = {"name": d["name"], "group": d["group"], "desc": str(d.get("desc", ""))[:120], "shuffle": bool(d.get("shuffle", True))}
+        out.update({k: True for k in ("midi", "beat", "mic", "moves", "data") if d.get(k)})
+        if isinstance(d.get("knobs"), dict):
+            out["knobs"] = {k: str(v)[:14] for k, v in d["knobs"].items() if k in ("a", "b")}
+        if d.get("heads") is not None:
+            try:
+                out["heads"] = parts.check(d["heads"]) if d["heads"] else False
+            except ValueError as e:
+                raise Err(str(e))
+        fog = d.get("fog")
+        if isinstance(fog, list) and len(fog) == 2 and all(isinstance(x, (int, float)) for x in fog) and 20 <= fog[0] <= 3600 and 1 <= fog[1] <= 20:
+            out["fog"] = fog
+        if isinstance(d.get("look"), str) and re.match(r"^[0-9a-f]{0,400}$", d["look"]):
+            out["look"] = d["look"]
         return out
 
     @staticmethod
@@ -842,6 +1081,10 @@ class Controller:
                     if st["move"] not in MOVES:
                         raise ValueError("lights move: " + ", ".join(MOVES))
                     out["steps"][-1]["move"] = st["move"]
+                if st.get("aim"):                   # the saved position the heads go to
+                    if not isinstance(st["aim"], str) or len(st["aim"]) > 24:
+                        raise Err("bad position")
+                    out["steps"][-1]["aim"] = st["aim"]
                 if st.get("mood", "any") not in ("any", "calm", "lively"):
                     raise Err("mood is any, calm or lively")
             except Err as e:
@@ -885,6 +1128,13 @@ class Controller:
             spans.append((addr, addr + prof.n - 1, label))
             if kind == "fog":
                 fog_out.append({"addr": addr, "profile": pid})
+                src = fog[int(label.split()[-1]) - 1]
+                for k, lo, hi in (("pos", -5, 105), ("rot", -720, 720)):
+                    if src.get(k):
+                        try:
+                            fog_out[-1][k] = stage.triple(src[k], "a position", lo, hi)
+                        except ValueError as e:
+                            raise Err(str(e))
         spans.sort()
         for (a0, a1, la), (b0, b1, lb) in zip(spans, spans[1:]):
             if b0 <= a1:
@@ -912,10 +1162,10 @@ class Controller:
             if self._save_timer:
                 self._save_timer.cancel()
                 self._save_timer = None
-            text = json.dumps(self.cfg, indent=1)
+            text = json.dumps(dict(self.cfg, scene_lib={k: v for k, v in self.cfg["scene_lib"].items() if not scenedata.is_code(v)}), indent=1)
         tmp = self.data / "config.json.tmp"
         try:
-            with open(tmp, "w") as f:
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:      # nobody's scenes get to read this
                 f.write(text)
                 f.flush()
                 os.fsync(f.fileno())
@@ -946,9 +1196,11 @@ class Controller:
                 "show": c["show"], "show_step": self.engine.step_index, "shows_rev": self.shows_rev,
                 "dwell": c["dwell"], "fade": round(c["fade"], 2), "music_depth": round(c["music_depth"], 3), "music_dyn": round(c["music_dyn"], 3), "music_kick": round(c["music_kick"], 3),
                 "zones": dict(c["zones"]), "palette": [list(x) for x in c["palette"]], "favs": list(c["favs"]), "hidden": list(c["hidden"]),
-                "shuffle_favs": c["shuffle_favs"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
+                "shuffle_favs": c["shuffle_favs"], "movers": c["movers"], "blackout": self.engine.blackout, "tz": c["tz"], "place": list(c["place"]),
                 "mic_gain": self.audio.gain, "tapping": self.audio.tap_until > time.monotonic(),
                 "palettes": dict(c["palettes"]), "midi_show": c["midi_show"], "units": [dict(u, status=self.artnet.status(k)) for k, u in enumerate(c["units"])], "artnet_in": dict(c["artnet_in"]), "taken": getattr(self.engine, "taken", ""), "no_uv": c["no_uv"], "no_strobe": c["no_strobe"], "midi_cc": dict(c["midi_cc"]), "midi": self.midi.status, "midi_name": self.midi.device, "mics": list(self.audio.inputs),
+                "room": dict(c["room"]), "aims": json.loads(json.dumps(c["aims"])), "zone_levels": dict(c["zone_levels"]), "board": json.loads(json.dumps(c["board"])),
+                "scene_err": self.engine.scene_err, "mcp": bool(c["mcp"].get("on")), "testing": len(self.engine.tests),
             }
 
     def wait_state(self, rev, timeout):
@@ -1073,7 +1325,7 @@ class Controller:
             "name": self.cfg["name"], "id": self.id, "controller": self.id, "version": __version__, "proto": PROTO,
             "locked": False, "iters": KDF_ITERS,
             "max_fixtures": MAX_FIXTURES, "max_fog": MAX_FOG, "format": profiles.FORMAT,
-            "types": profiles.catalogue(self.cfg["library"]),
+            "types": self._types(), "roles": {"light": list(profiles.LIGHT_ROLES), "fog": list(profiles.FOG_ROLES), "slots": list(profiles.SLOTTED), "beam": list(profiles.BEAM)}, "bodies": list(profiles.BODIES),
             "ssh": SSH_USER if os.path.exists("/home/%s/.ssh/authorized_keys" % SSH_USER) else None,
             "groups": [{"key": k, "name": n} for k, n in SC.GROUPS],
             "scenes": scenedata.listing(self.cfg["scene_lib"]), "scene_format": scenedata.FORMAT, "moves": list(MOVES),
@@ -1082,6 +1334,13 @@ class Controller:
             "triggers": json.loads(json.dumps(self.cfg["triggers"])), "pins": gpio.PINS if self.pins.available() else [], "max_plan": MAX_PLAN,
             "state": self.state(),
         }
+
+    def _types(self):
+        return profiles.catalogue(self.cfg["library"], set(self.cfg["profiles"]) | {f["profile"] for f in self.cfg["fog"]})
+
+    def op_types(self, m):
+        """The fixture types again: those in use come with what they can do, so this is asked for when the rig changes."""
+        return {"types": self._types()}
 
     def op_get(self, m):
         return {"state": self.state()}
@@ -1094,6 +1353,8 @@ class Controller:
                 if not isinstance(m["on"], bool):
                     raise Err("bad on")
                 new["on"] = m["on"]
+                if not m["on"]:
+                    self.engine.tuning = None
             if "beat_mult" in m:
                 if isinstance(m["beat_mult"], bool) or m["beat_mult"] not in (.5, 1, 2):
                     raise Err("beat_mult is 0.5, 1 or 2")
@@ -1116,6 +1377,23 @@ class Controller:
                 new["fog_every"] = self._fog_num(m["fog_every"], FOG_EVERY, True)
             if "fog_for" in m:
                 new["fog_for"] = self._fog_num(m["fog_for"], FOG_FOR, False)
+            if "room" in m:
+                try:
+                    new["room"] = stage.check_room(m["room"])
+                except ValueError as e:
+                    raise Err(str(e))
+            if "board" in m:
+                if not isinstance(m["board"], list) or len(m["board"]) > MAX_PAGES:
+                    raise Err("up to %d pages" % MAX_PAGES)
+                new["board"] = [self.check_page(d) for d in m["board"]]
+                if len({d["id"] for d in new["board"]}) != len(new["board"]):
+                    raise Err("two pages share an id")
+            if "zone_level" in m:       # {"zone": group, "level": 0..1}
+                z = m["zone_level"]
+                if not isinstance(z, dict) or not isinstance(z.get("zone"), str) or not z["zone"] or len(z["zone"]) > 16:
+                    raise Err("zone_level is {zone, level}")
+                used = {x["zone"] for x in c["lights"]}
+                new["zone_levels"] = {k: v for k, v in dict(c["zone_levels"], **{z["zone"]: _unit(z.get("level"), "level")}).items() if v < .999 and k in used}
             for k in ("favs", "hidden"):
                 if k in m:
                     new[k] = self._scene_keys(m[k], c["scene_lib"])
@@ -1188,7 +1466,7 @@ class Controller:
                     self.audio.set_gain(m["mic_gain"])
                 except ValueError as e:
                     raise Err(str(e))
-            for k in ("shuffle", "music", "fog_cues", "shuffle_favs", "no_uv", "no_strobe"):
+            for k in ("shuffle", "music", "fog_cues", "shuffle_favs", "movers", "no_uv", "no_strobe"):
                 if k in m:
                     if not isinstance(m[k], bool):
                         raise Err("bad " + k)
@@ -1200,7 +1478,7 @@ class Controller:
             n = len(c["fixtures"])
             if "color" in m:
                 col = _color(m["color"])
-                targets = m.get("targets")
+                targets = self._pick(m["sel"]) if "sel" in m else m.get("targets")
                 if targets is None:
                     targets = list(range(n))
                 if not isinstance(targets, list) or any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < n
@@ -1253,20 +1531,213 @@ class Controller:
         self.engine.hit(m["scene"], self._range(m.get("secs", 3), .2, 60, "seconds"), bool(m.get("fog")))
 
     def op_light_set(self, m):
-        """Aim one light, or set one of its extra channels, at once: {"index", "pan", "tilt", "extra": {channel: value}}."""
+        """Change some lights at once, leaving everything else about them: "index" for one, or "sel" for
+        several (see _pick), and any of name, level, scenes, zone, pan, tilt, move, swing, extra
+        {channel: value}, pos [x, y, z], rot [turn, lean, spin], home, flip, beam {zoom, gobo, ...}.
+        "at": [x, y, z] aims heads at a spot in the room, "to": "home" sends them home, "fan": {"pan": .2}
+        spreads them evenly either side, "by": {"pan": .01} moves each from where it is, and "over":
+        seconds makes them take their time."""
         with self.lock:
-            i, lights = m.get("index"), [dict(x) for x in self._check_lights(self.cfg["lights"], len(self.cfg["fixtures"]))]
-            if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(lights):
-                raise Err("bad fixture")
-            for k in ("pan", "tilt", "move", "swing"):
-                if k in m:
-                    lights[i][k] = m[k]
-            if "extra" in m:
-                if not isinstance(m["extra"], dict):
-                    raise Err("extra channels are {channel: 0..255}")
-                lights[i]["extra"] = dict(lights[i]["extra"], **m["extra"])
+            lights = [dict(x) for x in self._check_lights(self.cfg["lights"], len(self.cfg["fixtures"]))]
+            which = self._pick(m["sel"]) if "sel" in m else self._pick([m.get("index")])
+            keys = ("name", "level", "scenes", "zone", "pan", "tilt", "move", "swing", "pos", "rot", "home", "flip", "follow", "amount", "limit")
+            rig = profiles.rig(self.cfg)[0]
+            for part in ("fan", "by"):
+                v = m.get(part, {})
+                if not isinstance(v, dict) or any(k not in ("pan", "tilt") + profiles.SMOOTH or isinstance(x, bool) or not isinstance(x, (int, float)) for k, x in v.items()):
+                    raise Err("%s is {pan, tilt, zoom, ...: how far}" % part)
+            for k, i in enumerate(which):
+                x = lights[i]
+                x.update({key: m[key] for key in keys if key in m})
+                if "extra" in m:
+                    if not isinstance(m["extra"], dict):
+                        raise Err("extra channels are {channel: 0..255}")
+                    x["extra"] = {ch: v for ch, v in dict(x["extra"], **m["extra"]).items() if v is not None}
+                if "beam" in m:
+                    if not isinstance(m["beam"], dict):
+                        raise Err("beam is {zoom: 0..1, gobo: number, ...}")
+                    x["beam"] = dict(x["beam"], **m["beam"])
+                if m.get("to") == "home":
+                    x["pan"], x["tilt"] = x["home"]
+                if "at" in m:
+                    try:
+                        spot = stage.triple(m["at"], "a spot", -50, 150)
+                    except ValueError as e:
+                        raise Err(str(e))
+                    prof = rig[i][1]
+                    pos, rot = stage.place(i, len(lights), self.cfg["room"], x, prof)
+                    if "pan" in prof.where or "tilt" in prof.where:
+                        x["pan"], x["tilt"] = stage.aim(pos, rot, spot, prof.move, x["flip"], (x["pan"], x["tilt"]))
+                side = 2 * k / (len(which) - 1) - 1 if len(which) > 1 else 0
+                for part, by in ((m.get("by", {}), 1), (m.get("fan", {}), side)):
+                    for key, v in part.items():
+                        if key in ("pan", "tilt"):
+                            x[key] = _unit(x[key], key) + by * v
+                        else:
+                            x["beam"] = dict(x["beam"], **{key: x["beam"].get(key, .5) + by * v})
+            if "over" in m:
+                self.engine.move_over(self._range(m["over"], 0, 60, "over"))
             self.cfg["lights"] = self._check_lights(lights, len(lights))
+            gone = {x["zone"] for x in self.cfg["lights"]}
+            self.cfg["zone_levels"] = {z: v for z, v in self.cfg["zone_levels"].items() if z in gone}
         self._bump(save=True)
+
+    def op_fog_place(self, m):
+        """Where a fog machine stands: {"index", "pos", "rot"}."""
+        with self.lock:
+            i, fog = m.get("index"), [dict(f) for f in self.cfg["fog"]]
+            if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(fog):
+                raise Err("bad fog machine")
+            fog[i].update({k: m[k] for k in ("pos", "rot") if k in m})
+            self.cfg["fog"] = self._check_rig(self.cfg["fixtures"], self.cfg["profiles"], fog, self.cfg["library"])[2]
+        self._bump(save=True)
+
+    # ---- saved positions of the moving heads
+    def op_aim_put(self, m):
+        """Save where heads point now, with their zoom, gobo and so on: {"id", "name", "sel"}; or a whole one, as "aim"."""
+        with self.lock:
+            if "aim" in m:
+                d = self.check_aim(m["aim"])
+            else:
+                heads = self._pick(m.get("sel", "heads"))
+                if not heads:
+                    raise Err("no lights to save a position for")
+                now = {self.cfg["lights"][i]["id"]: self.cfg["lights"][i] for i in heads}
+                d = self.check_aim({"id": m.get("id"), "name": m.get("name"), "lights": {k: {"pan": x["pan"], "tilt": x["tilt"], "beam": x["beam"]} for k, x in now.items()}})
+            aims = [d if x["id"] == d["id"] else x for x in self.cfg["aims"]]
+            if d not in aims:
+                aims.append(d)
+            if len(aims) > MAX_AIMS:
+                raise Err("this controller already holds %d positions" % MAX_AIMS)
+            self.cfg["aims"] = aims
+        self._bump(save=True)
+
+    def op_aim_go(self, m):
+        """Send the heads to a saved position: {"id", "over": seconds (absent: the usual crossfade)}."""
+        with self.lock:
+            d = next((x for x in self.cfg["aims"] if x["id"] == m.get("id")), None)
+            if not d:
+                raise Err("unknown position")
+            self.engine.move_over(self._range(m.get("over", self.cfg["fade"]), 0, 60, "over"))
+            self.cfg["lights"] = [dict(x, **json.loads(json.dumps(d["lights"][x["id"]]))) if x["id"] in d["lights"] else x for x in self.cfg["lights"]]
+        self._bump(save=True)
+
+    def op_aim_remove(self, m):
+        with self.lock:
+            aims = [x for x in self.cfg["aims"] if x["id"] != m.get("id")]
+            if len(aims) == len(self.cfg["aims"]):
+                raise Err("unknown position")
+            self.cfg["aims"] = aims
+        self._bump(save=True)
+
+    # ---- trying channels out
+    def op_dmx_test(self, m):
+        """Hold raw channel values for a while, whatever is playing, to find out what they do:
+        {"addr": first channel, "values": [0..255, or null to let go], "secs"}, or {"stop": true}."""
+        if m.get("stop"):
+            self.engine.tests = {}
+            self._bump()
+            return
+        addr, values = m.get("addr"), m.get("values")
+        top = 512 * (1 + len(self.cfg["units"]))
+        if isinstance(addr, bool) or not isinstance(addr, int) or not 1 <= addr <= top:
+            raise Err("the address is 1 to %d" % top)
+        if (not isinstance(values, list) or not 1 <= len(values) <= 512 or addr - 1 + len(values) > top
+                or any(v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 255) for v in values)):
+            raise Err("values are 0 to 255, for channels that exist")
+        self.engine.test(addr - 1, values, self._range(m.get("secs", TEST_SECS), .2, 120, "seconds"))
+
+    def _tuned(self, m):
+        i = self._pick([m.get("index")])[0]
+        return i, profiles.rig(self.cfg)[0][i][1]
+
+    def op_tune_plan(self, m):
+        """What to step through to tune a moving head's zoom and focus to the room, see tune.plan: {"index"}."""
+        with self.lock:
+            i, prof = self._tuned(m)
+            x = self.cfg["lights"][i]
+            pos, rot = stage.place(i, len(self.cfg["lights"]), self.cfg["room"], x, prof)
+            try:
+                return {"steps": tune.plan(prof, pos, rot, x, self.cfg["room"])}
+            except ValueError as e:
+                raise Err(str(e))
+
+    def op_tune_show(self, m):
+        """Point that light somewhere and show a pattern in white, everything else dark: {"index", "pan", "tilt", "zoom", "focus",
+        "wheel": "gobo", "gobo2" or "", "slot", "secs"}. It ends by itself unless asked for again. The light's limits still hold."""
+        i, prof = self._tuned(m)
+        beam = {k: _unit(m[k], k) for k in ("zoom", "focus") if k in m and k in prof.can}
+        if m.get("wheel"):
+            if m["wheel"] not in tune.WHEELS or m["wheel"] not in prof.can:
+                raise Err("this light has no such pattern wheel")
+            beam.update(self._beam({m["wheel"]: m.get("slot", tune.pattern(prof, m["wheel"]))}))
+        self.engine.tuning = {"index": i, "pan": _unit(m.get("pan", .5), "pan"), "tilt": _unit(m.get("tilt", .5), "tilt"), "beam": beam,
+                              "until": time.monotonic() + self._range(m.get("secs", 45), .2, 120, "seconds")}
+
+    def op_tune_stop(self, m):
+        self.engine.tuning = None
+
+    def op_tune_save(self, m):
+        """Keep a tuning: {"index", "stops", "sharp"}, or with no stops forget it. The light's own zoom and focus go back to the middle, which is now as tuned."""
+        with self.lock:
+            i, prof = self._tuned(m)
+            x = dict(self.cfg["lights"][i])
+            try:
+                x["tune"] = tune.check({"type": prof.id, "stops": m["stops"], "sharp": m.get("sharp")} if m.get("stops") else None)
+            except ValueError as e:
+                raise Err(str(e))
+            x["beam"] = {k: v for k, v in x["beam"].items() if k not in ("zoom", "focus")}
+            self.cfg["lights"] = [x if k == i else y for k, y in enumerate(self.cfg["lights"])]
+            self.engine.tuning = None
+        self._bump(save=True)
+
+    def op_dmx_look(self, m):
+        """Try a whole fixture out before it is set up: {"type": an id or a definition, "addr", "color": six numbers,
+        "dim", "strobe": 0..1 or null, "pan", "tilt", "beam", "secs"} works out its channels and holds them, as dmx.test does."""
+        try:
+            t = m.get("type")
+            prof = profiles.lookup(t, self.cfg["library"]) if isinstance(t, str) else profiles.Profile(t)
+        except ValueError as e:
+            raise Err(str(e))
+        if prof is None:
+            raise Err("unknown fixture type")
+        if prof.kind == "fog":
+            values = prof.fog(_unit(m.get("dim", 1), "dim"))
+        else:
+            strobe = m.get("strobe")
+            values = prof.light(_color(m.get("color", [1, 1, 1, 0, 0, 0])), None if strobe is None else _unit(strobe, "strobe"), _unit(m.get("dim", 1), "dim"), 0.0,
+                                _unit(m.get("pan", .5), "pan"), _unit(m.get("tilt", .5), "tilt"), not self.cfg["no_uv"], self._beam(m.get("beam")))
+        self.op_dmx_test({"addr": m.get("addr"), "values": list(values), "secs": m.get("secs", TEST_SECS)})
+        return {"values": list(values)}
+
+    def op_dmx_read(self, m):
+        """The channel values going out now: {"addr", "count"}."""
+        addr, count = m.get("addr", 1), m.get("count", 32)
+        if any(isinstance(v, bool) or not isinstance(v, int) for v in (addr, count)) or not 1 <= addr <= 4096 or not 1 <= count <= 512:
+            raise Err("which channels?")
+        with self.dmx.lock:
+            wire = bytes(self.dmx.data[1:513])
+        wire += bytes(getattr(self.engine, "wire2", b"")).ljust(512 * 7, b"\0")
+        return {"addr": addr, "values": list(wire[addr - 1:addr - 1 + count])}
+
+    def op_dmx_free(self, m):
+        """The first free start address for a fixture of so many channels: {"channels", "unit": 0 for the adapter, "count"}."""
+        n, unit, count = m.get("channels", 1), m.get("unit", 0), m.get("count", 1)
+        if any(isinstance(v, bool) or not isinstance(v, int) for v in (n, unit, count)) or not 1 <= n <= 512 or not 0 <= unit <= len(self.cfg["units"]) or not 1 <= count <= MAX_FIXTURES:
+            raise Err("how many channels?")
+        lights, fog = profiles.rig(self.cfg)
+        taken = set()
+        for a, p in lights + fog:
+            taken.update(range(a, a + p.n))
+        out, a, top = [], 512 * unit + 1, 512 * unit + 512
+        while a + n - 1 <= top and len(out) < count:
+            clash = [x for x in range(a, a + n) if x in taken]
+            if clash:
+                a = clash[-1] + 1
+            else:
+                out.append(a)
+                a += n
+        return {"addrs": out}
 
     # ---- the schedule and the triggers
     def _plan_put(self, key, d):
@@ -1316,6 +1787,8 @@ class Controller:
 
     def op_preview(self, m):
         out = {"px": self.engine.preview(), "fog": self.engine.fogging}
+        if m.get("stage"):
+            out["st"] = self.engine.stage()
         au, now = self.audio, time.monotonic()
         if au.status == "ok" or au.active(now):     # for the level meter
             out["mic"] = [round(100 * v) for v in [au.level] + list(au.bands)]
@@ -1389,10 +1862,36 @@ class Controller:
             self.cfg["show"] = ""
         self._bump(save=True)
 
+    def op_looks(self, m):
+        """{scene key: its look} for the keys asked for, or for every scene. See scenedata.look."""
+        lib = self.cfg["scene_lib"]
+        keys = m.get("keys") if isinstance(m.get("keys"), list) else [s["key"] for s in scenedata.listing(lib)]
+        out = {}
+        for key in keys[:200]:
+            if not isinstance(key, str) or not scenedata.known(key, lib):
+                continue
+            mine = scenedata.code_of(key, lib)
+            if mine:                    # drawn when it was saved, by the process that ran it
+                out[key] = mine["meta"].get("look", "")
+                continue
+            sig = (key, json.dumps(lib.get(key[len(scenedata.PREFIX):]), sort_keys=True) if key.startswith(scenedata.PREFIX) else "")
+            if sig not in self.looks:
+                try:
+                    self.looks[sig] = scenedata.look(key, lib)
+                except Exception as e:
+                    print("no look for", key, repr(e), flush=True)
+                    self.looks[sig] = ""
+                time.sleep(.01)         # the lights come first: let their frames through in between
+            out[key] = self.looks[sig]
+        if len(self.looks) > 400:       # scenes edited many times over
+            self.looks.clear()
+        return {"looks": out}
+
     def op_scene_get(self, m):
         """The full description of a scene stored on this controller, for editing."""
         sid = m.get("id") if isinstance(m.get("id"), str) else ""
-        d = self.cfg["scene_lib"].get(sid) or scenedata.BUILTIN_BY_KEY.get(sid)    # the built-in ones too: to share, or start from
+        d = self.cfg["scene_lib"].get(sid) if not scenedata.is_code(self.cfg["scene_lib"].get(sid)) else None
+        d = d or scenedata.BUILTIN_BY_KEY.get(sid)    # the built-in ones too: to share, or start from
         if d is None:
             raise Err("unknown scene")
         return {"scene": json.loads(json.dumps(d))}
@@ -1420,12 +1919,14 @@ class Controller:
             raise Err(str(e))
         with self.lock:
             lib = dict(self.cfg["scene_lib"])
+            if scenedata.is_code(lib.get(d["id"])):
+                scenecode.write_store(self.data / "scenes", d["id"], None)
             lib[d["id"]] = d
             if len(lib) > MAX_SCENES:
                 raise Err("this controller already holds %d extra scenes" % MAX_SCENES)
             self.cfg["scene_lib"] = lib
             if self.cfg["scene"] == scenedata.PREFIX + d["id"]:
-                self.engine.source = None      # it is playing: restart it with the new description
+                self.engine.reload()           # it is playing: restart it with the new description
         self._bump(save=True)
         return {"scenes": scenedata.listing(lib)}
 
@@ -1433,14 +1934,234 @@ class Controller:
         sid = m.get("id")
         with self.lock:
             lib = dict(self.cfg["scene_lib"])
-            if not isinstance(sid, str) or lib.pop(sid, None) is None:
+            had = lib.pop(sid, None) if isinstance(sid, str) else None
+            if had is None:
                 raise Err("unknown scene")
+            if scenedata.is_code(had):
+                scenecode.write_store(self.data / "scenes", sid, None)
             self.cfg["scene_lib"] = lib
             if self.cfg["scene"] == scenedata.PREFIX + sid:
                 self.cfg["scene"] = SC.SCENES[0].key
             self.cfg["levels"] = {k: v for k, v in self.cfg["levels"].items() if k != scenedata.PREFIX + sid}
         self._bump(save=True)
         return {"scenes": scenedata.listing(lib)}
+
+    # ---- scenes as Python
+    def op_scene_help(self, m):
+        """How to write a scene: {"sections": [{"title", "text", "rows", "code", "for"}], "move": a line that makes a Layers scene move}."""
+        from . import guide
+        return {"sections": guide.SECTIONS, "move": guide.MOVE_LINE}
+
+    def op_scene_code(self, m):
+        """The Python of any scene: {"key"} gives {"files": {name: text}, "from": "builtin" | "mine" | "layers", "edited"}.
+        {"original": true} gives a built-in scene as it came."""
+        key, lib = m.get("key"), self.cfg["scene_lib"]
+        if not scenedata.known(key, lib):
+            raise Err("unknown scene")
+        mine = scenedata.code_of(key, lib)
+        builtin = key in SC.SCENE_BY_KEY
+        if mine and not (builtin and m.get("original")):
+            return {"key": key, "files": dict(mine["files"]), "from": "mine", "edited": builtin}
+        if builtin:
+            return {"key": key, "files": scenecode.builtin_files(key), "from": "builtin", "edited": bool(mine)}
+        return {"key": key, "files": {scenecode.MAIN: scenedata.as_python(lib[key[len(scenedata.PREFIX):]])}, "from": "layers", "edited": False}
+
+    def _try(self, key, files):
+        """Run a scene's code in the process set aside for that. Returns (what it is, None) or (None, the problem)."""
+        try:
+            got = codehost.check(self.bench, key, files)
+        except codehost.Broken as e:
+            return None, {"err": str(e), "line": e.line, "file": e.file}
+        return got, None
+
+    def op_scene_check(self, m):
+        """Try a scene's code out without keeping it: {"files"} gives {"scene", "look", "ms", "prints"} or {"problem": {err, line, file}}."""
+        got, problem = self._try("check", m.get("files"))
+        if problem:
+            return {"problem": problem}
+        return {"problem": None, "scene": got["meta"], "look": got["look"], "ms": got["ms"], "aims": got["aims"], "prints": got["prints"]}
+
+    def op_scene_try(self, m):
+        """Play a draft on the lights for a while without keeping it: {"files", "secs"}; secs 0 ends it."""
+        if m.get("secs") == 0:
+            if self.engine.cue:
+                self.engine.cue[1] = 0.0
+            return {"problem": None}
+        got, problem = self._try("draft", m.get("files"))
+        if problem:
+            return {"problem": problem}
+        self.engine.hit({"files": got["files"], "meta": self._scene_meta(got["meta"])}, self._range(m.get("secs", 20), 1, 120, "seconds"))
+        return {"problem": None, "look": got["look"], "ms": got["ms"], "aims": got["aims"], "prints": got["prints"]}
+
+    def op_scene_save(self, m):
+        """Keep a scene's code: {"key": a scene to change, or "id": for a new one, "files"}. Code that does
+        not run is not kept: the reply then has "problem". A built-in scene keeps its original (see scene.restore)."""
+        lib, key = self.cfg["scene_lib"], m.get("key")
+        if key is not None:
+            if not scenedata.known(key, lib):
+                raise Err("unknown scene")
+            sid = key[len(scenedata.PREFIX):] if key.startswith(scenedata.PREFIX) else scenedata.OVER + key
+        else:
+            sid = self._scene_id(m.get("id"))
+            if sid.startswith(scenedata.OVER) or sid in lib:
+                raise Err("there is already a scene with that id")
+            key = scenedata.PREFIX + sid
+        got, problem = self._try(sid, m.get("files"))
+        if problem:
+            return {"problem": problem}
+        entry = {"files": got["files"], "meta": self._scene_meta(dict(got["meta"], look=got["look"]))}
+        with self.lock:
+            lib = dict(self.cfg["scene_lib"])
+            lib[sid] = entry
+            if len(lib) > MAX_SCENES:
+                raise Err("this controller already holds %d scenes of your own" % MAX_SCENES)
+            scenecode.write_store(self.data / "scenes", sid, entry)
+            self.cfg["scene_lib"] = lib
+            self.engine.reload()
+        self._bump(save=True)
+        return {"problem": None, "key": key, "scenes": scenedata.listing(lib), "ms": got["ms"], "aims": got["aims"], "prints": got["prints"], "look": got["look"]}
+
+    def op_scene_restore(self, m):
+        """Put a built-in scene back as it came."""
+        with self.lock:
+            lib = dict(self.cfg["scene_lib"])
+            sid = scenedata.OVER + str(m.get("key"))
+            if lib.pop(sid, None) is None:
+                raise Err("that scene is as it came")
+            scenecode.write_store(self.data / "scenes", sid, None)
+            self.cfg["scene_lib"] = lib
+            self.engine.reload()
+        self._bump(save=True)
+        return {"scenes": scenedata.listing(lib)}
+
+    # ---- backup: everything set up on this controller, as one file
+    def backup(self, parts=None):
+        """The settings as a file to keep, or to put on another controller. Never the PIN, the Wi-Fi or an AI tool's key."""
+        with self.lock:
+            now = json.loads(json.dumps(self.cfg))
+        keep = {k: now[k] for p, keys in PARTS.items() if parts is None or p in parts for k in keys}
+        return {"dmxpi": "backup", "format": 1, "version": __version__, "from": now["name"], "made": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "settings": keep}
+
+    def op_config_export(self, m):
+        """The backup as text, in pieces: {"at": offset} gives {"text", "size"}. Start at 0."""
+        at = m.get("at", 0)
+        if isinstance(at, bool) or not isinstance(at, int) or at < 0:
+            raise Err("bad offset")
+        if at == 0 or not self._coming.get("out"):
+            self._coming["out"] = json.dumps(self.backup(self._parts(m.get("parts"))), indent=1)      # ASCII: a piece is as many bytes as characters
+        text = self._coming["out"]
+        return {"text": text[at:at + CHUNK], "size": len(text), "name": re.sub(r"[^A-Za-z0-9-]+", "-", self.cfg["name"]).strip("-") or "dmxpi"}
+
+    @staticmethod
+    def _parts(v):
+        if v is None:
+            return None
+        if not isinstance(v, list) or any(p not in PARTS for p in v):
+            raise Err("parts are " + ", ".join(PARTS))
+        return v
+
+    def op_config_import(self, m):
+        """Use a backup: {"text": a piece, "at": offset} as many times as it takes, then {"apply": false} to
+        see what it holds, or {"apply": true, "parts": [...]} to use it. What was there can be put back (config.undo)."""
+        if "text" in m:
+            at, text = m.get("at", 0), m["text"]
+            if not isinstance(text, str) or isinstance(at, bool) or not isinstance(at, int):
+                raise Err("bad piece")
+            had = self._coming.get("in", "") if at else ""
+            if len(had) != at or at + len(text) > MAX_BACKUP:
+                raise Err("the pieces do not fit together; start again")
+            self._coming["in"] = had + text
+            if "apply" not in m:
+                return {"size": at + len(text)}
+        try:
+            d = json.loads(self._coming.get("in", ""))
+        except ValueError:
+            raise Err("that is not a DMXPi backup")
+        if not isinstance(d, dict) or d.get("dmxpi") != "backup" or not isinstance(d.get("settings"), dict):
+            raise Err("that is not a DMXPi backup")
+        if d.get("format") != 1:
+            raise Err("that backup was made by a newer DMXPi; update this one first")
+        found = [p for p, keys in PARTS.items() if any(k in d["settings"] for k in keys)]
+        parts = self._parts(m.get("parts")) or [p for p in found if p != "name"]
+        cfg, count = self._merge(d["settings"], parts)
+        out = {"from": str(d.get("from", ""))[:40], "made": str(d.get("made", ""))[:40], "version": str(d.get("version", ""))[:20], "found": found, "holds": count, "applied": False}
+        if m.get("apply"):
+            self._use(cfg)
+            self._coming.pop("in", None)
+            out["applied"] = True
+        return out
+
+    def _merge(self, settings, parts):
+        """This controller's settings with those parts of a backup in place of its own, checked, and what of the backup survives that."""
+        with self.lock:
+            now = json.loads(json.dumps(self.cfg))
+        new = dict(now, **{k: settings[k] for p in parts for k in PARTS[p] if k in settings})
+        cfg = self._clean(new, strict=True)
+        if "name" in parts and len(cfg["name"].encode()) > 20:
+            cfg["name"] = now["name"]
+        given = lambda k: len(settings.get(k) or [])
+        count = {}
+        for part, key, what in (("rig", "fixtures", "lights"), ("rig", "fog", "fog machines"), ("rig", "library", "fixture types"), ("rig", "aims", "positions"),
+                                ("scenes", "scene_lib", "scenes of your own"), ("shows", "shows", "shows"), ("plan", "schedule", "schedule entries"),
+                                ("plan", "triggers", "triggers"), ("board", "board", "board pages"), ("board", "pads", "buttons")):
+            if part in parts and given(key):
+                count[what] = [len(cfg[key]), given(key)]
+        return cfg, count
+
+    def _use(self, cfg, undo=True):
+        """Replace the settings while everything runs."""
+        with self.lock:
+            if undo:
+                (self.data / "undo.json").write_text(json.dumps(self.backup()))
+                os.chmod(self.data / "undo.json", 0o600)
+            old = self.cfg["scene_lib"]
+            for sid in old:
+                if scenedata.is_code(old[sid]) and old[sid] != cfg["scene_lib"].get(sid):
+                    scenecode.write_store(self.data / "scenes", sid, None)
+            for sid, d in cfg["scene_lib"].items():
+                if scenedata.is_code(d) and d != old.get(sid):
+                    scenecode.write_store(self.data / "scenes", sid, d)
+            renamed = cfg["name"] != self.cfg["name"]
+            self.cfg.update(cfg)            # the same dict: the engine holds on to it
+            self.engine.seq = None
+            self.engine.reload()
+            self.artnet.set_targets(cfg["units"])
+            self.artnet.listen, self.artnet.base = cfg["artnet_in"]["on"], cfg["artnet_in"]["universe"]
+            self.shows_rev += 1
+        self._bump(save=True)
+        if renamed:
+            if self.on_rename:
+                self.on_rename(cfg["name"])
+            self.announce()
+
+    def op_config_undo(self, m):
+        """Put back what was there before the last backup was used."""
+        try:
+            d = json.loads((self.data / "undo.json").read_text())
+        except (OSError, ValueError):
+            raise Err("there is nothing to put back")
+        self._use(self._merge(d["settings"], list(PARTS))[0], undo=False)
+        (self.data / "undo.json").unlink()
+
+    # ---- AI tools
+    def op_mcp_set(self, m):
+        """Let AI tools in, or not: {"on"}. A key is made the first time, and again with {"new_key": true}; it is shown only then."""
+        out = {}
+        if not isinstance(m.get("on"), bool):
+            raise Err("on or off?")
+        with self.lock:
+            had = dict(self.cfg["mcp"])
+            if m["on"] and (m.get("new_key") or not had.get("hash")):
+                out["key"] = "dmxpi_" + secrets.token_urlsafe(24)
+                had["hash"] = hashlib.sha256(out["key"].encode()).hexdigest()
+            self.cfg["mcp"] = dict(had, on=m["on"]) if had.get("hash") else {}
+        self._bump(save=True)
+        return out
+
+    def mcp_ok(self, key):
+        want = self.cfg["mcp"].get("hash")
+        return bool(self.cfg["mcp"].get("on") and want and isinstance(key, str)
+                    and hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(), want))
 
     def op_type_put(self, m):
         """Store a fixture definition on this controller (from the app's library)."""
@@ -1459,7 +2180,30 @@ class Controller:
             self._check_rig(self.cfg["fixtures"], self.cfg["profiles"], self.cfg["fog"], lib)
             self.cfg["library"] = lib
         self._bump(save=True)
-        return {"types": profiles.catalogue(lib)}
+        return {"types": self._types()}
+
+    def op_type_check(self, m):
+        """Check a fixture definition without keeping it: {"type"} gives it back tidied up, or an error that says what is wrong."""
+        try:
+            prof = profiles.Profile(m.get("type"))
+        except ValueError as e:
+            raise Err(str(e))
+        return {"type": json.loads(json.dumps(prof.data))}
+
+    def op_type_convert(self, m):
+        """Read a fixture file from open-fixture-library.org: {"fixture"} gives its "modes"; with "mode" and "maker", a
+        definition for that mode as "type", and "notes" on what to look at."""
+        fx = m.get("fixture")
+        try:
+            modes = ofl.modes(fx)
+            if not m.get("mode"):
+                return {"name": str(fx["name"])[:60], "modes": modes}
+            d, notes = ofl.convert(fx, m["mode"], m.get("maker", ""), m.get("key", ""))
+        except ValueError as e:
+            raise Err(str(e))
+        except (KeyError, TypeError, AttributeError, IndexError):
+            raise Err("that fixture file could not be read")
+        return {"type": d, "notes": notes[:40]}
 
     def op_type_remove(self, m):
         pid = m.get("id")
@@ -1471,7 +2215,7 @@ class Controller:
                 raise Err("unknown fixture type")
             self.cfg["library"] = lib
         self._bump(save=True)
-        return {"types": profiles.catalogue(lib)}
+        return {"types": self._types()}
 
     def op_identify(self, m):
         i = m.get("index")
@@ -1500,6 +2244,12 @@ class Controller:
             for i, col in enumerate(colors):
                 if col is None:
                     colors[i] = list(colors[i - 1]) if i and colors[i - 1] else list(SC.WARM)
+            lights = self._check_lights(lights, n)
+            here = {x["id"] for x in lights}
+            c["aims"] = [dict(a, lights={k: v for k, v in a["lights"].items() if k in here}) for a in c["aims"]]
+            for k, f in enumerate(fog):         # a fog machine stays where it was put
+                if k < len(c["fog"]) and "pos" not in f and "pos" in c["fog"][k]:
+                    f.update({x: c["fog"][k][x] for x in ("pos", "rot") if x in c["fog"][k]})
             c["fixtures"], c["profiles"], c["fog"], c["lights"], c["colors"] = addrs, ids, fog, lights, colors
             self._fit_colors(self.cfg)
         self._bump(save=True)

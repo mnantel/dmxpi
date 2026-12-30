@@ -1,0 +1,339 @@
+{
+  "id": "american-dj/focus-spot-4z/18ch",
+  "name": "Focus Spot 4Z (18 ch)",
+  "maker": "American DJ",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "pan_fine",
+    "tilt",
+    "tilt_fine",
+    "wheel",
+    "gobo",
+    "gobo_rot",
+    "strobe",
+    "dimmer",
+    "prism",
+    "prism_rot",
+    0,
+    0,
+    "focus",
+    "zoom",
+    0,
+    "move_speed",
+    0
+  ],
+  "strobe": {
+    "off": 48,
+    "slow": 64,
+    "fast": 95
+  },
+  "slots": {
+    "wheel": [
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Open",
+        "color": "#ffffff"
+      },
+      {
+        "from": 8,
+        "to": 14,
+        "name": "Red",
+        "color": "#ff0000"
+      },
+      {
+        "from": 15,
+        "to": 21,
+        "name": "Orange",
+        "color": "#ff6000"
+      },
+      {
+        "from": 22,
+        "to": 28,
+        "name": "Yellow",
+        "color": "#ffee00"
+      },
+      {
+        "from": 29,
+        "to": 35,
+        "name": "Green",
+        "color": "#00ff00"
+      },
+      {
+        "from": 36,
+        "to": 42,
+        "name": "Blue",
+        "color": "#0000ff"
+      },
+      {
+        "from": 43,
+        "to": 49,
+        "name": "Pink",
+        "color": "#ff70b0"
+      },
+      {
+        "from": 50,
+        "to": 56,
+        "name": "Cyan",
+        "color": "#00ffff"
+      },
+      {
+        "from": 57,
+        "to": 63,
+        "name": "Magenta",
+        "color": "#ff00ff"
+      }
+    ],
+    "gobo": [
+      {
+        "from": 0,
+        "to": 4,
+        "name": "Open"
+      },
+      {
+        "from": 5,
+        "to": 19,
+        "name": "Gobo 1"
+      },
+      {
+        "from": 20,
+        "to": 34,
+        "name": "Gobo 2"
+      },
+      {
+        "from": 35,
+        "to": 49,
+        "name": "Gobo 3"
+      },
+      {
+        "from": 50,
+        "to": 64,
+        "name": "Gobo 4"
+      },
+      {
+        "from": 65,
+        "to": 79,
+        "name": "Gobo 5"
+      },
+      {
+        "from": 80,
+        "to": 94,
+        "name": "Gobo 6"
+      },
+      {
+        "from": 95,
+        "to": 109,
+        "name": "Gobo 1, shaking"
+      },
+      {
+        "from": 110,
+        "to": 124,
+        "name": "Gobo 2, shaking"
+      },
+      {
+        "from": 125,
+        "to": 139,
+        "name": "Gobo 3, shaking"
+      },
+      {
+        "from": 140,
+        "to": 154,
+        "name": "Gobo 4, shaking"
+      },
+      {
+        "from": 155,
+        "to": 169,
+        "name": "Gobo 5, shaking"
+      },
+      {
+        "from": 170,
+        "to": 189,
+        "name": "Gobo 6, shaking"
+      },
+      {
+        "from": 190,
+        "to": 221,
+        "name": "Scroll"
+      },
+      {
+        "from": 224,
+        "to": 255,
+        "name": "Scroll back"
+      }
+    ],
+    "gobo_rot": [
+      {
+        "from": 0,
+        "to": 127,
+        "name": "Turned to an angle"
+      },
+      {
+        "from": 128,
+        "to": 191,
+        "name": "Turning, fast to slow"
+      },
+      {
+        "from": 192,
+        "to": 255,
+        "name": "Turning back, slow to fast"
+      }
+    ],
+    "prism": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Open"
+      },
+      {
+        "from": 32,
+        "to": 255,
+        "name": "6 facets, round"
+      }
+    ],
+    "prism_rot": [
+      {
+        "from": 0,
+        "to": 127,
+        "name": "Turned to an angle"
+      },
+      {
+        "from": 128,
+        "to": 189,
+        "name": "Turning, fast to slow"
+      },
+      {
+        "from": 190,
+        "to": 193,
+        "name": "Still"
+      },
+      {
+        "from": 194,
+        "to": 255,
+        "name": "Turning back, slow to fast"
+      }
+    ],
+    "11": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Out"
+      },
+      {
+        "from": 32,
+        "to": 255,
+        "name": "5 facets, in a line"
+      }
+    ],
+    "12": [
+      {
+        "from": 0,
+        "to": 127,
+        "name": "Turned to an angle"
+      },
+      {
+        "from": 128,
+        "to": 189,
+        "name": "Turning, fast to slow"
+      },
+      {
+        "from": 190,
+        "to": 193,
+        "name": "Still"
+      },
+      {
+        "from": 194,
+        "to": 255,
+        "name": "Turning back, slow to fast"
+      }
+    ],
+    "15": [
+      {
+        "from": 0,
+        "to": 20,
+        "name": "Standard"
+      },
+      {
+        "from": 21,
+        "to": 40,
+        "name": "Stage"
+      },
+      {
+        "from": 41,
+        "to": 60,
+        "name": "TV"
+      },
+      {
+        "from": 61,
+        "to": 80,
+        "name": "Architectural"
+      },
+      {
+        "from": 81,
+        "to": 100,
+        "name": "Theatre"
+      },
+      {
+        "from": 101,
+        "to": 120,
+        "name": "Stage 2"
+      },
+      {
+        "from": 121,
+        "to": 255,
+        "name": "As set on the light"
+      }
+    ],
+    "17": [
+      {
+        "from": 0,
+        "to": 9,
+        "name": "No function"
+      },
+      {
+        "from": 10,
+        "to": 19,
+        "name": "Dark while moving"
+      },
+      {
+        "from": 20,
+        "to": 29,
+        "name": "Dark while colour changes"
+      },
+      {
+        "from": 30,
+        "to": 39,
+        "name": "Dark while gobo changes"
+      },
+      {
+        "from": 90,
+        "to": 99,
+        "name": "Reset"
+      },
+      {
+        "from": 100,
+        "to": 239,
+        "name": "Internal programs"
+      },
+      {
+        "from": 240,
+        "to": 255,
+        "name": "No function"
+      }
+    ]
+  },
+  "labels": {
+    "11": "Prism 2",
+    "12": "Prism 2 rotation",
+    "15": "Dimmer curve",
+    "17": "Function"
+  },
+  "flip": [
+    "move_speed"
+  ],
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "body": "head"
+}

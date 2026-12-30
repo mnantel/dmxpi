@@ -1,0 +1,125 @@
+{
+  "id": "generic/head-spot",
+  "name": "Moving head, colour wheel + gobos (12 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "pan_fine",
+    "tilt",
+    "tilt_fine",
+    "move_speed",
+    "wheel",
+    "strobe",
+    "dimmer",
+    "gobo",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 131
+  },
+  "slots": {
+    "wheel": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Open",
+        "color": "#ffffff"
+      },
+      {
+        "from": 32,
+        "to": 63,
+        "name": "Red",
+        "color": "#ff0000"
+      },
+      {
+        "from": 64,
+        "to": 95,
+        "name": "Green",
+        "color": "#00ff00"
+      },
+      {
+        "from": 96,
+        "to": 127,
+        "name": "Blue",
+        "color": "#0000ff"
+      },
+      {
+        "from": 128,
+        "to": 159,
+        "name": "Yellow",
+        "color": "#ffee00"
+      },
+      {
+        "from": 160,
+        "to": 191,
+        "name": "Magenta",
+        "color": "#ff00ff"
+      },
+      {
+        "from": 192,
+        "to": 223,
+        "name": "Amber",
+        "color": "#ff8800"
+      },
+      {
+        "from": 224,
+        "to": 255,
+        "name": "Cyan",
+        "color": "#00ffff"
+      }
+    ],
+    "gobo": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Open"
+      },
+      {
+        "from": 32,
+        "to": 63,
+        "name": "Gobo 1"
+      },
+      {
+        "from": 64,
+        "to": 95,
+        "name": "Gobo 2"
+      },
+      {
+        "from": 96,
+        "to": 127,
+        "name": "Gobo 3"
+      },
+      {
+        "from": 128,
+        "to": 159,
+        "name": "Gobo 4"
+      },
+      {
+        "from": 160,
+        "to": 191,
+        "name": "Gobo 5"
+      },
+      {
+        "from": 192,
+        "to": 223,
+        "name": "Gobo 6"
+      },
+      {
+        "from": 224,
+        "to": 255,
+        "name": "Gobo 7"
+      }
+    ]
+  },
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "beam": 13,
+  "body": "head"
+}

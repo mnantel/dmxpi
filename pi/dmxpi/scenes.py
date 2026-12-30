@@ -1,12 +1,13 @@
-"""Animated looks for Eliminator Mega Hex L Par fixtures.
+"""What scenes are made of: colours, smooth random movement, and the Scene class.
 
-Colors are 6-tuples (red, green, blue, lime, amber, uv), each 0..1.
-Each scene returns, per fixture, (color, shutter) where shutter=None means "LEDs on"
-or a raw shutter-channel value to use the fixture's built-in strobe.
-`act` is the Energy slider, 0..1.
+A colour is six numbers (red, green, blue, lime, amber, uv), each 0..1. A scene's frame()
+gives one item per light: a colour, or (colour, shutter), or what look() makes, which can
+also strobe, aim and set the beam of a light. kit.py says what a scene may use.
 """
 import colorsys
 import math
+
+from . import moves, profiles, stage
 
 BLACK = (0, 0, 0, 0, 0, 0)
 WHITE = (1, 1, 1, 1, 1, 0)
@@ -45,6 +46,27 @@ def add(a, b):
     return tuple(min(1.0, x + y) for x, y in zip(a, b))
 
 
+def rgb(text):
+    """"#ff8800" as a colour."""
+    return tuple(int(text[i:i + 2], 16) / 255 for i in (1, 3, 5)) + (0, 0, 0)
+
+
+def look(color, strobe=None, **more):
+    """What one light does. strobe: None, or 0 (slow) to 1 (fast). For a light that can:
+      at=(x, y, z)       point at a spot in the room, in metres
+      pan=, tilt=        0..1 over its whole travel (.5 is the middle)
+      turn=, nod=        degrees away from where the user has aimed it
+      zoom= focus= iris= frost= gobo_rot= prism_rot= ...    0..1
+      gobo= gobo2= prism= wheel=                            which one, by number (0 is open) or by name: gobo="Dots"
+      ring=              an LED ring round the lens: 0..1, how brightly it follows the light's colour, or a colour of its own
+      move_speed=        how fast its motors go, on a light with a channel for that
+      ch={"Function": 200}   a channel with no job of its own, by name or by its number in the manual: 0..255,
+                             or the name of one of its ranges
+    What a light does not have is ignored, so one scene works on any rig.
+    """
+    return color, None if strobe is None else STROBE_SLOW + (STROBE_FAST - STROBE_SLOW) * min(max(strobe, 0.0), 1.0), more
+
+
 def hue(h, s=1.0, v=1.0):
     r, g, b = colorsys.hsv_to_rgb(h % 1.0, s, v)
     return (r, g, b, 0, 0, 0)
@@ -58,6 +80,52 @@ def palette(colors, x):
     return lerp(colors[i % len(colors)], colors[(i + 1) % len(colors)], f)
 
 
+def _colour(c):
+    """A colour a scene gave, as six numbers from 0 to 1."""
+    if isinstance(c, str):
+        c = rgb(c)
+    c = tuple(float(x) for x in c)
+    if len(c) == 3:
+        c += (0.0, 0.0, 0.0)
+    if len(c) != 6 or any(x != x for x in c):
+        raise ValueError("a colour is \"#rrggbb\", three numbers or six")
+    return tuple(min(max(x, 0.0), 1.0) for x in c)
+
+
+AIMS = {"pan", "tilt", "turn", "nod", "at"}
+
+
+def tidy(items, n):
+    """What a frame() gave, whichever way it was written, as [(colour, shutter)] or (colour,
+    shutter, {aim and beam}) for exactly n lights."""
+    out = []
+    for item in items:
+        if len(item) in (2, 3) and not isinstance(item, str) and (item[1] is None or isinstance(item[0], (tuple, list, str))):
+            more = item[2] if len(item) == 3 else None
+            sh = item[1]
+            if sh is not None and not sh == sh:
+                sh = None
+            if more:
+                bad = set(more) - AIMS - set(profiles.BEAM) - {"ch"}
+                if bad:
+                    raise ValueError("a light has no %s" % ", ".join(sorted(bad)))
+                ch = more.get("ch")
+                if ch is not None and (not isinstance(ch, dict) or any(not isinstance(v, (str, int, float)) or v != v for v in ch.values())):
+                    raise ValueError("ch is {a channel's name or number: 0..255}")
+                more = {k: (list(_colour(v)) if k == "ring" and isinstance(v, (str, list, tuple)) else [float(x) for x in v] if k == "at" else {str(a): b for a, b in v.items()} if k == "ch" else v if isinstance(v, str) and k in profiles.SLOTTED else float(v))
+                        for k, v in more.items() if v is not None}
+                if "at" in more and len(more["at"]) != 3 or any(x != x for v in more.values() for x in (v if isinstance(v, list) else [v])):
+                    raise ValueError("at is (x, y, z), and the rest are numbers")
+                out.append((_colour(item[0]), sh, more))
+            else:
+                out.append((_colour(item[0]), sh))
+        else:
+            out.append((_colour(item), None))
+    if len(out) < n:
+        raise ValueError("frame() gave %d lights and there are %d" % (len(out), n))
+    return out[:n]
+
+
 class Wobble:
     """Smooth pseudo-random signal in -1..1."""
 
@@ -69,18 +137,51 @@ class Wobble:
         return sum(math.sin(6.283 * f * t + p) * w for f, p, w in self.parts) / self.norm
 
 
+def mix(one, two, k=.5):
+    """Two whole frames into one: k = 0 is the first, 1 the second. Aim, strobe and beam come from the stronger."""
+    one, two = tidy(one, len(one)), tidy(two, len(two))
+    return [(lerp(a[0], b[0], k),) + ((b if k >= .5 else a)[1:] + ({},))[:2] for a, b in zip(one, two)]
+
+
+class Now:
+    """What is going on around the scene, as self.now:
+
+    bpm        the tempo of the music being followed, or None      lively    True in lively music, False in calm, None with no sound
+    cc         MIDI knobs that have been turned: {21: .5}          palette   colours the user wants everything in ([] = the scene's own)
+    hour       the time of day, 21.5 is half past nine             weekday   0 is Monday
+    sunrise sunset   the same way, or None where not known
+    fog        True when self.puff() would do something            fogging   True while a fog machine runs
+    no_strobe no_uv  the user's safety settings; they hold whatever a scene does
+    """
+    bpm = lively = sunrise = sunset = None
+    cc, palette = {}, []
+    hour, weekday = 12.0, 0
+    fog = fogging = no_strobe = no_uv = False
+
+    def __init__(self, d=None):
+        for k, v in (d or {}).items():
+            setattr(self, k, {int(a): b for a, b in v.items()} if k == "cc" else v)
+
+
 class Scene:
     key = name = desc = ""
-    group = "ambient"  # ambient | party | spooky
+    group = "ambient"  # one of GROUPS
+    sliders = {}       # names for up to two sliders of its own: {"a": "Width"}; read them as self.knobs[0] and [1]
+    fog = None         # (every, seconds): puffs of fog it asks for
+    heads = None       # what moving heads do while it plays, where it does not aim them itself: part(...), or False for nothing
     shuffle = True     # eligible for shuffle
     sync = None        # set by the engine while music is followed: beats heard, as a rising number
     sound = None       # set by the engine while a microphone hears something: [loudness, bass, mids, highs]
     knobs = (.5, .5)   # set by the engine: the two sliders a scene's formulas can read
+    now = Now()        # set by the engine: tempo, time of day, MIDI knobs and so on
+    asked = None       # the fog asked for in this frame: [seconds, level]
     notes = None       # set by the engine: MIDI notes played lately, as (note, velocity, seconds ago, number in the order played)
 
-    def __init__(self, n, rng):
+    def __init__(self, n, rng, lights=None):
         self.n, self.rng = n, rng
+        self.lights = lights if lights and len(lights) >= n else stage.lineup(n)    # where each light is, and what it can do
         self._lt, self._p, self._boff = None, 0.0, None
+        self._heard, self._hits, self._played = {}, {}, {}
         self.setup()
 
     def setup(self):
@@ -104,414 +205,50 @@ class Scene:
         self._p = self.sync + self._boff      # so its own clock carries on from here afterwards
         return self._p
 
+    def hear(self, t, band="loudness", smooth=.3):
+        """How loud "loudness", "bass", "mids" or "highs" is, 0..1, without the jitter: it rises quickly and
+        takes about `smooth` seconds to fall. 0 when nothing is heard. As often as you like in a frame."""
+        want = self.sound[moves.BANDS[band]] if self.sound is not None else 0.0
+        at, v = self._heard.get((band, smooth), (None, 0.0))
+        if at != t:
+            dt = 0.0 if at is None else min(max(t - at, 0.0), .5)
+            v += (want - v) * (1 - math.exp(-dt / max(smooth * (.3 if want > v else 1), .001)))
+            self._heard[band, smooth] = t, v
+        return v
+
+    def hit(self, t, band="bass"):
+        """True on the one frame where a hit lands in a band: a kick in "bass", a hi-hat in "highs"."""
+        v = self.sound[moves.BANDS[band]] if self.sound is not None else 0.0
+        at, mean, ready, last, now = self._hits.get(band, (None, v, True, None, False))
+        if at != t:
+            dt = 0.0 if at is None else min(max(t - at, 0.0), .5)
+            mean += (v - mean) * (1 - math.exp(-dt / .4))
+            now = bool(ready and v > .25 and v > mean + .12 and (last is None or not 0 <= t - last < .15))
+            ready = False if now else ready or v < mean + .04
+            self._hits[band] = t, mean, ready, t if now else last, now
+        return now
+
+    def puff(self, seconds=3, level=1.0):
+        """Ask for fog: 1 to 20 seconds, at a part of the level the user has set. It happens only when the user lets
+        scenes use the fog machine, and the machine rests at least as long as it ran (10 seconds or more).
+        Says whether it will."""
+        if not self.now.fog:
+            return False
+        self.asked = [min(max(float(seconds), 1.0), 20.0), min(max(float(level), 0.0), 1.0)]
+        return True
+
+    def play(self, key, t, energy):
+        """A frame of one of the built-in scenes, to mix with or change: self.play("aurora", t, energy)."""
+        if key not in SCENE_BY_KEY:
+            raise ValueError("there is no built-in scene %r" % (key,))
+        got = self._played.get(key)
+        if got is None or got.n != self.n:
+            got = self._played[key] = SCENE_BY_KEY[key](self.n, self.rng, self.lights)
+        got.lights, got.sync, got.sound, got.knobs, got.notes, got.now = self.lights, self.sync, self.sound, self.knobs, self.notes, self.now
+        return [(x[0], x[1], dict(x[2]) if len(x) > 2 else {}) for x in tidy(got.frame(t, energy), self.n)]
+
     def frame(self, t, act):
         return [(BLACK, None)] * self.n
-
-
-# ------------------------------------------------------------------ ambient
-class WarmGlow(Scene):
-    key, name, group, desc = "warmglow", "Warm Glow", "ambient", "soft warm white, gently breathing"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, .12) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        return [(scale(WARM, .82 + .18 * w(t)), None) for w in self.w]
-
-
-class ColorFade(Scene):
-    key, name, group, desc = "fade", "Color Fade", "ambient", "all lights drift slowly through the colour wheel"
-
-    def setup(self):
-        self.h0 = self.rng.random()
-
-    def frame(self, t, act):
-        return [(hue(self.h0 + self.clock(t, .008 + .08 * act)), None)] * self.n
-
-
-class Ocean(Scene):
-    key, name, group, desc = "ocean", "Ocean", "ambient", "deep blue and teal swells"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, .1) for _ in range(self.n)]
-        self.l = [Wobble(self.rng, .25) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        p = self.clock(t, .5 + 1.5 * act)
-        return [(scale(lerp(DEEP, TEAL, .5 + .5 * self.w[i](p)), .65 + .3 * self.l[i](p)), None) for i in range(self.n)]
-
-
-class Sunset(Scene):
-    key, name, group, desc = "sunset", "Sunset", "ambient", "orange, pink and purple washing across"
-    PAL = [ORANGE, PINK, (.6, 0, .9, 0, 0, .4), (1, .35, 0, 0, 1, 0)]
-
-    def frame(self, t, act):
-        p = self.clock(t, .04 + .2 * act)
-        return [(palette(self.PAL, p + i * .45), None) for i in range(self.n)]
-
-
-class Aurora(Scene):
-    key, name, group, desc = "aurora", "Aurora", "ambient", "green, teal and violet curtains"
-    PAL = [(0, 1, .25, .5, 0, 0), TEAL, (.25, 0, .8, 0, 0, .8), (0, .5, 1, 0, 0, .3)]
-
-    def setup(self):
-        self.w = [Wobble(self.rng, .18) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        p = self.clock(t, .4 + 1.6 * act)
-        return [(scale(palette(self.PAL, p * .12 + i * .6 + self.w[i](p)), .7 + .3 * self.w[i](p * 1.7)), None)
-                for i in range(self.n)]
-
-
-# ------------------------------------------------------------------ party
-class Rainbow(Scene):
-    key, name, group, desc = "rainbow", "Rainbow", "party", "a rainbow rolling across the lights"
-
-    def frame(self, t, act):
-        p = self.clock(t, .04 + .5 * act)
-        return [(hue(p + i / max(self.n, 1)), None) for i in range(self.n)]
-
-
-class Disco(Scene):
-    key, name, group, desc = "disco", "Disco", "party", "every light snaps to a new colour on the beat"
-
-    def setup(self):
-        self.beat = -1
-        self.cols = [BLACK] * self.n
-
-    def frame(self, t, act):
-        b = int(self.beats(t, (85 + 75 * act) / 60))
-        if b != self.beat:
-            self.beat = b
-            base = self.rng.random()
-            self.cols = [hue(base + self.rng.choice([0, .08, .33, .5, .66])) for _ in range(self.n)]
-        return [(c, None) for c in self.cols]
-
-
-class Pulse(Scene):
-    key, name, group, desc = "pulse", "Pulse", "party", "all lights thump together, changing colour each beat"
-
-    def setup(self):
-        self.h = self.rng.random()
-
-    def frame(self, t, act):
-        p = self.beats(t, (70 + 70 * act) / 60)
-        h = self.h + int(p) * .13
-        return [(scale(hue(h), .12 + .88 * math.exp(-(p % 1) * 3.5)), None)] * self.n
-
-
-class ColorChase(Scene):
-    key, name, group, desc = "cchase", "Chase", "party", "a bright runner over a contrasting wash"
-
-    def frame(self, t, act):
-        pos = self.clock(t, 1.2 + 4 * act)
-        h = t * .02
-        res = []
-        for i in range(self.n):
-            d = (i - pos) % self.n
-            d = min(d, self.n - d)
-            res.append((lerp(scale(hue(h + .5), .2), hue(h), max(0.0, 1 - d * .9)), None))
-        return res
-
-
-class PartyStrobe(Scene):
-    key, name, group, desc = "pstrobe", "Strobe", "party", "white strobe; Energy sets the rate"
-    shuffle = False
-
-    def frame(self, t, act):
-        return [(WHITE, STROBE_SLOW + round((STROBE_FAST - STROBE_SLOW) * act))] * self.n
-
-
-# ------------------------------------------------------------------ spooky (from the Halloween rig)
-class Embers(Scene):
-    key, name, group, desc = "embers", "Embers", "spooky", "smouldering orange flicker"
-
-    def setup(self):
-        self.w = [(Wobble(self.rng, .7), Wobble(self.rng, 3.5)) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        out = []
-        for slow, fast in self.w:
-            lvl = .45 + .3 * slow(t) + .18 * fast(t)
-            out.append((scale(lerp(EMBER, ORANGE, .5 + .5 * slow(t * .7)), lvl), None))
-        return out
-
-
-class Candles(Scene):
-    key, name, group, desc = "candles", "Candle Vigil", "spooky", "dim candle flames that gutter and go out"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, 6) for _ in range(self.n)]
-        self.out_until = [0.0] * self.n
-
-    def frame(self, t, act):
-        res = []
-        for i in range(self.n):
-            if t > self.out_until[i] and self.rng.random() < 0.0015:
-                self.out_until[i] = t + self.rng.uniform(1.5, 5)
-            gust = .5 + .5 * self.w[i](t)
-            lvl = 0 if t < self.out_until[i] else .12 + .22 * gust
-            res.append((scale(lerp(EMBER, (1, .3, 0, 0, 1, 0), gust), lvl), None))
-        return res
-
-
-class UVHaze(Scene):
-    key, name, group, desc = "uv", "UV Haze", "spooky", "slow breathing blacklight"
-
-    def frame(self, t, act):
-        return [(scale(lerp(UVC, VIOLET, .5 + .5 * math.sin(t * .3 + i)), .55 + .45 * math.sin(6.283 * t / 6 + i * .8)), None)
-                for i in range(self.n)]
-
-
-class UVFull(Scene):
-    key, name, group, desc = "uvfull", "UV Full", "spooky", "steady blacklight at full, no movement"
-    shuffle = False
-
-    def frame(self, t, act):
-        return [((0, 0, 0, 0, 0, 1), None)] * self.n
-
-
-class Fog(Scene):
-    key, name, group, desc = "fog", "Graveyard Fog", "spooky", "dim sickly green & cold blue drifting"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, .08) for _ in range(self.n)]
-        self.l = [Wobble(self.rng, .2) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        return [(scale(lerp(SICK, COLD, .5 + .5 * self.w[i](t)), .18 + .14 * self.l[i](t)), None) for i in range(self.n)]
-
-
-class Ghosts(Scene):
-    key, name, group, desc = "ghosts", "Ghost Drift", "spooky", "pale apparitions fade in and out of darkness"
-
-    def setup(self):
-        self.ev = [None] * self.n  # (start, rise, hold, fall)
-        self.next = [self.rng.uniform(0, 6) for _ in range(self.n)]
-        self.w = [Wobble(self.rng, 1.5) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        res = []
-        for i in range(self.n):
-            lvl = 0.0
-            e = self.ev[i]
-            if e is None and t >= self.next[i] and sum(x is not None for x in self.ev) < 2:
-                e = self.ev[i] = (t, self.rng.uniform(1.5, 4), self.rng.uniform(.5, 3), self.rng.uniform(1, 3))
-            if e:
-                s, r, h, f = e
-                dt = t - s
-                lvl = dt / r if dt < r else 1 if dt < r + h else 1 - (dt - r - h) / f
-                if dt > r + h + f:
-                    self.ev[i], lvl = None, 0
-                    self.next[i] = t + self.rng.uniform(2, 10)
-            res.append((add(scale(GHOST, max(0, lvl) * (.75 + .25 * self.w[i](t))), scale(UVC, .04)), None))
-        return res
-
-
-class DeadAir(Scene):
-    key, name, group, desc = "deadair", "Dead Air", "spooky", "near darkness; a dying bulb sputters now and then"
-
-    def setup(self):
-        self.next = self.rng.uniform(2, 6)
-        self.flick = []  # (par, start, end, level)
-
-    def frame(self, t, act):
-        if t >= self.next:
-            p, s = self.rng.randrange(self.n), t
-            for _ in range(self.rng.randint(3, 9)):
-                d = self.rng.uniform(.03, .18)
-                self.flick.append((p, s, s + d, self.rng.uniform(.25, .9)))
-                s += d + self.rng.uniform(.04, .4)
-            self.next = s + self.rng.uniform(4, 12)
-        self.flick = [f for f in self.flick if f[2] > t]
-        lv = [0.0] * self.n
-        for p, s, e, l in self.flick:
-            if s <= t < e:
-                lv[p] = l
-        return [(add(scale(WARM, lv[i]), scale(UVC, .03)), None) for i in range(self.n)]
-
-
-class Brew(Scene):
-    key, name, group, desc = "brew", "Witch's Brew", "spooky", "toxic green & purple bubbling"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, 2.5) for _ in range(self.n)]
-        self.pops = [0.0] * self.n
-
-    def frame(self, t, act):
-        res = []
-        for i in range(self.n):
-            if self.rng.random() < .004 + .006 * act:
-                self.pops[i] = t
-            pop = math.exp(-(t - self.pops[i]) * 6) if self.pops[i] else 0
-            mix = .5 + .5 * math.sin(6.283 * t / 7 + i * 1.6)
-            res.append((add(scale(lerp(TOXIC, PURPLE, mix), .5 + .25 * self.w[i](t)), scale(TOXIC, pop)), None))
-        return res
-
-
-class Heartbeat(Scene):
-    key, name, group, desc = "heartbeat", "Heartbeat", "spooky", "blood-red lub-dub pulse rippling across the pars"
-
-    def frame(self, t, act):
-        beats = self.clock(t, (48 + 45 * act) / 60)
-        res = []
-        for i in range(self.n):
-            p = (beats - i * .05) % 1
-            env = max(math.exp(-p * 11), .65 * math.exp(-((p - .22) % 1) * 11))
-            res.append((scale(BLOOD, .05 + .95 * env), None))
-        return res
-
-
-class Lightning(Scene):
-    key, name, group, desc = "lightning", "Lightning Storm", "spooky", "cold dark sky ripped by lightning strikes"
-
-    def setup(self):
-        self.w = [Wobble(self.rng, .3) for _ in range(self.n)]
-        self.next = self.rng.uniform(1, 4)
-        self.fl = []  # (par, start, end, level)
-
-    def frame(self, t, act):
-        if t >= self.next:
-            pars = self.rng.sample(range(self.n), self.rng.randint(1, self.n))
-            s = t
-            for _ in range(self.rng.randint(2, 5)):
-                d = self.rng.uniform(.03, .09)
-                for p in pars:
-                    self.fl.append((p, s, s + d, 1.0))
-                s += d + self.rng.uniform(.04, .16)
-            self.next = s + self.rng.uniform(2, 10) / (.5 + act)
-        self.fl = [f for f in self.fl if f[2] > t]
-        lv = [0.0] * self.n
-        for p, s, e, l in self.fl:
-            if s <= t < e:
-                lv[p] = l
-        return [(add(scale(COLD, .1 + .06 * self.w[i](t)), scale(STORM, lv[i])), None) for i in range(self.n)]
-
-
-class PumpkinChase(Scene):
-    key, name, group, desc = "chase", "Pumpkin Chase", "spooky", "orange runner over a purple glow"
-
-    def setup(self):
-        self.dir, self.pos, self.last = 1, 0.0, None
-
-    def frame(self, t, act):
-        dt = 0 if self.last is None else t - self.last
-        self.last = t
-        step = .7 - .45 * act
-        before = int(self.pos)
-        self.pos += self.dir * dt / step
-        if int(self.pos) != before and self.rng.random() < .08:
-            self.dir *= -1
-        res = []
-        for i in range(self.n):
-            d = (i - self.pos) % self.n
-            d = min(d, self.n - d)
-            res.append((lerp(scale(PURPLE, .25), ORANGE, max(0.0, 1 - d * .9)), None))
-        return res
-
-
-class BloodDrip(Scene):
-    key, name, group, desc = "drip", "Blood Drip", "spooky", "red slowly fills each par... then drops away"
-
-    def setup(self):
-        self.ph = [(self.rng.uniform(-3, 0), self.rng.uniform(2, 5)) for _ in range(self.n)]
-
-    def frame(self, t, act):
-        res = []
-        for i in range(self.n):
-            s, fill = self.ph[i]
-            dt = t - s
-            if dt < 0:
-                lvl = 0
-            elif dt < fill:
-                lvl = (dt / fill) ** 2.2
-            elif dt < fill + .25:
-                lvl = 1
-            else:
-                lvl = 0
-                self.ph[i] = (t + self.rng.uniform(.3, 2.5), self.rng.uniform(2, 5) * (1.2 - .5 * act))
-            res.append((scale(BLOOD, lvl), None))
-        return res
-
-
-class Possessed(Scene):
-    key, name, group, desc = "possessed", "Possessed", "spooky", "violent random colour cuts & blackouts"
-    PAL = [RED, TOXIC, PURPLE, scale(WHITE, .8), BLACK, BLACK, BLACK, ORANGE, UVC]
-
-    def setup(self):
-        self.cur = [BLACK] * self.n
-        self.until = [0.0] * self.n
-
-    def frame(self, t, act):
-        sync = self.rng.random() < .01
-        c = self.rng.choice(self.PAL)
-        for i in range(self.n):
-            if t >= self.until[i] or sync:
-                self.cur[i] = c if sync else self.rng.choice(self.PAL)
-                self.until[i] = t + self.rng.uniform(.05, .35) * (1.3 - .6 * act)
-        return [(c, None) for c in self.cur]
-
-
-class StrobePanic(Scene):
-    key, name, group, desc = "strobe", "Strobe Panic", "spooky", "random strobe bursts in red & white, with dark pauses"
-
-    def setup(self):
-        self.on, self.next, self.swap = True, self.rng.uniform(2, 4), 0
-
-    def frame(self, t, act):
-        if t >= self.next:
-            self.on = not self.on
-            self.next = t + (self.rng.uniform(1.5, 4) if self.on else self.rng.uniform(.5, 2.5))
-            self.swap = self.rng.randint(0, 1)
-        if not self.on:
-            return [(scale(RED, .04), None)] * self.n
-        sh = 192 + int(10 + 21 * act)  # fixture random strobe, slow..fast
-        return [((RED if (i + self.swap) % 2 else WHITE), sh) for i in range(self.n)]
-
-
-class Thunderclap(Scene):
-    key, name, group, desc = "thunder", "Thunderclap", "spooky", "long silence, then a blinding all-par strobe hit"
-
-    def setup(self):
-        self.hit = self.rng.uniform(3, 8)
-
-    def frame(self, t, act):
-        dt = t - self.hit
-        if dt < 0:
-            return [(scale(COLD, .04), None)] * self.n
-        if dt < 1.2:
-            return [(WHITE, STROBE_FAST)] * self.n
-        if dt < 3:
-            return [(scale(STORM, (1 - (dt - 1.2) / 1.8) ** 2), None)] * self.n
-        self.hit = t + self.rng.uniform(6, 16) / (.6 + act)
-        return [(scale(COLD, .04), None)] * self.n
-
-
-class Blitz(Scene):
-    key, name, group, desc = "blitz", "Blitz", "spooky", "all pars strobing white + UV at full speed"
-    shuffle = False
-
-    def frame(self, t, act):
-        return [(WHITE_UV, STROBE_FAST)] * self.n
-
-
-class StrobeBouts(Scene):
-    key, name, group, desc = "bouts", "Strobe Bouts", "spooky", "bursts of fast white + UV strobe on random pars"
-
-    def setup(self):
-        self.until = [0.0] * self.n   # per par: bout end time
-        self.next = 0.3
-
-    def frame(self, t, act):
-        if t >= self.next:
-            k = self.rng.choices([1, 2, 3, self.n], weights=[4, 3, 2, 1])[0]
-            dur = self.rng.uniform(.4, 2.5)
-            for p in self.rng.sample(range(self.n), min(k, self.n)):
-                self.until[p] = max(self.until[p], t + dur)
-            # next bout: sometimes overlapping, sometimes after a dark pause
-            self.next = t + (self.rng.uniform(.2, dur) if self.rng.random() < .35
-                             else dur + self.rng.uniform(.3, 2.5) * (1.3 - .6 * act))
-        return [((WHITE_UV, STROBE_FAST) if t < self.until[i] else (scale(UVC, .05), None)) for i in range(self.n)]
 
 
 class NoteScene(Scene):
@@ -529,34 +266,8 @@ class NoteScene(Scene):
         return tuple(max(c[j] for c in cols) for j in range(6)) if cols else (0, 0, .03, 0, 0, 0)
 
 
-class NoteKeys(NoteScene):
-    key, name, desc = "keys", "MIDI keys", "each MIDI note lights its own light, coloured by pitch"
-
-    def frame(self, t, act):
-        lit = self.glow(act)
-        return [(self.top([c for k, _, c in lit if k % self.n == i]), None) for i in range(self.n)]
-
-
-class NoteHits(NoteScene):
-    key, name, desc = "notehit", "MIDI hits", "every MIDI note flashes all the lights in the colour of its pitch"
-
-    def frame(self, t, act):
-        return [(self.top([c for _, _, c in self.glow(act)]), None)] * self.n
-
-
-class NoteRun(NoteScene):
-    key, name, desc = "noterun", "MIDI run", "each MIDI note jumps to the next light along"
-
-    def frame(self, t, act):
-        lit = self.glow(act)
-        return [(self.top([c for _, serial, c in lit if serial % self.n == i]), None) for i in range(self.n)]
-
-
-SCENES = [WarmGlow, ColorFade, Ocean, Sunset, Aurora,
-          Rainbow, Disco, Pulse, ColorChase, PartyStrobe,
-          Embers, Candles, UVHaze, UVFull, Fog, Ghosts, DeadAir, Brew, Heartbeat, Lightning,
-          PumpkinChase, BloodDrip, Possessed, StrobePanic, Thunderclap, Blitz, StrobeBouts,
-          NoteKeys, NoteHits, NoteRun]
-SCENE_BY_KEY = {s.key: s for s in SCENES}
+# The scenes themselves are one folder of Python each, under builtin/: scenecode.py loads them into these.
+SCENES = []
+SCENE_BY_KEY = {}
 # Scenes that follow the sound itself (and so want a microphone) are marked "mic" in the listing, not kept apart.
-GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("spooky", "Spooky"), ("midi", "Played by MIDI"), ("mine", "My scenes")]
+GROUPS = [("ambient", "Ambient"), ("party", "Party"), ("moving", "Moving lights"), ("spooky", "Spooky"), ("midi", "Played by MIDI"), ("mine", "My scenes")]

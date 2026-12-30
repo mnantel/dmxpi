@@ -51,12 +51,14 @@ jobs:
 
           1. Download `dmxpi-${{ steps.v.outputs.ver }}-pi.img.xz` below.
           2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), pick **Choose OS > Use custom** and select the file (no need to unpack it).
-          3. Answer **No** when asked about OS customisation, and write it to an SD card of 8 GB or more.
-          4. Put the card in a Raspberry Pi 3 Model B, plug in the Enttec Open DMX USB adapter, then power.
+          3. Answer **No** when asked about OS customisation, and write it to an SD card of 4 GB or more.
+          4. Put the card in a Raspberry Pi, plug in the Enttec Open DMX USB adapter, then power.
 
           The first start takes a couple of minutes. The controller then shows up in the app over Bluetooth as `DMXPi-xxxx`.
 
-          This image has no SSH access. Nothing on it is secret.
+          Made for the Raspberry Pi 3 Model B, the only one it has been tried on. It should also start on a 3A+, 3B+, 4B, 400, 5, 500 and Zero 2 W: reports are welcome. The first Zero, the Zero W, the Pi 1 and the Pico cannot run it.
+
+          SSH is off in this image. Nothing on it is secret.
           EOF
           sed -i 's/^          //' notes.md
           gh release create "$GITHUB_REF_NAME" dist/dmxpi-*-pi.img.xz dist/dmxpi-*-pi.img.xz.sha256 \

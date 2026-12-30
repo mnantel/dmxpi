@@ -1,7 +1,7 @@
 # dmxpi
 
-A Raspberry Pi 3B turned into a set-and-forget DMX light controller for the four
-Eliminator Mega Hex L Pars (17-channel mode) on an Enttec Open DMX USB adapter.
+A Raspberry Pi turned into a DMX light controller: pars, bars, moving heads and fog machines, up
+to 64 lights, on an Enttec Open DMX USB adapter and over Art-Net. It runs by itself once set up.
 
 - **Web UI** (mobile first): `http://<pi-hostname>.local/` on the same network.
 - **iOS app**: the same UI over Bluetooth LE, so it works with no Wi-Fi at all. It also
@@ -10,7 +10,12 @@ Eliminator Mega Hex L Pars (17-channel mode) on an Enttec Open DMX USB adapter.
 ```
 pi/dmxpi/         the controller (Python; runs on the Pi as a systemd service)
   dmx.py            Open DMX output over raw FTDI (same driver as the Halloween rig)
-  scenes.py         looks: ambient, party, and the Halloween scenes
+  scenes.py, kit.py the base classes and helpers a scene is written with (kit is `dmxkit` in a scene)
+  builtin/<key>/    the scenes that come with it, each a folder of Python of its own
+  codehost.py       runs changed and added scenes in a process shut off from everything else
+  stage.py          the room: where lights are, which way they face, how to aim at a spot
+  parts.py, tune.py what moving heads do in a scene, and zoom and focus tuned to the room
+  mcp.py            the MCP server for AI tools   ofl.py   Open Fixture Library files
   engine.py         30 fps render loop -> DMX universe
   controller.py     settings + the JSON command protocol shared by web and Bluetooth
   httpd.py          web UI and HTTP API          ble.py   Bluetooth LE service (BlueZ)
@@ -35,11 +40,16 @@ tools/build_image.sh            # -> dist/dmxpi-<version>-pi.img   (needs Docker
 ```
 
 It takes the official Raspberry Pi OS Lite (64-bit), installs the controller, its
-packages, the service and your update key into it. Flash the result with Raspberry Pi
+packages, the service and your update key into it. What a light controller never uses
+(compiler, camera and video tools, firmware for USB Wi-Fi dongles, manuals) is taken out by
+`tools/image_slim.sh`, which leaves a download of about 280 MB. Flash the result with Raspberry Pi
 Imager (Choose OS > Use custom; answer **No** to OS customisation), put the card in the
 Pi, plug in the DMX adapter and power. The first boot takes a couple of minutes (the Pi
 grows the filesystem and restarts once); then it appears in the iOS app over Bluetooth
 as `DMXPi-xxxx` and the lights come up warm white at 80%. Use the app to put it on Wi-Fi.
+
+One image is meant for every 64-bit Pi with Bluetooth and Wi-Fi: 3A+, 3B, 3B+, 4B, 400, 5, 500 and
+Zero 2 W. Only the 3B has been tried. The first Zero, the Zero W, the Pi 1 and the Pico cannot run it.
 
 Options: `--country XX` (Wi-Fi regulatory country, default CA), `--hostname NAME`
 (default `dmxpi`, so the web UI is `http://dmxpi.local/`), `--ssh-key FILE`, `--no-ssh`.
@@ -127,22 +137,98 @@ single dimmer). Scenes and colours are worked out once and translated for each t
 light without amber gets amber mixed from red and green, a light without a dimmer channel
 is dimmed through its colours, and a light without a strobe channel blinks.
 
+Setup > Lights and fog > Add lights walks through adding one: search the library, use an Open
+Fixture Library file, copy the channel table from the manual, or find out what each channel does by
+moving it on the real light. It finds a free address, shows the switches to set, tries the whole
+fixture out before it is saved, and puts it in the room. Channel roles cover colour mixing (RGB, CMY,
+a colour wheel), pan and tilt with fine channels, zoom, focus, iris, frost, gobos and prisms; a wheel
+lists its slots, so scenes pick the nearest colour by themselves.
+
 More types come from the fixture library in `library/` (one small JSON file per fixture
 mode). `tools/build.py` checks and signs it; `tools/publish_site.sh` puts it on the website.
 The app ships with a copy, downloads a newer one when it can, checks the signature, and
 shows the lot in a searchable list. Picking a fixture the controller has not seen sends
 that one definition to it (`type.put`, up to 64 per controller). So adding a fixture means
-adding a file and publishing: no app or controller release. The format carries a version
-(`fixtures-v1.json`); a future format gets its own file so older apps keep working.
-The Pi's own web page only lists the types the controller already holds.
+adding a file and publishing: no app or controller release. The format carries a version:
+`fixtures-v2.json` has everything, `fixtures-v1.json` only what apps before moving heads can read.
 
-Fog machines are added on the same screen (up to 4). With one set up, a Fog card appears
+Fog machines are added on the same screen (up to 8). With one set up, a Fog card appears
 with a "Fog now" button, an output level, and a timer (a puff of 2 to 20 seconds every 1 to
 15 minutes, running only while the lights are on).
 
+## The room, in 3D
+
+The Stage tab shows the room (its width, depth and height are yours to set) with every light where
+it really hangs, facing the way it really faces. The picture follows what the controller sends: colour,
+strobe, pan and tilt at the speed of a motor, zoom, gobos, haze. Tap a light to run it, place it or
+change its setup. Its Place tab (or Move, under the picture) shows three arrows to pull it across, up or
+forward, and lines several up with each other or with the room. With a moving head picked, tap the floor or a wall and it points there. To match a
+real head, send it home, compare, and reverse an axis or change its spin until the two agree.
+
+Metres, from the back left corner of the floor: x across, y up, z towards the audience.
+
+## Moving heads in scenes
+
+Scenes written for pars give moving heads a part of their own: circles, sweeps, jumps on the beat, with
+gobos, prism and an LED ring where the light has them. The beam goes dark while a wheel turns or the head
+crosses the room. For each light you choose whether it follows, how far it moves and how far it may lean, and
+Scenes can list only those that move heads.
+
+"Tune to this room" points a head straight out and at each wall, and you set zoom and focus until the pattern
+looks right. Scenes then work around those, and focus follows zoom and pattern by itself.
+
+## Scenes in Python
+
+Every scene is a small folder of Python, and every one can be changed: ⋯ on a scene, then "Edit its
+Python". Built-in scenes keep their original, to go back to.
+
+    from dmxkit import *
+
+    class Band(Scene):
+        name = "Band"
+        group = "mine"
+        sliders = {"a": "Width"}
+
+        def frame(self, t, energy):
+            p = self.clock(t, .1 + energy)
+            return [scale(rgb("#2040ff"), max(0, 1 - abs(l.u - p % 1) / (.1 + self.knobs[0]))) for l in self.lights]
+
+`frame` gives one item per light, thirty times a second: a colour, or
+`look(colour, at=(x, y, z), zoom=.3, gobo="Dots")` for a head. A scene made of layers moves the heads
+with one more line, `moves = [move("circle", size=.6, hear="bass")]`. Scenes can also read the sound
+(`self.hear`, `self.hit`, `self.beats`), MIDI, the tempo, the time of day, saved positions and what
+each light has, ask for fog (`self.puff`), and build on another scene (`self.play`).
+`pi/dmxpi/guide.py` explains all of it: it is what Help shows beside the editor, and what AI tools
+read as `dmxpi://guide/scenes`. `pi/dmxpi/builtin/` has 57 scenes to read.
+A scene that was changed or added runs in a process of its own, as nobody, with no network and limits
+on time and memory. If it breaks or hangs, the lights carry on and the page says which line it was.
+
+## Live pages
+
+"Lay out your own" on the Live tab makes a page of controls: scenes, shows, colours and brightness for
+any group, type or single light, an aim pad, saved positions, beam faders, the room itself. Pages are
+kept on the controller, so every phone and computer shows them.
+
+## Backup
+
+Setup > Backup exports everything on a controller as one JSON file (`GET /api/export` gives the same)
+and imports all or some of it on this or another controller, with an undo. The PIN, Wi-Fi and the key
+for AI tools are never in it.
+
+## AI tools (MCP)
+
+Setup > AI tools switches on an MCP server at `http://<controller>/mcp` (streamable HTTP) and shows a
+key once. With it an assistant can read the rig and the guides, add and define fixtures, place and aim
+lights, write, check and play scenes in Python, and build shows, schedules and Live pages. It cannot
+touch the PIN, updates or its own access. It is off until it is switched on.
+
+    claude mcp add --transport http dmxpi http://<controller>/mcp --header "Authorization: Bearer <key>"
+
+The key and everything else on it travel over plain http: use it on a network you trust.
+
 ## Scenes as data
 
-The 27 built-in scenes are code (`pi/dmxpi/scenes.py`). Further scenes are descriptions:
+Besides Python, a scene can be a description:
 one to four layers, each a pattern (solid, fade, rainbow, chase, pulse, snap, wobble,
 breathe, sparkle, strike) with colours and a few numbers. The format is documented at the
 top of `pi/dmxpi/scenedata.py`, and the scenes in `library/scenes/` are examples.
@@ -314,7 +400,7 @@ from `…0003`, carrying frames `[kind][3-byte length][body]` (kind 1 JSON, 2 up
   the web UI is plain http, so someone recording the radio or the network can still see a
   Wi-Fi password as it is sent, and can try to guess a short PIN from a recorded unlock.
   Use a long PIN where that matters.
-- Up to 16 lights and 4 fog machines in all, however many units they are spread over.
+- Up to 64 lights and 8 fog machines in all, however many units they are spread over.
 
 ## Licence
 

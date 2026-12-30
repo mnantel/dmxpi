@@ -1,0 +1,242 @@
+{
+  "id": "chauvet-dj/intimidator-spot-375zx/9ch",
+  "name": "Intimidator Spot 375ZX (9 ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "tilt",
+    "wheel",
+    "gobo",
+    "gobo_rot",
+    "prism",
+    "focus",
+    "strobe",
+    "zoom"
+  ],
+  "strobe": {
+    "off": 5,
+    "slow": 8,
+    "fast": 76
+  },
+  "slots": {
+    "wheel": [
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Open",
+        "color": "#ffffff"
+      },
+      {
+        "from": 8,
+        "to": 15,
+        "name": "Red",
+        "color": "#ff0000"
+      },
+      {
+        "from": 16,
+        "to": 23,
+        "name": "Yellow",
+        "color": "#ffee00"
+      },
+      {
+        "from": 24,
+        "to": 31,
+        "name": "Green",
+        "color": "#00ff00"
+      },
+      {
+        "from": 32,
+        "to": 39,
+        "name": "Blue",
+        "color": "#0000ff"
+      },
+      {
+        "from": 40,
+        "to": 47,
+        "name": "Warm white",
+        "color": "#ffd9a0"
+      },
+      {
+        "from": 48,
+        "to": 55,
+        "name": "Cyan",
+        "color": "#00ffff"
+      },
+      {
+        "from": 56,
+        "to": 63,
+        "name": "Magenta",
+        "color": "#ff00ff"
+      }
+    ],
+    "gobo": [
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Open"
+      },
+      {
+        "from": 8,
+        "to": 15,
+        "name": "Gobo 1"
+      },
+      {
+        "from": 16,
+        "to": 23,
+        "name": "Gobo 2"
+      },
+      {
+        "from": 24,
+        "to": 31,
+        "name": "Gobo 3"
+      },
+      {
+        "from": 32,
+        "to": 39,
+        "name": "Gobo 4"
+      },
+      {
+        "from": 40,
+        "to": 47,
+        "name": "Gobo 5"
+      },
+      {
+        "from": 48,
+        "to": 55,
+        "name": "Gobo 6"
+      },
+      {
+        "from": 56,
+        "to": 63,
+        "name": "Gobo 7"
+      },
+      {
+        "from": 64,
+        "to": 71,
+        "name": "Gobo 7, shaking"
+      },
+      {
+        "from": 72,
+        "to": 79,
+        "name": "Gobo 6, shaking"
+      },
+      {
+        "from": 80,
+        "to": 87,
+        "name": "Gobo 5, shaking"
+      },
+      {
+        "from": 88,
+        "to": 95,
+        "name": "Gobo 4, shaking"
+      },
+      {
+        "from": 96,
+        "to": 103,
+        "name": "Gobo 3, shaking"
+      },
+      {
+        "from": 104,
+        "to": 111,
+        "name": "Gobo 2, shaking"
+      },
+      {
+        "from": 112,
+        "to": 119,
+        "name": "Gobo 1, shaking"
+      },
+      {
+        "from": 128,
+        "to": 189,
+        "name": "Scroll"
+      },
+      {
+        "from": 194,
+        "to": 255,
+        "name": "Scroll back"
+      }
+    ],
+    "gobo_rot": [
+      {
+        "from": 0,
+        "to": 0,
+        "name": "Still"
+      },
+      {
+        "from": 1,
+        "to": 63,
+        "name": "Turned to an angle"
+      },
+      {
+        "from": 64,
+        "to": 145,
+        "name": "Turning, slow to fast"
+      },
+      {
+        "from": 146,
+        "to": 149,
+        "name": "Stop"
+      },
+      {
+        "from": 150,
+        "to": 231,
+        "name": "Turning back, slow to fast"
+      },
+      {
+        "from": 232,
+        "to": 255,
+        "name": "Bounce"
+      }
+    ],
+    "prism": [
+      {
+        "from": 0,
+        "to": 3,
+        "name": "Open"
+      },
+      {
+        "from": 4,
+        "to": 6,
+        "name": "6 facets"
+      },
+      {
+        "from": 7,
+        "to": 65,
+        "name": "6 facets, turning"
+      },
+      {
+        "from": 66,
+        "to": 123,
+        "name": "6 facets, turning back"
+      },
+      {
+        "from": 132,
+        "to": 134,
+        "name": "5 facets"
+      },
+      {
+        "from": 135,
+        "to": 193,
+        "name": "5 facets, turning"
+      },
+      {
+        "from": 194,
+        "to": 251,
+        "name": "5 facets, turning back"
+      }
+    ]
+  },
+  "flip": [
+    "zoom"
+  ],
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "beam": [
+    10,
+    23
+  ],
+  "body": "head"
+}

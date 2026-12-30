@@ -13,7 +13,7 @@ If it is taken: `DMXPi Light Control`.
 
 ## Subtitle
 
-    Stage lights from your phone
+    DMX & Art-Net light controller
 
 ## Category
 
@@ -96,7 +96,7 @@ Everything since 1.0.
 
 ## Keywords
 
-    dmx,lighting,stage,lights,par,led,party,dj,controller,raspberry,fog,strobe,halloween,scene,disco
+    artnet,raspberry pi,midi,dmx512,lighting,stage,par can,led,dj lights,strobe,fog,fixture,console,show
 
 ## URLs
 

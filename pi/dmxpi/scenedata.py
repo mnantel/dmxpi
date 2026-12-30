@@ -58,21 +58,30 @@ A scene may also set "strobe" (0..1, or "energy" to follow the Energy slider), w
 the fixtures' own strobe, and "fog" ({"every": seconds, "for": seconds}), which the
 controller only acts on when the user has allowed scenes to use the fog machine.
 
+A scene may move the lights that can be aimed: "moves", a list of up to four of
+{"kind": "circle", "size": .5, "rate": .12, "spread": .5, "hear": "bass", "group": "Truss"}: see moves.py. "beam": {"zoom": .3, "gobo": "Dots"} sets the
+beams of the lights that have such things, each 0..1 or, for a gobo, prism or wheel, a number or a name.
+
 Anything not listed here is refused, so a controller never half-understands a scene; that
 is what the format number is for.
 """
+import json
 import math
+import random
 import re
 
-from . import formula
+from . import formula, profiles
+from . import moves as MV
+from . import parts
 from . import scenes as SC
 
 FORMAT = 1
 MAX_LAYERS = 4
 MAX_COLORS = 8
 MAX_EACH = 16               # the "each" pattern holds a colour per light
-GROUPS = ("ambient", "party", "spooky", "midi", "mine")
+GROUPS = ("ambient", "party", "moving", "spooky", "midi", "mine")
 ONLY = ("all", "odd", "even", "first", "second")
+OVER = "="                  # in the library, "=aurora" is the user's own version of the built-in scene "aurora"
 PREFIX = "lib."             # keys of data scenes, so they can never collide with built-in ones
 
 # pattern -> {parameter: (lowest, highest, default)}; "colors" and "level" are common to all
@@ -106,6 +115,7 @@ def spec():
     for name, params in PATTERNS.items():
         pats[name] = {k: [.2, 600, [3, 10]] if v is None else list(v) for k, v in params.items()}
     return {"texts": TEXTS, "names": list(formula.NAMES), "funcs": {k: v[0] for k, v in formula.FUNCS.items()},
+            "moves": {"kinds": dict(MV.KINDS), "numbers": {k: list(v) for k, v in MV.NUMBERS.items()}, "hear": list(MV.BANDS)},
             "patterns": pats, "only": list(ONLY), "groups": list(GROUPS), "max_layers": MAX_LAYERS, "max_colors": MAX_COLORS}
 
 
@@ -195,6 +205,16 @@ def check(d):
             raise ValueError("knobs is {a: a name, b: a name}, each up to 14 characters")
         if knobs:
             out["knobs"] = {k: knobs[k].strip() for k in sorted(knobs)}
+    if d.get("moves"):
+        if not isinstance(d["moves"], (list, tuple)) or len(d["moves"]) > MV.MAX:
+            raise ValueError("moves is a list of up to %d movements" % MV.MAX)
+        out["moves"] = [MV.check(x) for x in d["moves"]]
+    if d.get("beam"):
+        if not isinstance(d["beam"], dict) or set(d["beam"]) - set(profiles.BEAM):
+            raise ValueError("beam is {name: number}, of " + ", ".join(profiles.BEAM))
+        out["beam"] = {k: v.strip()[:40] if isinstance(v, str) and k in profiles.SLOTTED else _num(v, 0, profiles.MAX_SLOTS if k in profiles.SLOTTED else 1, k) for k, v in d["beam"].items()}
+    if d.get("heads") is not None:
+        out["heads"] = parts.check(d["heads"]) if d["heads"] else False
     if "strobe" in d:
         out["strobe"] = "energy" if d["strobe"] == "energy" else _num(d["strobe"], 0, 1, "strobe")
     if "fog" in d:
@@ -445,97 +465,107 @@ LAYERS = {"notes": Notes, "solid": Solid, "fade": Fade, "rainbow": Rainbow, "cha
 class DataScene(SC.Scene):
     """Plays a checked scene definition."""
 
-    def __init__(self, n, rng, d, zones=None):
+    def __init__(self, n, rng, d, zones=None, lights=None):
         self.d, self.zones = d, zones
         self.fog = (d["fog"]["every"], d["fog"]["for"]) if "fog" in d else None
-        super().__init__(n, rng)
+        super().__init__(n, rng, lights)
 
     def setup(self):
-        self.layers = [LAYERS[spec["pattern"]](spec, self.n, self.rng, self.zones) for spec in self.d["layers"]]
+        self.parts = [LAYERS[spec["pattern"]](spec, self.n, self.rng, self.zones) for spec in self.d["layers"]]
+        self.movers = [MV.Mover(self, **m) for m in self.d.get("moves", ())]
 
     def frame(self, t, act):
         cols = None
-        for layer in self.layers:
-            layer.sync, layer.sound, layer.notes, layer.knobs = self.sync, self.sound, self.notes, self.knobs
-            got = layer.frame(t, act)
+        for part in self.parts:
+            part.sync, part.sound, part.notes, part.knobs = self.sync, self.sound, self.notes, self.knobs
+            got = part.frame(t, act)
             cols = got if cols is None else [SC.add(a, b) for a, b in zip(cols, got)]
         strobe = self.d.get("strobe")
         if strobe is not None:
             strobe = act if strobe == "energy" else strobe
         sh = None if not strobe else SC.STROBE_SLOW + round((SC.STROBE_FAST - SC.STROBE_SLOW) * strobe)
-        return [(c, sh) for c in cols]
+        beam = self.d.get("beam") or {}
+        if not self.movers and not beam:
+            return [(c, sh) for c in cols]
+        aim = [dict(beam) for _ in cols]
+        for mover in self.movers:
+            for mine, new in zip(aim, mover(t, act)):
+                mine.update(new)
+        return [(c, sh, a) for c, a in zip(cols, aim)]
 
 
-# ------------------------------------------------------------------ scenes that listen
-BUILTIN = [check(d) for d in [
-    {"id": "organ", "name": "Colour Organ", "group": "party", "desc": "bass in red, mids in green, highs in blue",
-     "layers": [{"pattern": "sound", "band": 1, "colors": ["#ff0000", "#ff0030"]},
-                {"pattern": "sound", "band": 2, "colors": ["#00ff30"], "only": "even"},
-                {"pattern": "sound", "band": 3, "colors": ["#0050ff"], "only": "odd"}]},
-    {"id": "vu", "name": "Level Meter", "group": "party", "desc": "the lights fill up with the volume",
-     "layers": [{"pattern": "sound", "band": 0, "spread": 1, "colors": ["#00ff20", "#00ff20", "#ffb000", "#ff0000"]}]},
-    {"id": "basshit", "name": "Bass Hit", "group": "party", "desc": "a deep violet glow that flashes magenta with the kick drum",
-     "layers": [{"pattern": "solid", "colors": [[.25, 0, .6, 0, 0, .6]], "level": .35},
-                {"pattern": "sound", "band": 1, "colors": [[1, .1, .85, 0, 0, .5]]}]},
-    {"id": "beatwheel", "name": "Beat Wheel", "group": "party", "desc": "a new colour on every beat, as loud as the room",
-     "layers": [{"pattern": "formula", "rate": 2, "colors": ["#ff0040", "#ff8000", "#00ff60", "#00d0ff", "#8000ff"],
-                 "bright": ".3 + .7 * level", "mix": "floor(rand(floor(beat) * 7 + i) * 5) / 4"}]},
-    {"id": "shimmer", "name": "Shimmer", "group": "ambient", "desc": "cool wash; cymbals and voices make it glitter in ice blue",
-     "layers": [{"pattern": "fade", "rate": .05, "spread": .4, "colors": ["#0030ff", "#00b0a0", "#5000c0"], "level": .5},
-                {"pattern": "sound", "band": 3, "colors": ["#60b0ff", "#90d0ff"], "level": .5}]},
-    {"id": "heat", "name": "Heat Map", "group": "party", "desc": "one colour for the room: blue when quiet, through green and gold to red when loud",
-     "layers": [{"pattern": "sound", "band": 0, "shift": 1, "floor": .3,
-                 "colors": ["#0020ff", "#00c0ff", "#00ff40", "#ffd000", "#ff5000", "#ff0000"]}]},
-    {"id": "sunburst", "name": "Sunburst", "group": "party", "desc": "smouldering orange; the kick drum throws gold",
-     "layers": [{"pattern": "wobble", "rate": .3, "colors": [[1, .12, 0, 0, .3, 0], [.8, 0, 0, 0, .1, 0]], "low": .2, "high": .45},
-                {"pattern": "sound", "band": 1, "colors": [[1, .55, .05, .25, 1, 0]]}]},
-    {"id": "neon", "name": "Neon Pulse", "group": "party", "desc": "pink, cyan, lime and yellow thumping along the lights on the beat",
-     "layers": [{"pattern": "pulse", "rate": 2, "spread": .25, "floor": .06, "decay": 3,
-                 "colors": ["#ff00a0", "#00e0ff", [.3, 1, 0, 1, 0, 0], "#ffe000"]}]},
-    {"id": "icefire", "name": "Ice and Fire", "group": "party", "desc": "bass burns orange on one side; cymbals and voices freeze the other",
-     "layers": [{"pattern": "sound", "band": 1, "colors": [[1, .15, 0, 0, .5, 0]], "only": "first", "floor": .08},
-                {"pattern": "sound", "band": 3, "colors": ["#30b0ff", "#b0f0ff"], "only": "second", "floor": .08}]},
-    {"id": "runner", "name": "Beat Runner", "group": "party", "desc": "a lime runner steps along a deep blue rig, one light a beat",
-     "layers": [{"pattern": "chase", "rate": 2, "beat": 1, "width": 1.3, "colors": [[.2, 1, 0, 1, 0, 0], "#0008a0"]},
-                {"pattern": "sound", "band": 1, "colors": ["#2040ff"], "level": .35}]},
-    {"id": "canopy", "name": "Canopy", "group": "ambient", "desc": "greens drifting like leaves; the melody lets the sun through",
-     "layers": [{"pattern": "fade", "rate": .04, "spread": .3, "colors": ["#00a020", [.1, .6, 0, .8, 0, 0], "#00806a"], "level": .45},
-                {"pattern": "sound", "band": 2, "colors": [[.8, 1, 0, .6, .7, 0], [1, .8, .1, .2, .8, 0]], "level": .8}]},
-    {"id": "offbeat", "name": "Offbeat", "group": "party", "desc": "gold on the beat, violet in between, on alternate lights",
-     "layers": [{"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": [[1, .6, 0, 0, 1, 0]], "only": "odd"},
-                {"pattern": "pulse", "rate": 2, "spread": .5, "floor": .04, "decay": 4.5, "colors": ["#7000ff"], "only": "even"}]},
-    {"id": "ripple", "name": "Ripple", "group": "ambient", "desc": "teal to violet, rolling along the lights (made of formulas: share it to see how)",
-     "layers": [{"pattern": "formula", "colors": ["#00c0a0", "#2040ff", "#9000ff"],
-                 "bright": ".25 + .75 * wave(t / 5 - x * (.2 + 1.2 * a))", "mix": "wave(t / 11 + x * b)"}],
-     "knobs": {"a": "Ripples", "b": "Colours"}},
-    # high energy: something different on every beat, and a new idea every bar or so
-    {"id": "scatter", "name": "Scatter", "group": "party", "desc": "a different handful of lights in different colours on every beat",
-     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
-                 "bright": "step(.45, rand(floor(beat) * 7 + i)) * pulse(beat, 2.5)", "mix": "rand(floor(beat) * 13 + i * 3)"}]},
-    {"id": "riot", "name": "Riot", "group": "party", "desc": "red, blue and white cutting at random on the beat, with a glint on the cymbals",
-     "layers": [{"pattern": "snap", "rate": 2, "colors": ["#ff0000", "#0030ff", "#ffffff", "#000000", "#000000", "#ff0000"]},
-                {"pattern": "sound", "band": 3, "colors": ["#ffffff"], "level": .25}]},
-    {"id": "switchback", "name": "Switchback", "group": "party", "desc": "a new pattern and colour every bar: a sweep, then alternating lights, then all together",
-     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
-                 "bright": "pick(rand(floor(beat / 4)) < .34, pulse(beat * 2 - x * 2, 5), pick(rand(floor(beat / 4)) < .67, (frac((i + floor(beat)) / 2) < .5) * pulse(beat, 3), pulse(beat, 4)))",
-                 "mix": "rand(floor(beat / 4) + 50) + x * .15"}]},
-    {"id": "pinball", "name": "Pinball", "group": "party", "desc": "one light fires on each beat, another on the half beat, never where you expect",
-     "layers": [{"pattern": "formula", "colors": ["#ff0080", "#ffd000"],
-                 "bright": "pulse(beat, 3) * (i == floor(rand(floor(beat)) * n))", "mix": "rand(floor(beat) + 9)"},
-                {"pattern": "formula", "colors": ["#00e0ff", "#4000ff"],
-                 "bright": "pulse(beat * 2, 5) * (i == floor(rand(floor(beat * 2) + 77) * n)) * .8", "mix": "rand(floor(beat * 2) + 5)"},
-                {"pattern": "solid", "colors": ["#10002a"], "level": .5}]},
-    {"id": "buildup", "name": "Build-up", "group": "party", "desc": "eight bars that wind up: on the beat, then twice, then four times as fast, from blue to white, and drop",
-     "layers": [{"pattern": "formula", "colors": ["#0020ff", "#00c0ff", "#ffffff"],
-                 "bright": "pulse(beat * pick(frac(beat / 32) > .75, 4, pick(frac(beat / 32) > .5, 2, 1)), 4) * (.5 + .5 * frac(beat / 32))",
-                 "mix": "frac(beat / 32)"}]},
-    {"id": "wildfire", "name": "Wildfire", "group": "party", "desc": "the two halves of the rig trade blows on the beat, in a new colour every bar; a harder kick hits brighter",
-     "layers": [{"pattern": "formula", "wheel": 1, "colors": ["#ffffff"],
-                 "bright": "pulse(beat, 4) * (.55 + .45 * bass) * ((x < .5) == (frac(floor(beat) / 2) < .5))", "mix": "frac(floor(beat / 4) * .37)"}]},
-    {"id": "limelight", "name": "Limelight", "group": "ambient", "desc": "plain warm white that swells with the music: for a band, not a party",
-     "layers": [{"pattern": "sound", "band": 0, "floor": .35, "colors": [[1, .62, .28, 0, .7, 0]]}]},
-]]
-BUILTIN_BY_KEY = {d["id"]: d for d in BUILTIN}
+def layer(pattern, **numbers):
+    """One layer, for a Layers scene: layer("pulse", colors=["#ff0000"], rate=2). See PATTERNS."""
+    return dict(numbers, pattern=pattern)
+
+
+class Layers(DataScene):
+    """A scene that is up to four layers added together, written as Python:
+
+        class Embers(Layers):
+            name, group, desc = "Embers", "ambient", "a slow orange flicker"
+            layers = [layer("wobble", colors=["#ff3000", "#ff8000"], low=.4, high=.9, rate=.6)]
+
+    With moves = [move("circle", hear="bass")] its moving heads move as well (see moves.py),
+    and beam = {"zoom": .3, "gobo": "Dots"} sets the beams.
+    frame() gives the finished colours, so a scene can call super().frame() and carry on from there."""
+    layers = ()
+    moves = ()
+    beam = {}
+    strobe = None
+
+    @classmethod
+    def definition(cls):
+        d = {"id": cls.key, "name": cls.name, "group": cls.group, "desc": cls.desc, "layers": list(cls.layers)}
+        if cls.sliders:
+            d["knobs"] = dict(cls.sliders)
+        if cls.moves:
+            d["moves"] = [cls.moves] if isinstance(cls.moves, dict) else list(cls.moves)
+        if cls.beam:
+            d["beam"] = dict(cls.beam)
+        if cls.heads is not None:
+            d["heads"] = cls.heads
+        if cls.strobe is not None:
+            d["strobe"] = cls.strobe
+        if cls.fog:
+            d["fog"] = {"every": cls.fog[0], "for": cls.fog[1]}
+        return check(d)
+
+    def __init__(self, n, rng, lights=None):
+        super().__init__(n, rng, self.definition(), [x.zone for x in lights or ()], lights)
+
+
+def as_python(d):
+    """The Python that plays a scene definition: what the editor shows for one made of layers."""
+    def val(v):
+        return repr(int(v)) if isinstance(v, float) and v == int(v) else json.dumps(v, ensure_ascii=False)
+
+    def colour_text(c):
+        return "#" + "".join("%02x" % round(255 * x) for x in c[:3]) if not any(c[3:]) else [round(x, 3) for x in c]
+    d = check(d)
+    name = "".join(w.capitalize() for w in re.findall(r"[A-Za-z0-9]+", d["name"])) or "Mine"
+    out = ["from dmxkit import *", "", "", "class %s(Layers):" % (name if name[0].isalpha() else "Scene" + name),
+           "    name = " + val(d["name"]), "    group = " + val(d["group"]), "    desc = " + val(d["desc"])]
+    if "knobs" in d:
+        out.append("    sliders = " + val(d["knobs"]))
+    if "strobe" in d:
+        out.append("    strobe = " + val(d["strobe"]))
+    if "fog" in d:
+        out.append("    fog = (%s, %s)" % (val(d["fog"]["every"]), val(d["fog"]["for"])))
+    out.append("    layers = [")
+    for x in d["layers"]:
+        args = [val(x["pattern"])] + (["colors=" + val([colour_text(c) for c in x["colors"]])] if x.get("colors") else [])
+        args += ["%s=%s" % (k, val(v)) for k, v in x.items() if k not in ("pattern", "colors") and not (k == "level" and v == 1)]
+        out.append("        layer(%s)," % ", ".join(args))
+    out.append("    ]")
+    if "moves" in d:
+        args = [", ".join([val(m["kind"])] + ["%s=%s" % (k, val(v)) for k, v in m.items() if k != "kind" and not (k in MV.NUMBERS and v == MV.NUMBERS[k][2])]) for m in d["moves"]]
+        out.append("    moves = [%s]" % ", ".join("move(%s)" % a for a in args))
+    if "beam" in d:
+        out.append("    beam = {%s}" % ", ".join("%s: %s" % (val(k), val(v)) for k, v in d["beam"].items()))
+    if "heads" in d:
+        out.append("    heads = " + (parts.text(d["heads"]) if d["heads"] else "False"))
+    return "\n".join(out + [""])
 
 
 # ------------------------------------------------------------------ one list of built-in and data scenes
@@ -552,43 +582,117 @@ def wants_mic(d):
     return bool(hears) and not on_beat(d)
 
 
+def about(d):
+    """The marks a scene made of layers gets in the listing."""
+    out = {"knobs": d["knobs"]} if "knobs" in d else {}
+    if any(layer["pattern"] == "notes" for layer in d["layers"]):
+        out["midi"] = True
+    if "moves" in d:
+        out["moves"] = True
+    if "heads" in d:
+        out["heads"] = d["heads"]
+    if on_beat(d) or any(m["kind"] == "jump" for m in d.get("moves", ())):
+        out["beat"] = True
+    if wants_mic(d):
+        out["mic"] = True
+    return out
+
+
+def heads_of(scene):
+    """The part moving heads play beside a running scene, or None. Built-in scenes have one only where it was written
+    for them; the user's own get one that suits their group until they name another."""
+    entry = getattr(scene, "meta", None)
+    if entry is not None:                       # Python in a process of its own
+        return parts.of(entry.get("heads"), entry.get("group"))
+    if isinstance(scene, DataScene) and not isinstance(scene, Layers):
+        return parts.of(scene.d.get("heads"), scene.d["group"])
+    return parts.of(scene.heads, scene.group, False)
+
+
+def is_code(entry):
+    """Whether something in the controller's scene library is Python (see scenecode.py) rather than layers."""
+    return isinstance(entry, dict) and "files" in entry
+
+
 def listing(lib):
-    out = [{"key": s.key, "name": s.name, "group": s.group, "desc": s.desc, "shuffle": s.shuffle} for s in SC.SCENES]
-    for c, s in zip(out, SC.SCENES):
-        if issubclass(s, SC.NoteScene):
-            c["midi"] = True            # dark unless notes are being played
-        if "beats" in s.frame.__code__.co_names:
-            c["beat"] = True            # steps on the beat while music is followed
-    out += [{"key": d["id"], "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": True, "data": True, **({"knobs": d["knobs"]} if "knobs" in d else {}),
-             **({"beat": True} if on_beat(d) else {}), **({"mic": True} if wants_mic(d) else {})} for d in BUILTIN]
-    for sid in sorted(lib or {}):
+    """Every scene, built-in ones first. Those the user has rewritten in Python say "code", and those in which
+    moving heads move, by the scene's own doing or by its part, say "mover"."""
+    return [dict(x, mover=True) if x.get("moves") or x.get("heads", x.get("custom") or x.get("edited")) else x for x in _listing(lib)]
+
+
+def _listing(lib):
+    lib = lib or {}
+    out = []
+    for s in SC.SCENES:
+        mine = lib.get(OVER + s.key)
+        out.append(dict(mine["meta"], key=s.key, code=True, edited=True) if is_code(mine) else dict(s.about))
+    for sid in sorted(lib):
+        if sid.startswith(OVER):
+            continue
+        if is_code(lib[sid]):
+            out.append(dict(lib[sid]["meta"], key=PREFIX + sid, custom=True, code=True))
+            continue
         try:
             d = check(lib[sid])
         except ValueError:
             continue
-        out.append({"key": PREFIX + sid, "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": "strobe" not in d, "custom": True})
-        if any(layer["pattern"] == "notes" for layer in d["layers"]):
-            out[-1]["midi"] = True
-        if "knobs" in d:
-            out[-1]["knobs"] = d["knobs"]
-        if on_beat(d):
-            out[-1]["beat"] = True
-        if wants_mic(d):
-            out[-1]["mic"] = True
+        out.append(dict({"key": PREFIX + sid, "name": d["name"], "group": d["group"], "desc": d["desc"], "shuffle": "strobe" not in d, "custom": True}, **about(d)))
     return out
 
 
+LOOK_LIGHTS, LOOK_STEPS = 4, 12
+
+
+def look(key, lib):
+    """What a scene looks like, for drawing it on a button: the on-screen colours of four lights at
+    twelve moments, half a second apart, as hex (light by light within a moment). Each is the
+    brightest of its half second, so that a flash does not fall in between."""
+    scene = make(key, LOOK_LIGHTS, random.Random(7), lib)
+    return look_of(scene)
+
+
+def look_of(scene):
+    from .engine import display_rgb
+    out = bytearray()
+    for k in range(LOOK_STEPS):
+        best = [(0.0, 0.0, 0.0)] * LOOK_LIGHTS
+        for j in range(8):
+            for i, item in enumerate(SC.tidy(scene.frame((k + j / 8) / 2, .5), LOOK_LIGHTS)):
+                rgb = display_rgb(item[0])
+                if max(rgb) > max(best[i]):
+                    best[i] = rgb
+        for rgb in best:
+            out += bytes(round(255 * min(max(v, 0.0), 1.0)) for v in rgb)
+    return out.hex()
+
+
 def known(key, lib):
-    if key in SC.SCENE_BY_KEY or key in BUILTIN_BY_KEY:
-        return True
-    return isinstance(key, str) and key.startswith(PREFIX) and key[len(PREFIX):] in (lib or {})
+    if not isinstance(key, str):
+        return False
+    return key in SC.SCENE_BY_KEY or key.startswith(PREFIX) and key[len(PREFIX):] in (lib or {}) and not key.startswith(PREFIX + OVER)
 
 
-def make(key, n, rng, lib, zones=None):
-    """A running scene for a key. Falls back to the first built-in scene if the key is gone."""
+def code_of(key, lib):
+    """The user's own Python for a scene, if that is what plays it: {"files", "meta"}, or None."""
+    entry = (lib or {}).get(key[len(PREFIX):] if key.startswith(PREFIX) else OVER + key)
+    return entry if is_code(entry) else None
+
+
+def make(key, n, rng, lib, zones=None, lights=None, host=None):
+    """A running scene for a key. Falls back to the first built-in scene if the key is gone. The
+    user's own Python runs in `host`, a process of its own; without one it is not run at all."""
+    entry = code_of(key, lib)
+    if entry is not None and host is not None:
+        return host.scene(key, entry, n, rng, lights)
     if key in SC.SCENE_BY_KEY:
-        return SC.SCENE_BY_KEY[key](n, rng)
+        return SC.SCENE_BY_KEY[key](n, rng, lights)
     try:
-        return DataScene(n, rng, BUILTIN_BY_KEY[key] if key in BUILTIN_BY_KEY else check(lib[key[len(PREFIX):]]), zones)
+        return DataScene(n, rng, check(lib[key[len(PREFIX):]]), zones or [x.zone for x in lights or ()], lights)
     except (KeyError, TypeError, ValueError):
-        return SC.SCENES[0](n, rng)
+        return SC.SCENES[0](n, rng, lights)
+
+
+from . import scenecode  # noqa: E402  (the built-in scenes use what is above)
+
+scenecode.load_builtin()
+BUILTIN_BY_KEY = {s.key: s.definition() for s in SC.SCENES if issubclass(s, Layers) and s.about.get("data")}    # those that are only layers can be shared as data

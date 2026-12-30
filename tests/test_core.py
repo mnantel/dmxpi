@@ -98,7 +98,7 @@ class SceneTest(unittest.TestCase):
                 for step in range(900):
                     frame = sc.frame(step / 30, (step % 100) / 99)
                     self.assertEqual(len(frame), n, cls.key)
-                    for col, sh in frame:
+                    for col, sh, *_ in frame:
                         self.assertEqual(len(col), 6, cls.key)
                         self.assertTrue(all(-1e-9 <= c <= 1 + 1e-9 for c in col), (cls.key, col))
                         self.assertTrue(sh is None or 0 <= sh <= 255)
@@ -193,6 +193,25 @@ class ControllerTest(unittest.TestCase):
         st = Controller(self.tmp.name, dev=True).state()
         self.assertEqual(st["fixtures"], [1, 21, 41, 61])
 
+    def test_a_full_universe_of_lights(self):
+        addrs = [1 + 17 * i for i in range(30)]
+        self.assertTrue(self.cmd(op="fixtures.set", addrs=addrs)["ok"])
+        self.assertFalse(self.cmd(op="fixtures.set", addrs=addrs + [513])["ok"])
+        self.cmd(op="set", color=[1, 1, 1, 0, 0, 0], master=1.0)
+        self.run_engine(3)
+        self.assertEqual(len(self.ctl.engine.preview()), 30)
+        self.assertGreater(sum(self.dmx.buf[493:510]), 0)       # the last light is lit
+        self.ctl._save_now()
+        self.assertEqual(Controller(self.tmp.name, dev=True).state()["fixtures"], addrs)
+
+    def test_every_scene_has_a_look(self):
+        r = self.cmd(op="looks")
+        keys = [s["key"] for s in self.cmd(op="hello")["scenes"]]
+        self.assertEqual(set(r["looks"]), set(keys))
+        self.assertTrue(all(len(v) == 4 * 12 * 6 for v in r["looks"].values()))
+        self.assertGreater(max(bytes.fromhex(r["looks"]["rainbow"])), 200)
+        self.assertEqual(list(self.cmd(op="looks", keys=["ocean", "nope", 5])["looks"]), ["ocean"])
+
     def test_wifi_flow_with_fake_network(self):
         nets = self.cmd(op="wifi.scan")["networks"]
         self.assertTrue(any(n["ssid"] == "Venue Guest" for n in nets))
@@ -235,7 +254,8 @@ class BeyondTest(ControllerTest):
         self.assertEqual([x["scenes"] for x in st["lights"]], ["join", "join", "off"])
         self.assertEqual(st["colors"], [[0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]])
         self.assertTrue(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], order=[0, 1, 2, -1])["ok"])
-        self.assertEqual(self.ctl.state()["lights"][3], {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "extra": {}})
+        self.assertEqual(dict(self.ctl.state()["lights"][3], id="l4"), {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "follow": True, "amount": .7, "limit": [], "tune": {}, "extra": {},
+                                                         "id": "l4", "pos": [], "rot": [], "home": [.5, .5], "flip": [], "beam": {}})
         for bad in (dict(order=[0, 0, 1, 2]), dict(order=[0]), dict(lights=[{"scenes": "dance"}]), dict(lights=[{"level": "3"}])):
             self.assertFalse(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], **bad)["ok"], bad)
         self.ctl._save_now()
@@ -1153,7 +1173,7 @@ class FixtureTest(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import build
         secret = bytes(range(32))
-        stamp = ROOT / "library" / "serial.json"
+        stamp = ROOT / "library" / "serial-v2.json"
         before = stamp.read_bytes()
         try:
             blob, serial, count = build.make_library(secret)
@@ -1211,7 +1231,7 @@ class FixtureTest(unittest.TestCase):
         self.assertFalse(self.cmd(op="type.put", type=dict(bar, channels=["gobo"]))["ok"])
         self.assertFalse(self.cmd(op="type.put", type=dict(bar, id=profiles.DEFAULT_LIGHT))["ok"])
         r = self.cmd(op="type.put", type=bar)
-        self.assertIn({"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light", "channels": 5, "held": [], "aim": False, "custom": True}, r["types"])
+        self.assertIn({"id": "acme/bar/5ch", "name": "Acme Bar", "maker": "Acme", "kind": "light", "channels": 5, "held": [], "aim": False, "body": "par", "custom": True}, r["types"])
         self.assertTrue(self.cmd(op="fixtures.set", addrs=[1, 6], types=["acme/bar/5ch"] * 2)["ok"])
         self.cmd(op="set", color=[0, 1, 0, 0, 0, 0], master=1.0, strobe=1.0)
         self.assertEqual(self.run_for(3)[5:10], bytes([255, 250, 0, 255, 0]))
@@ -1265,7 +1285,7 @@ class SceneDataTest(unittest.TestCase):
         files = sorted((ROOT / "library" / "scenes").glob("*.json"))
         self.assertGreater(len(files), 10)
         used = set()
-        for path in files + scenedata.BUILTIN:
+        for path in files + list(scenedata.BUILTIN_BY_KEY.values()):
             d = path if isinstance(path, dict) else scenedata.check(json.loads(path.read_text()))
             path = Path(d["id"])
             used |= {layer["pattern"] for layer in d["layers"]}
@@ -1294,7 +1314,7 @@ class SceneDataTest(unittest.TestCase):
         self.assertFalse(ctl.handle({"op": "scene.put", "scene": dict(solid, group="x")})["ok"])
         self.assertFalse(ctl.handle({"op": "set", "scene": "lib.t1"})["ok"])
         r = ctl.handle({"op": "scene.put", "scene": solid})
-        self.assertIn({"key": "lib.t1", "name": "Test", "group": "party", "desc": "x", "shuffle": False, "custom": True}, r["scenes"])
+        self.assertIn({"key": "lib.t1", "name": "Test", "group": "party", "desc": "x", "shuffle": False, "custom": True, "mover": True}, r["scenes"])
         self.assertTrue(ctl.handle({"op": "fixtures.set", "addrs": [1], "fog": [{"addr": 100}]})["ok"])
         self.assertTrue(ctl.handle({"op": "set", "scene": "lib.t1", "master": 1.0})["ok"])
         now, fog = 50.0, []
@@ -1601,7 +1621,7 @@ class HttpTest(unittest.TestCase):
             self.assertIn(b"<!doctype html>", r.read().lower())
         code, hello = self.post("/api/cmd", b'{"op":"hello","id":7}')
         self.assertEqual((code, hello["ok"], hello["id"]), (200, True, 7))
-        self.assertEqual(len(hello["scenes"]), len(SC.SCENES) + len(scenedata.BUILTIN))
+        self.assertEqual(len(hello["scenes"]), len(SC.SCENES))
         code, r = self.post("/api/cmd", b'{"op":"set","master":0.5}')
         self.assertTrue(r["ok"])
         with urllib.request.urlopen(self.url + "/api/state?rev=-1", timeout=5) as r:

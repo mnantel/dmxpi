@@ -133,6 +133,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate, NetLinkDe
             startUpdate()
         case "awake":       // the Live screen is up: the phone must not go to sleep in the middle of a set
             UIApplication.shared.isIdleTimerDisabled = (m["on"] as? Bool) ?? false
+        case "share":       // a file made on the page: a backup, a fixture, a scene
+            guard let text = m["text"] as? String, let name = m["name"] as? String else { break }
+            share(name: name, text: text)
         case "open":
             if let url = (m["url"] as? String).flatMap(URL.init(string:)), url.scheme == "http" || url.scheme == "https" {
                 UIApplication.shared.open(url)
@@ -140,6 +143,19 @@ final class Bridge: NSObject, WKScriptMessageHandler, BLELinkDelegate, NetLinkDe
         default:
             break
         }
+    }
+
+    private func share(name: String, text: String) {
+        let safe = String(name.map { $0.isLetter || $0.isNumber || "-_. ".contains($0) ? $0 : "-" }.prefix(80))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(safe.hasPrefix(".") ? "dmxpi.json" : safe)
+        guard (try? Data(text.utf8).write(to: url, options: .atomic)) != nil,
+              var top = webView.window?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = webView          // iPad: it hangs off something
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
+        sheet.popoverPresentationController?.permittedArrowDirections = []
+        top.present(sheet, animated: true)
     }
 
     // MARK: - app -> page

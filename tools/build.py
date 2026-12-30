@@ -6,7 +6,8 @@
   ios/DMXPi/Resources/index.html            the UI the app shows (same page the Pi serves)
   ios/DMXPi/Resources/library.json          the fixture library the app starts with
   ios/DMXPi/Resources/demo.json             a recorded controller for the app's demo mode
-  site/dmxpi/fixtures-v1.json               the fixture library the app downloads
+  site/dmxpi/fixtures-v2.json               the fixture library the app downloads
+  site/dmxpi/fixtures-v1.json               the same without moving heads and the like, for apps up to 1.5
 
 The signing key lives in keys/update.key and is created on first run. Its public half
 (keys/update.pub) is installed on each Pi by pi/install.sh. Keep keys/ backed up: a Pi
@@ -134,10 +135,10 @@ def collect(folder, check):
     return [found[k] for k in sorted(found)]
 
 
-def make_library(secret):
-    """The signed fixture library."""
-    return signed(secret, LIBRARY_MAGIC, "fixtures", collect("fixtures", lambda d: profiles.Profile(d).data),
-                  profiles.FORMAT, ROOT / "library" / "serial.json")
+def make_library(secret, fmt=profiles.FORMAT):
+    """The signed fixture library: in an older format, only what software from that time can use."""
+    items = [d for d in collect("fixtures", lambda d: profiles.Profile(d).data) if profiles.Profile(d).format <= fmt]
+    return signed(secret, LIBRARY_MAGIC, "fixtures", items, fmt, ROOT / "library" / ("serial.json" if fmt == 1 else "serial-v%d.json" % fmt))
 
 
 def make_scenes(secret):
@@ -163,15 +164,15 @@ def make_demo(version, scene_library):
                           net={"wifi": {"ssid": "Demo Wi-Fi", "signal": 82}, "ips": [], "host": "dmxpi"})
     lights, fps, seconds = 4, 4, 12
     frames = {}
-    for key in [s.key for s in SC.SCENES] + list(scenedata.BUILTIN_BY_KEY) + [scenedata.PREFIX + d["id"] for d in scene_library]:
+    for key in [s.key for s in SC.SCENES] + [scenedata.PREFIX + d["id"] for d in scene_library]:
         lib = {d["id"]: d for d in scene_library}
         scene = scenedata.make(key, lights, random.Random(7), lib)
         out = bytearray()
         for k in range(seconds * 30):                    # run at the real frame rate, keep every few frames
             frame = scene.frame(k / 30, .5)
             if k % (30 // fps) == 0:
-                for col, _ in frame:
-                    out += bytes(round(255 * min(max(v, 0.0), 1.0)) for v in engine.display_rgb(col))
+                for item in frame:
+                    out += bytes(round(255 * min(max(v, 0.0), 1.0)) for v in engine.display_rgb(item[0]))
         frames[key] = out.hex()
     return (json.dumps({"hello": hello, "fps": fps, "lights": lights, "frames": frames}, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
@@ -188,6 +189,7 @@ def main():
         return use_committed(version)
     secret = load_key()
     library, serial, count = make_library(secret)
+    write_if_changed(ROOT / "site" / "dmxpi" / "fixtures-v1.json", make_library(secret, 1)[0])
     scenes, scene_serial, scene_count = make_scenes(secret)
     web = ROOT / "pi" / "dmxpi" / "web"          # the Pi serves the libraries to browsers, so they go in the bundle
     write_if_changed(web / "library.json", library)

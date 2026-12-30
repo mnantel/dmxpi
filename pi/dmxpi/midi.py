@@ -25,6 +25,7 @@ class Midi:
         self.on_transport = None        # (True on start or continue, False on stop)
         self.on_pc = None               # (program number): a program change
         self.on_cc = on_cc              # (controller number, value 0..127)
+        self.cc = {}                    # knob number -> where it was last turned to, 0..1
         self.last = None                # the last note or knob seen: (kind, number, time), for "learn"
         self.on_beat = on_beat          # (time, seconds per beat)
         self.on_note = on_note          # (note number, velocity)
@@ -82,6 +83,7 @@ class Midi:
                         self.on_pc(self._msg[1])
                 elif self._need == 0 and self._msg[0] & 0xF0 == 0xB0 and self._msg[1] < 120:
                     self.last = ("cc", self._msg[1], now)
+                    self.cc = dict(self.cc, **{str(self._msg[1]): round(self._msg[2] / 127, 3)})
                     if self.on_cc:
                         self.on_cc(self._msg[1], self._msg[2])
 

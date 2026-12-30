@@ -1,0 +1,481 @@
+{
+  "id": "betopper/bsw200/23ch",
+  "name": "BSW200 (23 ch)",
+  "maker": "Betopper",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "pan_fine",
+    "tilt",
+    "tilt_fine",
+    "move_speed",
+    "dimmer",
+    "strobe",
+    "wheel",
+    "gobo",
+    "gobo2",
+    "gobo2_rot",
+    "prism",
+    "prism_rot",
+    "frost",
+    "zoom",
+    "focus",
+    0,
+    0,
+    "ring_red",
+    "ring_green",
+    "ring_blue",
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 255,
+    "slow": 36,
+    "fast": 96
+  },
+  "slots": {
+    "wheel": [
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Open",
+        "color": "#ffffff"
+      },
+      {
+        "from": 8,
+        "to": 15,
+        "name": "Red",
+        "color": "#ff0000"
+      },
+      {
+        "from": 16,
+        "to": 23,
+        "name": "Green",
+        "color": "#00ff00"
+      },
+      {
+        "from": 24,
+        "to": 31,
+        "name": "Blue",
+        "color": "#1048ff"
+      },
+      {
+        "from": 32,
+        "to": 39,
+        "name": "Yellow",
+        "color": "#ffee00"
+      },
+      {
+        "from": 40,
+        "to": 47,
+        "name": "Orange red",
+        "color": "#ff5000"
+      },
+      {
+        "from": 48,
+        "to": 55,
+        "name": "Rose red",
+        "color": "#ff30f0"
+      },
+      {
+        "from": 56,
+        "to": 63,
+        "name": "Orange yellow",
+        "color": "#ffa000"
+      },
+      {
+        "from": 64,
+        "to": 71,
+        "name": "Open + red",
+        "color": "#ffffff",
+        "second": "#ff0000"
+      },
+      {
+        "from": 72,
+        "to": 79,
+        "name": "Red + green",
+        "color": "#ff0000",
+        "second": "#00ff00"
+      },
+      {
+        "from": 80,
+        "to": 87,
+        "name": "Green + blue",
+        "color": "#00ff00",
+        "second": "#1048ff"
+      },
+      {
+        "from": 88,
+        "to": 95,
+        "name": "Blue + yellow",
+        "color": "#1048ff",
+        "second": "#ffee00"
+      },
+      {
+        "from": 96,
+        "to": 103,
+        "name": "Yellow + orange red",
+        "color": "#ffee00",
+        "second": "#ff5000"
+      },
+      {
+        "from": 104,
+        "to": 111,
+        "name": "Orange red + rose red",
+        "color": "#ff5000",
+        "second": "#ff30f0"
+      },
+      {
+        "from": 112,
+        "to": 119,
+        "name": "Rose red + orange yellow",
+        "color": "#ff30f0",
+        "second": "#ffa000"
+      },
+      {
+        "from": 120,
+        "to": 127,
+        "name": "Orange yellow + open",
+        "color": "#ffa000",
+        "second": "#ffffff"
+      }
+    ],
+    "gobo": [
+      {
+        "from": 56,
+        "to": 63,
+        "name": "Open"
+      },
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Small circle"
+      },
+      {
+        "from": 8,
+        "to": 15,
+        "name": "Flower"
+      },
+      {
+        "from": 16,
+        "to": 23,
+        "name": "Dots"
+      },
+      {
+        "from": 24,
+        "to": 31,
+        "name": "Maze"
+      },
+      {
+        "from": 32,
+        "to": 39,
+        "name": "Three blades"
+      },
+      {
+        "from": 40,
+        "to": 47,
+        "name": "Hexagons"
+      },
+      {
+        "from": 48,
+        "to": 55,
+        "name": "Swirl"
+      },
+      {
+        "from": 64,
+        "to": 71,
+        "name": "Open, shaking"
+      },
+      {
+        "from": 72,
+        "to": 79,
+        "name": "Swirl, shaking"
+      },
+      {
+        "from": 80,
+        "to": 87,
+        "name": "Hexagons, shaking"
+      },
+      {
+        "from": 88,
+        "to": 95,
+        "name": "Three blades, shaking"
+      },
+      {
+        "from": 96,
+        "to": 103,
+        "name": "Maze, shaking"
+      },
+      {
+        "from": 104,
+        "to": 111,
+        "name": "Dots, shaking"
+      },
+      {
+        "from": 112,
+        "to": 119,
+        "name": "Flower, shaking"
+      },
+      {
+        "from": 120,
+        "to": 187,
+        "name": "Scroll, fast to slow"
+      },
+      {
+        "from": 188,
+        "to": 255,
+        "name": "Scroll back, slow to fast"
+      }
+    ],
+    "gobo2": [
+      {
+        "from": 0,
+        "to": 7,
+        "name": "Open"
+      },
+      {
+        "from": 8,
+        "to": 15,
+        "name": "Shards"
+      },
+      {
+        "from": 16,
+        "to": 23,
+        "name": "Ring"
+      },
+      {
+        "from": 24,
+        "to": 31,
+        "name": "Bubbles"
+      },
+      {
+        "from": 32,
+        "to": 39,
+        "name": "Sunburst"
+      },
+      {
+        "from": 40,
+        "to": 47,
+        "name": "Star"
+      },
+      {
+        "from": 48,
+        "to": 55,
+        "name": "Spiral"
+      },
+      {
+        "from": 56,
+        "to": 63,
+        "name": "Hearts"
+      },
+      {
+        "from": 64,
+        "to": 71,
+        "name": "Hearts, shaking"
+      },
+      {
+        "from": 72,
+        "to": 79,
+        "name": "Spiral, shaking"
+      },
+      {
+        "from": 80,
+        "to": 87,
+        "name": "Star, shaking"
+      },
+      {
+        "from": 88,
+        "to": 95,
+        "name": "Sunburst, shaking"
+      },
+      {
+        "from": 96,
+        "to": 103,
+        "name": "Bubbles, shaking"
+      },
+      {
+        "from": 104,
+        "to": 111,
+        "name": "Ring, shaking"
+      },
+      {
+        "from": 112,
+        "to": 119,
+        "name": "Shards, shaking"
+      },
+      {
+        "from": 120,
+        "to": 187,
+        "name": "Scroll, fast to slow"
+      },
+      {
+        "from": 188,
+        "to": 255,
+        "name": "Scroll back, slow to fast"
+      }
+    ],
+    "gobo2_rot": [
+      {
+        "from": 0,
+        "to": 4,
+        "name": "Still"
+      },
+      {
+        "from": 5,
+        "to": 127,
+        "name": "Turning, fast to slow"
+      },
+      {
+        "from": 128,
+        "to": 255,
+        "name": "Turning back, slow to fast"
+      }
+    ],
+    "prism": [
+      {
+        "from": 0,
+        "to": 127,
+        "name": "Open"
+      },
+      {
+        "from": 128,
+        "to": 255,
+        "name": "3 facets"
+      }
+    ],
+    "prism_rot": [
+      {
+        "from": 0,
+        "to": 4,
+        "name": "Still"
+      },
+      {
+        "from": 5,
+        "to": 127,
+        "name": "Turning, fast to slow"
+      },
+      {
+        "from": 128,
+        "to": 255,
+        "name": "Turning back, slow to fast"
+      }
+    ],
+    "frost": [
+      {
+        "from": 0,
+        "to": 127,
+        "name": "Off"
+      },
+      {
+        "from": 128,
+        "to": 255,
+        "name": "On"
+      }
+    ],
+    "16": [
+      {
+        "from": 0,
+        "to": 9,
+        "name": "Off"
+      },
+      {
+        "from": 10,
+        "to": 239,
+        "name": "Automatic show"
+      },
+      {
+        "from": 240,
+        "to": 255,
+        "name": "Sound show"
+      }
+    ],
+    "17": [
+      {
+        "from": 0,
+        "to": 249,
+        "name": "No function"
+      },
+      {
+        "from": 250,
+        "to": 255,
+        "name": "Reset (hold 5 s)"
+      }
+    ]
+  },
+  "labels": {
+    "16": "Built-in show",
+    "17": "Reset",
+    "21": "LED strip effect",
+    "22": "LED strip speed"
+  },
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "beam": [
+    7,
+    21
+  ],
+  "body": "head",
+  "flip": [
+    "move_speed"
+  ],
+  "sharp": {
+    "gobo": [
+      [
+        0,
+        23
+      ],
+      [
+        64,
+        88
+      ],
+      [
+        128,
+        133
+      ],
+      [
+        191,
+        165
+      ],
+      [
+        255,
+        189
+      ]
+    ],
+    "gobo2": [
+      [
+        0,
+        115
+      ],
+      [
+        32,
+        149
+      ],
+      [
+        64,
+        172
+      ],
+      [
+        96,
+        194
+      ],
+      [
+        128,
+        211
+      ],
+      [
+        160,
+        227
+      ],
+      [
+        191,
+        237
+      ],
+      [
+        255,
+        255
+      ]
+    ]
+  }
+}

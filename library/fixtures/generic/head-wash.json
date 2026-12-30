@@ -1,0 +1,28 @@
+{
+  "id": "generic/head-wash",
+  "name": "Moving head, RGBW wash (9 ch)",
+  "maker": "Generic",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "tilt",
+    "dimmer",
+    "strobe",
+    "red",
+    "green",
+    "blue",
+    "white",
+    "move_speed"
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 10,
+    "fast": 250
+  },
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "beam": 25,
+  "body": "head"
+}

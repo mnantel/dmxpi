@@ -11,12 +11,12 @@ final class Library {
         let resource: String    // copy bundled in the app
         let field: String       // the list inside the signed body
         let magic: String       // what the signature is bound to
+        let format: Int         // the newest format this app understands
 
-        static let fixtures = Kind(file: "fixtures-v1.json", resource: "library", field: "fixtures", magic: "dmxpi-library\0")
-        static let scenes = Kind(file: "scenes-v1.json", resource: "scenes", field: "scenes", magic: "dmxpi-scenes\0")
+        static let fixtures = Kind(file: "fixtures-v2.json", resource: "library", field: "fixtures", magic: "dmxpi-library\0", format: 2)
+        static let scenes = Kind(file: "scenes-v1.json", resource: "scenes", field: "scenes", magic: "dmxpi-scenes\0", format: 1)
     }
 
-    private static let format = 1
     private let kind: Kind
     private let source: URL
     private let magic: Data
@@ -47,7 +47,7 @@ final class Library {
         let bodyData = Data(body.utf8)
         guard key.isValidSignature(Data(hex: sigHex), for: magic + Data(SHA256.hash(data: bodyData))),
               let parsed = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
-              parsed["format"] as? Int == Library.format,
+              parsed["format"] as? Int == kind.format,
               let newSerial = parsed["serial"] as? Int, newSerial > serial,
               let list = parsed[kind.field] as? [Any] else { return false }
         serial = newSerial

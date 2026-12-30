@@ -1,0 +1,192 @@
+{
+  "id": "chauvet-dj/intimidator-spot-110/12ch",
+  "name": "Intimidator Spot 110 (12 ch)",
+  "maker": "Chauvet DJ",
+  "kind": "light",
+  "channels": [
+    "pan",
+    "pan_fine",
+    "tilt",
+    "tilt_fine",
+    "move_speed",
+    "wheel",
+    "strobe",
+    "dimmer",
+    "gobo",
+    0,
+    0,
+    0
+  ],
+  "strobe": {
+    "off": 0,
+    "slow": 16,
+    "fast": 131
+  },
+  "slots": {
+    "wheel": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Open",
+        "color": "#ffffff"
+      },
+      {
+        "from": 32,
+        "to": 63,
+        "name": "Red",
+        "color": "#ff0000"
+      },
+      {
+        "from": 64,
+        "to": 95,
+        "name": "Green",
+        "color": "#00ff00"
+      },
+      {
+        "from": 96,
+        "to": 127,
+        "name": "Blue",
+        "color": "#0000ff"
+      },
+      {
+        "from": 128,
+        "to": 159,
+        "name": "Yellow",
+        "color": "#ffee00"
+      },
+      {
+        "from": 160,
+        "to": 191,
+        "name": "Magenta",
+        "color": "#ff00ff"
+      },
+      {
+        "from": 192,
+        "to": 223,
+        "name": "Amber",
+        "color": "#ff9000"
+      },
+      {
+        "from": 224,
+        "to": 255,
+        "name": "Cyan",
+        "color": "#00ffff"
+      }
+    ],
+    "gobo": [
+      {
+        "from": 0,
+        "to": 31,
+        "name": "Open"
+      },
+      {
+        "from": 32,
+        "to": 63,
+        "name": "Gobo 1"
+      },
+      {
+        "from": 64,
+        "to": 95,
+        "name": "Gobo 2"
+      },
+      {
+        "from": 96,
+        "to": 127,
+        "name": "Gobo 3"
+      },
+      {
+        "from": 128,
+        "to": 159,
+        "name": "Gobo 4"
+      },
+      {
+        "from": 160,
+        "to": 191,
+        "name": "Gobo 5"
+      },
+      {
+        "from": 192,
+        "to": 223,
+        "name": "Gobo 6"
+      },
+      {
+        "from": 224,
+        "to": 255,
+        "name": "Gobo 7"
+      }
+    ],
+    "9": [
+      {
+        "from": 0,
+        "to": 69,
+        "name": "No function"
+      },
+      {
+        "from": 70,
+        "to": 89,
+        "name": "Dark while moving: on"
+      },
+      {
+        "from": 90,
+        "to": 109,
+        "name": "Dark while moving: off"
+      },
+      {
+        "from": 110,
+        "to": 129,
+        "name": "Dark while colour changes: on"
+      },
+      {
+        "from": 130,
+        "to": 149,
+        "name": "Dark while colour changes: off"
+      },
+      {
+        "from": 150,
+        "to": 169,
+        "name": "Dark while gobo changes: on"
+      },
+      {
+        "from": 170,
+        "to": 189,
+        "name": "Dark while gobo changes: off"
+      },
+      {
+        "from": 200,
+        "to": 209,
+        "name": "Reset"
+      },
+      {
+        "from": 250,
+        "to": 255,
+        "name": "Sound active"
+      }
+    ],
+    "10": [
+      {
+        "from": 0,
+        "to": 15,
+        "name": "No function"
+      },
+      {
+        "from": 16,
+        "to": 255,
+        "name": "Movement macros"
+      }
+    ]
+  },
+  "labels": {
+    "9": "Function",
+    "10": "Movement macro",
+    "11": "Macro speed"
+  },
+  "flip": [
+    "move_speed"
+  ],
+  "move": {
+    "pan": 540,
+    "tilt": 270
+  },
+  "beam": 13,
+  "body": "head"
+}

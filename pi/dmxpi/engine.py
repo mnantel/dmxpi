@@ -17,9 +17,12 @@ import time
 
 from .pace import Pace
 
+from . import parts
 from . import profiles
 from . import scenedata
 from . import scenes as SC
+from . import stage
+from . import tune
 
 FPS = 30
 XFADE = 1.2          # crossfade when the look changes (seconds), unless the settings say otherwise
@@ -37,6 +40,8 @@ def strobe_shutter(strobe):
 def display_rgb(col):
     """Rough on-screen RGB (0..1) for a 6-colour mix."""
     r, g, b, lime, amber, uv = col
+    more = 1 - max(min(r, g, b), 0.0)       # what is white already is not tinted by the emitters that help it along
+    lime, amber, uv = lime * more, amber * more, uv * more
     r += .9 * amber + .55 * lime + .3 * uv
     g += .5 * amber + lime
     b += .8 * uv
@@ -60,7 +65,53 @@ def recolour(col, pal):
 MIDI_LATELY = 120           # seconds since a MIDI note for shuffle to still count notes as being played
 FLASH_MIN = .15   # the shortest flash: a quick tap still shows on lights that hear of it a little late
 CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
+AIM = {"at", "pan", "tilt", "turn", "nod"}      # what a scene can say about where a light points
 UNIVERSES = 8           # this controller's own adapter, and up to seven units on the network
+
+SLEW = 170, 130         # degrees a second, pan and tilt, for movement that is meant to be smooth
+WIDE = 75               # degrees of lean that scenes use where there is no limit
+DWELL = 1.2             # seconds a colour wheel stays put at the least, while a scene plays
+
+
+def hold(prof, mem, col, dim, now, turn=None, dwell=DWELL):
+    """The slot a colour wheel should be on for a scene's colour, or None before there is one. A wheel cannot follow
+    every beat, so it changes now and then, and on the instant the scene does. It ignores what is nearly dark.
+    turn: for a head that jumps, whether it does so now: the wheel then turns in the same dark moment, and at no other."""
+    rgb = display_rgb(col)
+    if max(rgb) * dim > .1:
+        want = prof._pick(rgb, True, mem.setdefault("ask", {}), now)
+        if mem.get("want") != want:
+            mem["want"], mem["want_at"] = want, now
+        due = now - mem.get("slot_at", now) >= dwell and (now == mem["want_at"] or now - mem["want_at"] > .5) if turn is None else turn or now - mem.get("slot_at", now) > 8
+        if mem.get("slot") is None or want != mem["slot"] and due:
+            mem["slot"], mem["slot_at"] = want, now
+    return mem.get("slot")
+
+
+def cover(prof, mem, chans, pan, tilt, jumpy, now, by_hand=False):
+    """Whether to keep a light dark just now: while a gobo or colour wheel turns to its new place, which shows
+    everything on the way, or a head is sent across the room. The times are measured on a real one, with some to spare."""
+    until = mem.get("hide", 0.0)
+    for role, base, each in (("gobo", .7, .08), ("gobo2", .8, .08), ("wheel", .3, .08)):
+        if role not in prof.where or not prof.slots.get(role):
+            continue
+        v = chans[prof.where[role]]
+        was, mem["at_" + role] = mem.get("at_" + role, v), v
+        if was != v:
+            wide = next((s["to"] - s["from"] + 1 for s in prof.slots[role] if s["from"] <= v <= s["to"]), 8)
+            quick = by_hand and role == "wheel" and now - mem.get("turned", -9.0) < 1       # somebody is running through the colours
+            if role == "wheel":
+                mem["turned"] = now
+            if not quick:
+                until = max(until, now + base + each * min(abs(v - was) / wide, 7))
+    aim, mem["aim"] = mem.get("aim"), (pan, tilt)
+    if jumpy and aim:
+        turn, lean = abs(pan - aim[0]) * prof.move["pan"], abs(tilt - aim[1]) * prof.move["tilt"]
+        if turn > 14 or lean > 8:               # what its motors need, less the last bit, where it hardly moves any more
+            until = max(until, now + min(max(.55 + turn / 300 if turn > 14 else 0, .45 + lean / 110 if lean > 8 else 0), 2.0))
+    mem["hide"] = until if until < now + 3 else 0.0
+    return now < mem["hide"]
+
 
 class Engine:
     def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
@@ -88,11 +139,13 @@ class Engine:
         self.out = []              # (color, shutter, dimmer) per fixture, for the preview
         self.master = 0.0
         self.level = 1.0           # the scene's own brightness, eased
+        self.tuning = None         # a light being tuned to the room: {"index", "pan", "tilt", "beam", "until"}
         self.identify = {}         # fixture index -> end time
         self.running = False
         self.thread = None
         self.rig_key = None        # the fixture setup the rig below was built for
         self.lights, self.fog = [], []
+        self.mounts = []           # per light: how it is mounted and whether it can be aimed, see _place
         self.fog_until = 0.0       # end of a manual burst
         self.fog_req = None
         self.fog_t0 = None         # start of the automatic cycle
@@ -107,7 +160,21 @@ class Engine:
         self.flash_until = 0.0     # everything white until then
         self.pace = Pace(.06)      # how evenly the loop turns
         self.cue = None            # a scene playing over everything for a moment: [scene, until]
-        self.cue_req = None        # (scene key, seconds, fog) asked for by a button or a trigger
+        self.cue_req = None        # (scene key, or a draft's {"files", "meta"}, seconds, fog) asked for by a button or a trigger
+        self.host = None           # runs scenes whose Python is the user's own (codehost.Host)
+        self.scene_err = None      # what is wrong with the scene that is playing: {"key", "err", "line", "file"}
+        self.cast = []             # a stage.Light for each light: where it is, for the scenes
+        self.cast_of = (None,) * 4
+        self.mem = {}              # light id -> what its definition remembers: where a colour wheel is
+        self.wall = None           # gives {"hour", "weekday", "sunrise", "sunset"} where the controller is
+        self.wall_is = (-1e9, {})
+        self.puff = [0.0, 0.0, 1.0]   # fog a scene asked for: when it ends, when the machine has rested, how hard
+        self.seen = []             # where each has got to by now: the motors take their time
+        self.aims = []             # where each light is told to point now: (pan, tilt)
+        self.beams = []            # ...with which zoom, gobo and so on
+        self.glide = None          # (aims to leave from, start, seconds) while heads move to where they were told
+        self.step_aim = None       # the aim preset the show's step last asked for
+        self.tests = {}            # channel being tried out by hand, from 0 -> (value, until)
 
     def start(self):
         self.running = True
@@ -131,6 +198,77 @@ class Engine:
     def hit(self, key, seconds, fog=False):
         self.cue_req = (key, seconds, fog)
 
+    def reload(self):
+        """The code or the layers of a scene changed: start whatever is playing afresh."""
+        self.scene, self.main_key, self.source, self.zs, self.scene_err = None, None, (), {}, None
+
+    def move_over(self, seconds):
+        """Heads are about to be told to point elsewhere: go there over this long."""
+        self.glide = (list(self.aims), time.monotonic(), seconds) if seconds > 0 else None
+
+    def test(self, first, values, seconds):
+        """Hold channels (counted from 0) at raw values for a while, whatever is playing."""
+        until, tests = time.monotonic() + seconds, dict(self.tests)
+        for k, v in enumerate(values):
+            if v is None:
+                tests.pop(first + k, None)
+            else:
+                tests[first + k] = (v, until)
+        self.tests = tests
+
+    def _cast(self, which):
+        """The lights a scene plays on, numbered from 0."""
+        out = []
+        for k, i in enumerate(which):
+            a = self.cast[i]
+            b = stage.Light.__new__(stage.Light)
+            for f in stage.Light.__slots__:
+                setattr(b, f, getattr(a, f))
+            b.i = k
+            out.append(b)
+        return out
+
+    def _place(self, n, meta, room):
+        """Work out where everything is, when that has changed. Returns whether it had."""
+        if self.cast_of[0] is meta and self.cast_of[1] is room and self.cast_of[2] is self.lights and self.cast_of[3] is self.s.get("aims") and len(self.cast) == n:
+            return False
+        self.cast_of = (meta, room, self.lights, self.s.get("aims"))
+        self.cast, self.mounts = [], []
+        for i in range(n):
+            m = meta[i] if i < len(meta) else {}
+            prof = self.lights[i][1]
+            head = "pan" in prof.where or "tilt" in prof.where
+            pos, rot = stage.place(i, n, room, m, prof)
+            self.cast.append(stage.Light(i, m.get("id", ""), m.get("name", ""), m.get("zone", ""), pos, room, head, list(prof.can), rot,
+                                         (m.get("pan", .5), m.get("tilt", .5)), {a["name"]: dict({k: a["lights"][m["id"]][k] for k in ("pan", "tilt")}, **a["lights"][m["id"]].get("beam") or {})
+                                                                                 for a in self.s.get("aims") or [] if m.get("id") in a["lights"]}, prof.kit))
+            self.mounts.append((pos, rot, prof.move, m.get("flip") or (), head))
+        return True
+
+    def _now(self, now, au):
+        """What scenes are told of the world around them: see scenes.Now."""
+        s = self.s
+        if not 0 <= now - self.wall_is[0] < 5:
+            t = time.localtime()
+            try:
+                wall = self.wall() if self.wall else None
+            except Exception as e:
+                wall = print("time:", e, flush=True)
+            self.wall_is = (now, wall or {"hour": round(t.tm_hour + t.tm_min / 60, 2), "weekday": t.tm_wday})
+        hears = au is not None and au.active(now)
+        return dict(self.wall_is[1], bpm=round(60 / au.period * s.get("beat_mult", 1.0)) if hears and self.music > .5 and au.period else None,
+                    lively=au.lively(now) if hears else None, cc=getattr(getattr(self, "midi", None), "cc", {}), palette=[list(c) for c in s.get("palette") or []],
+                    fog=bool(self.fog and s.get("fog_cues") and s["on"] and s.get("fog_level") and now >= self.puff[1]), fogging=self.fogging,
+                    no_strobe=bool(s.get("no_strobe")), no_uv=bool(s.get("no_uv")))
+
+    def _safe(self, buf, uv_ok, calm):
+        """Keep the safety settings, for channels that came from elsewhere."""
+        for addr, prof in self.lights:
+            if not uv_ok and "uv" in prof.where:
+                buf[addr - 1 + prof.where["uv"]] = 0
+            if calm and prof.strobe:
+                buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+
     def flash_for(self, seconds):
         """White for that long; 0 ends it, but never before a tap has had time to show on every unit."""
         now = time.monotonic()
@@ -153,7 +291,18 @@ class Engine:
                 buf[addr - 1 + prof.where["uv"]] = 0
             if calm and prof.strobe:
                 buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+        now = time.monotonic()
+        for ch, (v, until) in self.tests.items():
+            if ch < 512 and now < until:
+                buf[ch] = v
         self.dmx.set_universe(buf)
+
+    def stage(self):
+        """What the 3D view needs beyond the colours: for each light, where it points (0..1 each),
+        how fast it strobes (or null), and its zoom, gobo and so on."""
+        out, aims, beams = list(self.out), list(self.seen), list(self.beams)
+        rate = lambda sh: None if sh is None else round((sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW), 2)   # noqa: E731
+        return [[round(a[0], 4), round(a[1], 4), rate(o[1]), {k: v if isinstance(v, list) else round(v, 3) for k, v in b.items()} if b else 0] for a, o, b in zip(aims, out, beams)]
 
     def preview(self):
         """[[r, g, b, strobing]] per fixture, 0..255, as currently output."""
@@ -231,7 +380,12 @@ class Engine:
         au = self.audio             # likewise scenes that only follow sound, with no microphone to hear any
         if not (au and (au.status == "ok" or time.monotonic() < au.lent_until)):
             every = [c for c in every if not c.get("mic")]
+        movers = bool(s.get("movers")) and any(m[4] for m in self.mounts)
+        if movers:
+            every = [c for c in every if c.get("mover")]
         pool = [c["key"] for c in every if c["key"] in favs] if s.get("shuffle_favs") and favs else []
+        if movers:                             # from every group: there are not many in each
+            pool = pool or [c["key"] for c in every if c["shuffle"]]
         pool = pool or [c["key"] for c in every if c["group"] == group and c["shuffle"]]
         self.bag = [k for k in self.bag if k in pool]
         if not self.bag:                       # everything has had its turn: deal again
@@ -340,6 +494,13 @@ class Engine:
                     gain *= 1 - self.music * s.get("music_kick", 0.0) * .85 * (1 - au.bands[0])
 
             meta = s.get("lights") or []
+            key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
+            if key != self.rig_key:
+                self.rig_key = key
+                self.lights, self.fog = profiles.rig(s)
+                self.mem = {}
+            room = s.get("room") or stage.ROOM
+            placed = self._place(n, s.get("lights"), room) if s.get("lights") is not None else self._place(n, meta, room)
             roles = tuple(meta[i]["scenes"] if i < len(meta) else "join" for i in range(n))
             trims = [meta[i]["level"] if i < len(meta) else 1.0 for i in range(n)]
             playing = s["mode"] == "scene"
@@ -355,18 +516,27 @@ class Engine:
                     self.scene, self.main_key, self.zs = None, None, {}
                 elif self.main_key != (s["scene"], tuple(zone_of[i] for i in mine)) or self.scene is None:
                     self.main_key = (s["scene"], tuple(zone_of[i] for i in mine))
-                    self.scene = scenedata.make(s["scene"], max(len(mine), 1), self.rng, lib, self.main_key[1])
+                    self.scene = scenedata.make(s["scene"], max(len(mine), 1), self.rng, lib, self.main_key[1], self._cast(mine), self.host)
                     self.t0 = now
                     self.warp = 0.0
                 for z in [z for z in self.zs if z not in over]:
                     del self.zs[z]
                 for z, k in over.items():
-                    count = sum(1 for i in range(n) if roles[i] == "join" and zone_of[i] == z)
-                    if z not in self.zs or self.zs[z][:2] != [k, count]:
-                        self.zs[z] = [k, count, scenedata.make(k, max(count, 1), self.rng, lib), now]
+                    here = [i for i in range(n) if roles[i] == "join" and zone_of[i] == z]
+                    if z not in self.zs or self.zs[z][:2] != [k, len(here)]:
+                        self.zs[z] = [k, len(here), scenedata.make(k, max(len(here), 1), self.rng, lib, None, self._cast(here), self.host), now]
+            elif placed and playing:            # a light was moved or renamed: tell the scenes, which carry on
+                for sc, which in [(self.scene, mine)] + [(v[2], [i for i in range(n) if roles[i] == "join" and zone_of[i] == z]) for z, v in self.zs.items()]:
+                    if sc is not None and which and len(which) == sc.n:
+                        sc.lights = self._cast(which)
             req, self.cue_req = self.cue_req, None
-            if req and scenedata.known(req[0], lib):
-                self.cue = [scenedata.make(req[0], max(roles.count("join"), 1), self.rng, lib, [z for z, r in zip(zone_of, roles) if r == "join"]), now + req[1], now]
+            if req and (isinstance(req[0], dict) or scenedata.known(req[0], lib)):
+                joined = [i for i in range(n) if roles[i] == "join"]
+                if isinstance(req[0], dict):    # a draft, from the editor
+                    sc = self.host.scene("draft", req[0], max(len(joined), 1), self.rng, self._cast(joined))
+                else:
+                    sc = scenedata.make(req[0], max(len(joined), 1), self.rng, lib, [zone_of[i] for i in joined], self._cast(joined), self.host)
+                self.cue = [sc, now + req[1], now]
                 self.blend = (list(self.shown), now, .15) if len(self.shown) == n else None
                 if req[2] and s.get("fog"):
                     self.fog_until = now + min(req[1], s.get("fog_for", 0) or req[1])
@@ -392,11 +562,41 @@ class Engine:
                 md = getattr(self, "midi", None)
                 notes = [(k, v, now - at, serial) for k, v, at, serial in list(md.hits) if now - at < 4] if md else None
 
+                told = self._now(now, au)
+                here = SC.Now(told)
+
+                def headed(scene, got, t):
+                    """The scene's frame with what it has moving heads do added, unless it aims lights itself."""
+                    if not any(x.head for x in scene.lights or ()) or any(len(x) > 2 and x[2] and AIM & x[2].keys() for x in got):
+                        return got
+                    if not hasattr(scene, "player"):
+                        spec = scenedata.heads_of(scene)
+                        scene.player = parts.Player(spec, SC.Scene(scene.n, self.rng, scene.lights)) if spec else None
+                    if scene.player is None:
+                        return got
+                    ear = scene.player.ear
+                    ear.lights, ear.sync, ear.sound = scene.lights, sync, sound
+                    rows = [got[k % len(got)] for k in range(scene.n)]
+                    own_beat = getattr(getattr(scene, "parts", [None])[0], "p", None)
+                    more = scene.player(t, act, [display_rgb(x[0]) for x in rows], own_beat)
+                    return [(x[0], x[1], dict((x[2] if len(x) > 2 else None) or {}, part=m)) if m else x for x, m in zip(rows, more)]
+
                 def play(scene, t, label):
+                    scene.now = told if hasattr(scene, "host") else here
                     scene.sync, scene.sound, scene.notes = sync, sound, notes
                     scene.knobs = (s.get("knob_a", .5), s.get("knob_b", .5))
                     try:
-                        return scene.frame(t, act)
+                        got = scene.frame(t, act)
+                        if scene.asked:
+                            (secs, hard), scene.asked = scene.asked, None
+                            if told["fog"] and now >= self.puff[1]:
+                                self.puff = [now + secs, now + secs + max(secs, 10.0), hard]
+                        try:
+                            return got if cue else headed(scene, got, t)
+                        except Exception as e:      # the colours play on without it
+                            print("heads error:", label, e, flush=True)
+                            scene.player = None
+                            return got
                     except Exception as e:
                         print("scene error:", label, e, flush=True)
                         return [(SC.BLACK, None)] * n
@@ -406,31 +606,39 @@ class Engine:
                     feeds = {None: [play(self.scene, now - self.t0 + self.warp, s["scene"]), 0, None]}
                     for z, (k, _, sc, t0) in self.zs.items():
                         feeds[z] = [play(sc, now - t0 + self.warp, k), 0, levels.get(k, 1.0)]
+                bad = getattr(cue[0] if cue else self.scene, "error", None)
+                if bad and not cue and s["scene"] in SC.SCENE_BY_KEY:      # the user's version of a built-in scene fails: play the original
+                    self.scene = SC.SCENE_BY_KEY[s["scene"]](max(len(mine), 1), self.rng, self._cast(mine))
+                if bad or cue is None and not (self.scene_err and self.scene_err["key"] == s["scene"]):
+                    err = dict(bad, key="draft" if cue else s["scene"]) if bad else None
+                    if err != self.scene_err:
+                        self.scene_err, changed = err, True
                 pal = [tuple(c) for c in (step.get("palette") if step and step.get("palette") else (s.get("palettes") or {}).get(s["scene"]) or s.get("palette")) or []]
                 frame, own = [], [None] * n     # own: a light's scene brightness, where it is not the main scene's
                 for i, role in enumerate(roles):
                     if role == "join":
                         feed = feeds[zone_of[i] if zone_of[i] in feeds else None]
-                        col, sh = feed[0][feed[1] % len(feed[0])]
+                        item = feed[0][feed[1] % len(feed[0])]
+                        col, sh = item[0], item[1]
                         feed[1] += 1
                         own[i] = feed[2]
-                        frame.append((recolour(col, pal) if pal and not cue else col, sh))
+                        frame.append((recolour(col, pal) if pal and not cue else col, sh, item[2] if len(item) > 2 else None))
                     elif role == "hold":
-                        frame.append((tuple(s["colors"][i]), None))
+                        frame.append((tuple(s["colors"][i]), None, None))
                     else:
-                        frame.append((SC.BLACK, None))
+                        frame.append((SC.BLACK, None, None))
                 want_level = step["level"] if step and step.get("level") is not None else levels.get(s["scene"], 1.0)
             else:
                 self.was_shuffle = False
                 sh = strobe_shutter(s["strobe"])
-                frame = [(tuple(c), sh) for c in s["colors"][:n]]
+                frame = [(tuple(c), sh, None) for c in s["colors"][:n]]
                 if len(self.shown) == n and not self.blend:  # glide to a newly picked colour
                     a = 1 - math.exp(-dt / .08)
-                    frame = [(SC.lerp(old, c, a), sh) for old, (c, sh) in zip(self.shown, frame)]
+                    frame = [(SC.lerp(old, c, a), sh, None) for old, (c, sh, _) in zip(self.shown, frame)]
                 if cue:                         # a cue plays over a picked colour too, then the colour comes back
                     try:
                         hit = cue[0].frame(now - cue[2], act)
-                        frame = [hit[i % len(hit)] for i in range(n)]
+                        frame = [(tuple(hit[i % len(hit)]) + (None,))[:3] for i in range(n)]
                     except Exception as e:
                         print("scene error: cue", e, flush=True)
                 want_level = 1.0
@@ -439,11 +647,15 @@ class Engine:
             self.move_p = (getattr(self, "move_p", 0.0) + dt * (.25 + 2.5 * s["speed"])) % (200 * math.pi)
             uv_ok = not s.get("no_uv")
             calm, calmed = bool(s.get("no_strobe")), []
-            aims = [(meta[i].get("pan", .5), meta[i].get("tilt", .5), meta[i].get("extra") or {}) if i < len(meta) else (.5, .5, {}) for i in range(n)]
-            key = (tuple(s["fixtures"]), tuple(s.get("profiles") or ()), repr(s.get("fog")), id(s.get("library")), len(s.get("library") or ()))
-            if key != self.rig_key:
-                self.rig_key = key
-                self.lights, self.fog = profiles.rig(s)
+            group_level = s.get("zone_levels") or {}
+            trims = [v * group_level.get(z, 1.0) if group_level and z else v for v, z in zip(trims, zone_of)]
+            want_aim = step.get("aim") if step else None
+            if want_aim != self.step_aim:       # this step sends the heads somewhere, or lets them go back
+                self.step_aim = want_aim
+                self.move_over(fade)
+            preset = next((x["lights"] for x in s.get("aims") or [] if x["id"] == want_aim), {}) if want_aim else {}
+            sets = [preset.get(m.get("id")) or m for m in meta[:n]] + [{}] * (n - len(meta))
+            aims = [(p.get("pan", .5), p.get("tilt", .5), (meta[i].get("extra") if i < len(meta) else None) or {}, p.get("beam") or {}) for i, p in enumerate(sets)]
             fog_level, every, length = s.get("fog_level", 0.0), s.get("fog_every", 0), s.get("fog_for", 0)
             if not (every and s["on"]):
                 self.fog_t0 = None              # the timer only runs while the lights are on
@@ -461,8 +673,16 @@ class Engine:
                 self.blend = None
             else:
                 e = k * k * (3 - 2 * k)
-                frame = [(SC.lerp(oc, c, e), sh if k > .5 else None) for oc, (c, sh) in zip(old, frame)]
-        self.shown = [c for c, _ in frame]
+                frame = [(SC.lerp(oc, c, e), sh if k > .5 else None, more) for oc, (c, sh, more) in zip(old, frame)]
+        self.shown = [x[0] for x in frame]
+        glide = 1.0
+        if self.glide:
+            glide = (now - self.glide[1]) / self.glide[2]
+            if glide >= 1 or len(self.glide[0]) != n:
+                self.glide, glide = None, 1.0
+            else:
+                glide = max(glide, 0.0)
+                glide = glide * glide * (3 - 2 * glide)
 
         self.master += (target - self.master) * (1 - math.exp(-dt / (.03 if self.blackout else .12)))
         if abs(target - self.master) < .003:
@@ -472,8 +692,11 @@ class Engine:
             self.level = want_level
 
         buf = bytearray(512 * UNIVERSES)        # the adapter's universe, then one for each unit on the network
-        out = []
-        for i, ((addr, prof), (col, sh)) in enumerate(zip(self.lights, frame)):
+        out, pointed, beamed, seen = [], [], [], []
+        tuning = self.tuning
+        if tuning and (now >= tuning["until"] or self.blackout):
+            tuning = self.tuning = None
+        for i, ((addr, prof), (col, sh, more)) in enumerate(zip(self.lights, frame)):
             dim = self.master * trims[i]
             if not playing:
                 dim *= gain
@@ -488,9 +711,39 @@ class Engine:
                 else:
                     col, sh, dim = (SC.WHITE if int(now * 4) % 2 == 0 else SC.BLACK), None, max(dim, .6)
             rate = None if sh is None else (sh - SC.STROBE_SLOW) / (SC.STROBE_FAST - SC.STROBE_SLOW)
-            pan, tilt, extra = aims[i]
+            pan, tilt, extra, beam = aims[i]
+            pos, rot, reach, flip, head = self.mounts[i]
+            turn, jumpy, slow, dwell, mine = None, False, False, DWELL, meta[i] if i < len(meta) else {}
+            if more and "part" in more:         # what the scene has moving heads do
+                more = dict(more)
+                part = more.pop("part")
+                if mine.get("follow", True):
+                    dim *= part["level"]
+                    turn, dwell = part.get("now"), part["colour"]
+                    if head and "at" in part and not (step and (step.get("aim") or step.get("move"))) and mine.get("move", "still") == "still":
+                        k, jumpy, slow = mine.get("amount", .7) / .7, part["leap"], not part["leap"]
+                        more["at"] = [min(max(a + (b - a) * k, 0.0), room[w]) for a, b, w in zip(part["rest"], part["at"], "whd")]
+                    more = dict({k: v for k, v in part.items() if k not in parts.PRIVATE}, **more)
+            if more and head:                   # the scene has something to say about where it points
+                sign_p, sign_t = (-1 if "pan" in flip else 1), (-1 if "tilt" in flip else 1)
+                if "at" in more:
+                    pan, tilt = stage.aim(pos, rot, more["at"], reach, flip, self.aims[i] if i < len(self.aims) else (.5, .5))
+                pan, tilt = more.get("pan", pan), more.get("tilt", tilt)
+                if mine.get("limit") and AIM & more.keys():       # a movement shrinks to fit the limit, where cutting it off would leave it stuck there
+                    tilt = .5 + (tilt - .5) * min(mine["limit"][0] / WIDE, 1.0)
+                if slow and i < len(self.aims) and self.mem.get(i, {}).get("aim"):      # passing overhead asks for a quick turn that no motor can do
+                    pan, tilt = (a + min(max(b - a, -v * dt / reach[k]), v * dt / reach[k]) for a, b, k, v in zip(self.aims[i], (pan, tilt), ("pan", "tilt"), SLEW))
+                pan += sign_p * more.get("turn", 0) / reach["pan"]
+                tilt += sign_t * more.get("nod", 0) / reach["tilt"]
+            if more:
+                if "ch" in more:
+                    extra = dict(extra, **{str(k): v for k, v in prof.by_hand(more["ch"]).items()})
+                mine_too = {k: prof.slot(k, v) for k, v in more.items() if k in prof.can}
+                beam = dict(beam, **mine_too) if mine_too else beam
             move = step["move"] if step and step.get("move") else meta[i].get("move", "still") if i < len(meta) else "still"
-            if move != "still":                 # a moving head sways around where it is aimed
+            if head and glide < 1:
+                pan, tilt = (a + (b - a) * glide for a, b in zip(self.glide[0][i], (pan, tilt)))
+            if move != "still" and not (more and head and len(AIM & more.keys())):                 # a moving head sways around where it is aimed
                 a, p = .5 * meta[i].get("swing", .5), self.move_p + .5 * i
                 pan += a * {"circle": math.cos(p), "sweep": math.sin(p), "eight": math.sin(p)}.get(move, 0)
                 tilt += a * {"circle": math.sin(p), "nod": math.sin(p), "eight": .5 * math.sin(2 * p)}.get(move, 0)
@@ -501,17 +754,54 @@ class Engine:
                 col = tuple(w + min(max(x - w, -most), most) for w, x in zip(was, want))
                 calmed.append(col)
                 rate, sh, dim = None, None, 1.0
-            chans = bytearray(prof.light(col, rate, dim, now, pan, tilt, uv_ok))
+            if tuning:                          # one light shows a pattern in white, held still; the rest are dark to see it by
+                rate, extra, jumpy, dim = None, {}, False, 0.0
+                if tuning["index"] == i:
+                    col, dim, pan, tilt, beam = SC.WHITE, .6, tuning["pan"], tuning["tilt"], dict(tuning["beam"], ring=0.0)
+                    if prof.wheel:
+                        beam["wheel"] = 0
+            pan, tilt = min(max(pan, 0.0), 1.0), min(max(tilt, 0.0), 1.0)
+            if head and mine.get("limit"):      # as far as the user lets it go, whatever is playing
+                tilt, pan = (min(max(v, .5 - most / reach[k], 0.0), .5 + most / reach[k], 1.0) for v, k, most in ((tilt, "tilt", mine["limit"][0]), (pan, "pan", mine["limit"][1])))
+            if not tuning:
+                beam = tune.settle(prof, mine.get("tune"), pan, tilt, beam)
+            if calm and prof.ring and isinstance(beam.get("ring"), (list, tuple)):
+                beam = {k: v for k, v in beam.items() if k != "ring"}       # only the look itself has been slowed down
+            mem = self.mem.setdefault(i, {})
+            loud = now < self.flash_until or until is not None or bool(tuning)        # asked to be seen: not the moment to hide anything
+            if playing and not loud and prof.wheel and not prof.mixes and beam.get("wheel") is None:
+                slot = hold(prof, mem, col, dim, now, turn, dwell)
+                beam = beam if slot is None else dict(beam, wheel=slot)
+            chans = bytearray(prof.light(col, rate, dim, now, pan, tilt, uv_ok, beam, mem))
+            if cover(prof, mem, chans, pan, tilt, jumpy, now, not playing) and not loud:       # dark while a wheel turns or the head crosses the room
+                if "dimmer" in prof.where:      # an LED ring stays lit
+                    for k in [prof.where[r] for r in ("dimmer", "dimmer_fine") if r in prof.where] + [k for k, r in prof.more if r == "dimmer"]:
+                        chans[k] = 0
+                else:
+                    chans = bytearray(prof.light(col, None, 0.0, now, pan, tilt, uv_ok, beam, mem))
+                dim = 0.0
+            if "shown" in mem:          # a colour wheel shows the colour it has, not the one asked for
+                col = SC.scale(mem["shown"] + (0.0, 0.0, 0.0), min(max(display_rgb(col)), 1.0))
             for ch, v in extra.items():         # channels with no role, set by hand for this light
                 if int(ch) in prof.held:
                     chans[int(ch)] = v
             buf[addr - 1:addr - 1 + prof.n] = chans
+            if prof.wheel and "wheel" in mem:   # for the page: the slot the wheel is on
+                beam = dict(beam, wheel=mem["wheel"])
+            if prof.ring:                       # for the picture: what the ring shows
+                beam = dict(beam, ring=[round(255 * v) for v in mem["ring"]])
             out.append((col, sh, dim))
-        self.out, self.calm = out, calmed
+            pointed.append((pan, tilt))
+            seen.append(mem.setdefault("motors", stage.Motors())((pan, tilt), reach, dt) if head else (pan, tilt))
+            beamed.append(beam)
+        self.out, self.calm, self.aims, self.beams, self.seen = out, calmed, pointed, beamed, seen
         req, self.fog_req = self.fog_req, None
         if req is not None:
             self.fog_until = now + req
-        self.fogging = bool(self.fog) and fog_level > 0 and (auto or now < self.fog_until)
+        scene_fog = now < self.puff[0] and s["on"] and s.get("fog_cues") and (playing or cue is not None)
+        if scene_fog and not (auto or now < self.fog_until):
+            fog_level *= self.puff[2]
+        self.fogging = bool(self.fog) and fog_level > 0 and bool(auto or now < self.fog_until or scene_fog)
         for addr, prof in self.fog:
             buf[addr - 1:addr - 1 + prof.n] = prof.fog(fog_level if self.fogging else 0.0)
         art, taken, led_now = getattr(self, "artnet", None), "", False
@@ -525,14 +815,15 @@ class Engine:
                     buf[512 * k:512 * k + 512] = ext
                     taken = art.source(time.monotonic()) or "the network"
             if taken:                           # the safety settings still hold, where a fixture's channels say what they are
-                for addr, prof in self.lights:
-                    if not uv_ok and "uv" in prof.where:
-                        buf[addr - 1 + prof.where["uv"]] = 0
-                    if calm and prof.strobe:
-                        buf[addr - 1 + prof.where["strobe"]] = prof.strobe[0]
+                self._safe(buf, uv_ok, calm)
             elif follow.get("alone") == "dark":  # a follower that only ever plays what it is sent
                 buf[:] = bytes(len(buf))
         self.taken = taken
+        if self.tests:                          # channels being tried out by hand win over everything but safety
+            self.tests = {ch: x for ch, x in self.tests.items() if now < x[1]}
+            for ch, (v, _) in self.tests.items():
+                buf[ch] = v
+            self._safe(buf, uv_ok, calm)
         if not led_now:                 # a leader's frames go out as they arrive (see led); writing here as well
             self.dmx.set_universe(buf)  # could put an older frame back over a newer one, which shows as a flicker
         if getattr(self, "artnet", None):
