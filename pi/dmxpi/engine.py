@@ -113,6 +113,28 @@ def cover(prof, mem, chans, pan, tilt, jumpy, now, by_hand=False):
     return now < mem["hide"]
 
 
+def rest(prof, mem, mine, was, beam, glide):
+    """Where a head that has been switched off stays, (pan, tilt, beam): as it was when it stopped, with nothing left turning.
+    Aiming it or changing its beam by hand still works. `was`: where it pointed, `glide`: how a move by hand gets there."""
+    hand = (mine.get("pan", .5), mine.get("tilt", .5), dict(mine.get("beam") or {}))
+    held = mem.get("held")
+    if held is None:
+        held = mem["held"] = {"hand": hand, "aim": was or hand[:2], "beam": mem.get("beam", beam), "moved": False}
+        if mem.get("wheel") is not None:
+            held["beam"] = dict(held["beam"], wheel=mem["wheel"])
+    elif held["hand"] != hand:
+        held.update(hand=hand, moved=held["moved"] or held["hand"][:2] != hand[:2], beam=held["beam"] if held["hand"][2] == hand[2] else hand[2])
+    still = {}
+    for k, v in held["beam"].items():
+        if k in ("gobo_rot", "gobo2_rot", "prism_rot"):
+            continue                            # back to where it does not turn
+        if k in ("gobo", "gobo2") and v:
+            name = next(iter(prof.slots.get(k, [])[int(v):int(v) + 1]), {}).get("name", "").lower()
+            v = 0 if "shak" in name or "scroll" in name else v
+        still[k] = v
+    return (glide(hand[:2]) if held["moved"] else held["aim"]) + (still,)
+
+
 class Engine:
     def __init__(self, settings, dmx, lock, on_shuffle=None, audio=None):
         self.s = settings          # the controller's live settings dict
@@ -754,6 +776,14 @@ class Engine:
                 col = tuple(w + min(max(x - w, -most), most) for w, x in zip(was, want))
                 calmed.append(col)
                 rate, sh, dim = None, None, 1.0
+            mem = self.mem.setdefault(i, {})
+            if head and not tuning and (not s["on"] or self.blackout or s["master"] <= 0 or trims[i] <= 0 or roles[i] == "off"):
+                ease = lambda to: tuple(a + (b - a) * glide for a, b in zip(self.glide[0][i], to)) if glide < 1 else to       # noqa: E731, B023
+                pan, tilt, beam = rest(prof, mem, mine, self.aims[i] if i < len(self.aims) else None, beam, ease)
+                extra, jumpy = (meta[i].get("extra") if i < len(meta) else None) or {}, False
+            else:
+                jumpy = mem.pop("held", None) is not None or jumpy         # back on: it gets to its place in the dark
+                mem["beam"] = beam
             if tuning:                          # one light shows a pattern in white, held still; the rest are dark to see it by
                 rate, extra, jumpy, dim = None, {}, False, 0.0
                 if tuning["index"] == i:
@@ -767,7 +797,6 @@ class Engine:
                 beam = tune.settle(prof, mine.get("tune"), pan, tilt, beam)
             if calm and prof.ring and isinstance(beam.get("ring"), (list, tuple)):
                 beam = {k: v for k, v in beam.items() if k != "ring"}       # only the look itself has been slowed down
-            mem = self.mem.setdefault(i, {})
             loud = now < self.flash_until or until is not None or bool(tuning)        # asked to be seen: not the moment to hide anything
             if playing and not loud and prof.wheel and not prof.mixes and beam.get("wheel") is None:
                 slot = hold(prof, mem, col, dim, now, turn, dwell)

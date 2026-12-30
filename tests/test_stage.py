@@ -730,6 +730,46 @@ class PartTest(Base):
         self.ok("identify", index=2)
         self.assertGreater(max(s[1] for s in self.watch(.5)), 100)
 
+    def test_a_head_that_is_stopped_stops_moving(self):
+        moving = list(range(115, 120)) + [122, 123, 124, 125, 126, 127, 129, 130]            # aim, wheels, prism, zoom, focus
+        ways = [(dict(on=False), dict(on=True)), (dict(master=0), dict(master=1))]
+        ways = [("set", a, "set", b) for a, b in ways] + [("live", dict(blackout=True), "live", dict(blackout=False)), ("light.set", dict(index=2, level=0), "light.set", dict(index=2, level=1)),
+                                                        ("light.set", dict(index=2, scenes="off"), "light.set", dict(index=2, scenes="join"))]
+        for scene in ("disco", "ballyhoo"):
+            self.rig(scene, beam={"gobo2_rot": .6, "prism_rot": .6})
+            for op, stop, back, go in ways:
+                self.watch(3)
+                before = self.e.aims[2]
+                self.ok(op, **stop)
+                self.watch(.1)
+                self.assertEqual(self.e.aims[2], before, (scene, stop, "it stays where it was"))
+                still = [self.dmx.buf[k] for k in moving]
+                self.assertEqual((self.dmx.buf[125], self.dmx.buf[127]), (0, 0), "nothing keeps turning")
+                for _ in range(240):
+                    self.run_for(1 / 30 + .001)
+                    self.assertEqual([self.dmx.buf[k] for k in moving], still, (scene, stop))
+                self.assertEqual(self.dmx.buf[120], 0)
+                self.ok(back, **go)
+                self.assertGreater(len({x[0] for x in self.watch(12)}), 2, (scene, go, "it moves again"))
+
+    def test_a_stopped_head_can_still_be_aimed_by_hand(self):
+        self.rig("disco")
+        self.watch(3)
+        self.ok("set", on=False)
+        self.watch(1)
+        self.ok("light.set", index=2, pan=.6, tilt=.55)
+        self.watch(.2)
+        self.assertEqual(self.e.aims[2], (.6, .55))
+        self.ok("light.set", index=2, beam={"gobo": 3})
+        self.watch(.2)
+        self.assertEqual((self.e.aims[2], self.dmx.buf[123]), ((.6, .55), 19))
+        self.now = time.monotonic()                 # a move by hand runs on the real clock
+        self.ok("light.set", index=2, pan=.4, over=1)
+        self.run_for(.4, real=True)
+        self.assertTrue(.4 < self.e.aims[2][0] < .6, self.e.aims[2])
+        self.run_for(.9, real=True)
+        self.assertAlmostEqual(self.e.aims[2][0], .4, places=3)
+
     def test_a_light_can_be_told_not_to_follow_and_never_leaves_its_limits(self):
         self.rig("disco", follow=False, pan=.4, tilt=.6)
         self.assertEqual({tuple(round(v, 3) for v in s[0]) for s in self.watch(10)}, {(.4, .6)})
