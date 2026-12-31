@@ -6,7 +6,7 @@ class Lightning(Scene):
     name = "Lightning Storm"
     group = "spooky"
     desc = "cold dark sky ripped by lightning strikes"
-    heads = part("strike", size=.9, zoom=.4)
+    heads = part("strike", size=1, zoom=.4)
 
     def setup(self):
         self.w = [Wobble(self.rng, .3) for _ in range(self.n)]

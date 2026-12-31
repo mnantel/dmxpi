@@ -13,9 +13,10 @@ class Crossfire(Scene):
         step, bar = int(b / 4), int(b / 16)
         out = []
         for light in self.lights:
-            room, k = light.room, (light.i + step) % 4
-            x = (1 - light.u) if k % 2 else light.u            # across to the other side, or straight ahead
-            at = (room["w"] * x, light.lands if k < 3 or light.lands else room["h"] * .7, room["d"] * (.35 + .2 * k))
+            k = (light.i + step) % 4
+            side = 1 if light.u >= .5 else -1
+            x, z = side * (-1 if k % 2 else 1) * (1, .8, .55, .9)[k], (.2, -.6, .8, .4)[k]      # across to the other side, or out on its own
+            far = max(1, math.hypot(x, z))
             col = self.PAIRS[bar % len(self.PAIRS)][light.i % 2]
-            out.append(look(scale(col, .35 + .65 * math.exp(-(b % 1) * 2)), at=at, gobo=1 + bar % 5 if energy > .6 else 0))
+            out.append(look(scale(col, .35 + .65 * math.exp(-(b % 1) * 2)), gobo=1 + bar % 5 if energy > .6 else 0, **light.to(x / far, z / far)))
         return out

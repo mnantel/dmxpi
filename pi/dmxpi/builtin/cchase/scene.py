@@ -6,6 +6,7 @@ class ColorChase(Scene):
     name = "Chase"
     group = "party"
     desc = "a bright runner over a contrasting wash"
+    heads = part("whirl", size=.95, rate=.12, zoom=.25, ring="contrast")
 
     def frame(self, t, energy):
         pos = self.clock(t, 1.2 + 4 * energy)

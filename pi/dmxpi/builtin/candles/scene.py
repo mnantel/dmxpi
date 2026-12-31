@@ -6,6 +6,7 @@ class Candles(Scene):
     name = "Candle Vigil"
     group = "spooky"
     desc = "dim candle flames that gutter and go out"
+    heads = part("creep", size=.6, zoom=.8, level=.4)
 
     def setup(self):
         self.w = [Wobble(self.rng, 6) for _ in range(self.n)]

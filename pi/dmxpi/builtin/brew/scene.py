@@ -6,6 +6,7 @@ class Brew(Scene):
     name = "Witch's Brew"
     group = "spooky"
     desc = "toxic green & purple bubbling"
+    heads = part("spiral", size=.8, rate=.05, zoom=.7, pattern="one", level=.8)
 
     def setup(self):
         self.w = [Wobble(self.rng, 2.5) for _ in range(self.n)]

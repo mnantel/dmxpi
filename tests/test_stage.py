@@ -1,5 +1,6 @@
 """Moving heads, the room, scenes in Python, backups and AI tools."""
 import json
+import math
 import random
 import re
 import tempfile
@@ -643,6 +644,71 @@ class TuneTest(Base):
         self.ok("tune.save", index=1)
         self.assertEqual(self.ctl.state()["lights"][1]["tune"], {})
 
+    def leans(self, side, now=None):
+        """How far towards a side of the room the head is told to lean, in degrees."""
+        x = self.ctl.cfg["lights"][1]
+        d = stage.heading(x["rot"], *(now or self.e.aims[1]), {"pan": 540, "tilt": 270}, x["flip"])
+        return math.degrees(math.asin(max(-1, min(1, sum(a * b for a, b in zip(d, stage.SIDES[side]))))))
+
+    def test_which_side_is_which(self):
+        self.rig()
+        plan = self.ok("tune.plan", index=1)
+        self.assertEqual((list(plan["sides"]), [x["side"] for x in plan["leans"]]), (["back", "right", "front", "left"], ["front", "right"]))
+        self.assertFalse(self.ok("tune.sides", index=1, seen=["front", "right"])["changed"])
+        for seen in (["left", "front"], ["left", "back"], ["back", "right"], ["back", "left"]):
+            self.ok("tune.sides", index=1, seen=seen)
+            self.assertEqual([x["side"] for x in self.ok("tune.plan", index=1)["leans"]], seen)
+            self.ok("light.set", index=1, at=[0, 1.5, 2.25])
+            self.run_for(.2)
+            self.assertGreater(self.leans("left"), 40, "aimed at the left wall, it leans left")
+        for bad in (["left", "right"], ["left", "left"], ["left"], ["left", "ceiling"], None, "left"):
+            self.assertFalse(self.cmd("tune.sides", index=1, seen=bad)["ok"], bad)
+        self.assertFalse(self.cmd("tune.sides", index=0, seen=["left", "front"])["ok"], "a par has no sides to learn")
+
+    def test_never_towards_a_side_to_avoid(self):
+        self.rig()
+        self.ok("tune.sides", index=1, seen=["left", "front"])
+        self.ok("light.set", index=1, follow=True, avoid=["right", "front"])
+        self.assertEqual([s["name"] for s in self.ok("tune.plan", index=1)["steps"]], ["Straight out", "Back wall", "Left wall"])
+        self.ok("light.set", index=1, at=[8, 1, 2.25])
+        self.run_for(.3)
+        self.assertLess(self.leans("right"), .1)
+        most = 0
+        for scene in ("ballyhoo", "searchlight", "crossfire", "skywave", "disco", "fan"):
+            self.ok("set", mode="scene", scene=scene, speed=1)
+            for _ in range(24):
+                self.run_for(.25)
+                for now in (self.e.aims[1], self.e.seen[1]):       # where it is told to go, and where it has got to
+                    for side in ("right", "front"):
+                        self.assertLess(self.leans(side, now), .2, (scene, side))
+                most = max(most, self.leans("left"), self.leans("back"))
+        self.assertGreater(most, 15, "it still moves, the other way")
+        for bad in ("left", ["up"], [1], {"left": 1}):
+            self.assertFalse(self.cmd("light.set", index=1, avoid=bad)["ok"], bad)
+        self.ok("light.set", index=1, avoid=[])
+        self.assertEqual(self.ctl.state()["lights"][1]["avoid"], [])
+
+    def test_leaning_freely_is_only_a_little(self):
+        self.rig(avoid=["front"])
+        self.ok("tune.show", index=1, pan=.5, tilt=1, free=True)
+        self.run_for(.5)
+        self.assertAlmostEqual(self.leans("front"), 20, delta=.5)
+        self.ok("tune.show", index=1, pan=.5, tilt=1)
+        self.run_for(.5)
+        self.assertLess(self.leans("front"), .1)
+
+    def test_every_way_between_two_places_stays_clear(self):
+        rng, move = random.Random(4), {"pan": 540, "tilt": 270}
+        for rot in ([0, 0, 0], [0, 180, 90], [35, 0, 120], [90, 90, 0]):
+            sides = stage.around(rot)
+            for avoid in ([sides[0]], sides[1:3], (sides[0], sides[2]), sides[:3], sides):
+                for flip in ([], ["pan"], ["tilt"]):
+                    f = stage.Fence(rot, move, flip, avoid, (60, 200))
+                    for _ in range(30):
+                        a, b = (f(rng.random(), rng.random(), rng.random() < .5) for _ in "ab")
+                        d = stage.heading(rot, *(x + (y - x) * rng.random() for x, y in zip(a, b)), move, flip)
+                        self.assertLess(max(sum(p * q for p, q in zip(d, stage.SIDES[s])) for s in avoid), 1e-6, (rot, avoid, flip))
+
     def test_showing_a_stop(self):
         self.rig()
         for on in (True, False):
@@ -817,6 +883,29 @@ class PartTest(Base):
         up, low = (stage.Light(pos=(4, y, 3), head=True) for y in (2.7, .3))
         self.assertEqual((up.lands, low.lands), (0.0, stage.ROOM["h"]))
 
+    def test_scenes_use_all_the_lean_they_are_allowed_and_no_more(self):
+        for limit, most in (([], 60), ([65, 270], 65), ([30, 270], 30)):
+            self.rig("wildfire", limit=limit)
+            leans = [abs(s[0][1] - .5) * 270 for s in self.watch(12)]
+            self.assertLessEqual(max(leans), most + .1)
+            self.assertGreater(max(leans), most * .9)
+
+    def test_the_mix_goes_through_all_its_movements_and_keeps_clear_of_a_side(self):
+        from dmxpi import parts
+        self.rig("disco", limit=[65, 270], avoid=["front"])
+        self.ok("set", speed=1)
+        kinds = set()
+        for _ in range(110 * 15):
+            self.run_for(1 / 15 + .001)
+            kinds.add(self.e.scene.player.kind)
+            self.assertLess(stage.heading([0, 0, 0], *self.e.aims[2], {"pan": 540, "tilt": 270})[2], .01)
+        self.assertEqual(kinds, set(parts.MIX))
+
+    def test_every_built_in_scene_moves_the_heads_but_the_still_ones(self):
+        from dmxpi import scenedata
+        still = {x["key"] for x in scenedata.listing({}) if not x.get("mover")}
+        self.assertEqual(still, {"uv", "uvfull", "limelight", "warmglow"})
+
     def test_smooth_parts_never_ask_more_than_motors_can_do(self):
         self.rig("sunburst", amount=1)
         seen = self.watch(40)
@@ -918,6 +1007,23 @@ class CapabilityTest(unittest.TestCase):
                     self.assertTrue(0 <= x <= 8 and y == 0 and 0 <= z <= 6)
                     seen.add((round(x, 1), round(z, 1)))
                 self.assertGreater(len(seen), 4, kind)
+
+    def test_a_light_on_the_floor_leans_the_way_it_is_told(self):
+        from dmxpi import moves
+        for rot in ([0, 0, 0], [90, 0, 0], [0, 180, 0]):
+            x, y, z = stage.over(rot, (1, 0), 60)
+            self.assertAlmostEqual(x, math.sin(math.radians(60)))
+            self.assertAlmostEqual(abs(y), .5)
+        low, high = (stage.Light(pos=(4, y, 3), head=True) for y in (.3, 2.7))
+        self.assertEqual((low.to(.5, -1), high.to(.5, -1)), ({"lean": (.5, -1)}, {"at": (6.0, 0.0, 0.0)}))
+        for kind in moves.KINDS:
+            sc = self.scene("from dmxkit import *\n\nclass A(Scene):\n    name = 'A'\n    def frame(self, t, e):\n        return [RED] * self.n\n", 1)
+            sc.lights = [low]
+            go, far = moves.Mover(sc, kind, size=1, rate=.3), []
+            for k in range(900):
+                far.append(math.hypot(*go(k / 30, .5)[0]["lean"]))
+            self.assertLessEqual(max(far), 1.2, kind)
+            self.assertGreater(max(far), .7, kind)
 
     def test_hearing_and_hits(self):
         sc = self.scene("from dmxkit import *\n\nclass A(Scene):\n    name = 'A'\n    def frame(self, t, e):\n        return [RED] * self.n\n")

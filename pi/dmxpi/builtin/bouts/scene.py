@@ -6,6 +6,7 @@ class StrobeBouts(Scene):
     name = "Strobe Bouts"
     group = "spooky"
     desc = "bursts of fast white + UV strobe on random pars"
+    heads = part("strike", size=1, zoom=.3, colour=60)
 
     def setup(self):
         self.until = [0.0] * self.n   # per par: bout end time

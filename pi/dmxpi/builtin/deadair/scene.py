@@ -6,7 +6,7 @@ class DeadAir(Scene):
     name = "Dead Air"
     group = "spooky"
     desc = "near darkness; a dying bulb sputters now and then"
-    heads = part("creep", size=.5, zoom=.2, level=.7)
+    heads = part("creep", size=.85, zoom=.2, level=.7)
 
     def setup(self):
         self.next = self.rng.uniform(2, 6)

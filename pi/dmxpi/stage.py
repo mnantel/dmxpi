@@ -104,6 +104,25 @@ def heading(rot, pan=.5, tilt=.5, move=None, flip=()):
     return to_room(_y(_x((0.0, 1.0, 0.0), math.radians(t)), math.radians(p)), rot)
 
 
+def over(rot, lean, top):
+    """The way a light points in the room when it leans (towards the right, towards the audience), -1 to 1 each and 1 together
+    at the most, where 1 is `top` degrees from straight out. For a light on a wall, up stands in for the side it cannot lean to."""
+    out = to_room((0.0, 1.0, 0.0), rot)
+    ways = [(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]
+    for k, w in enumerate(ways):
+        if abs(sum(a * b for a, b in zip(out, w))) > .8:
+            w = (0.0, 1.0, 0.0)
+        part = sum(a * b for a, b in zip(out, w))
+        w = [b - part * a for a, b in zip(out, w)]
+        size = math.sqrt(sum(a * a for a in w))
+        ways[k] = [a / size for a in w]
+    far = math.hypot(*lean)
+    if far < 1e-6:
+        return out
+    a = math.radians(min(far, 1.0) * top)
+    return tuple(math.cos(a) * o + math.sin(a) * (lean[0] * x + lean[1] * z) / far for o, x, z in zip(out, *ways))
+
+
 def aim(pos, rot, target, move, flip=(), near=(.5, .5)):
     """(pan, tilt) that points a moving head at a spot in the room: of the several ways there, the
     one closest to where it points now. A spot it cannot reach gets the nearest it can do."""
@@ -125,6 +144,100 @@ def aim(pos, rot, target, move, flip=(), near=(.5, .5)):
             if best is None or (miss * 1000 + far) < best[0]:
                 best = (miss * 1000 + far, (cu, cv))
     return best[1]
+
+
+# ---------------------------------------------------------------- which side is which, and which to stay away from
+SIDES = {"front": (0, 0, 1), "back": (0, 0, -1), "left": (-1, 0, 0), "right": (1, 0, 0), "ceiling": (0, 1, 0), "floor": (0, -1, 0)}
+
+
+def around(rot):
+    """The four sides a light can lean towards, mounted as it is, as they are drawn: top, right, bottom, left."""
+    v = [abs(x) for x in to_room((0.0, 1.0, 0.0), rot)]
+    return (("ceiling", "front", "floor", "back"), ("back", "right", "front", "left"), ("ceiling", "right", "floor", "left"))[v.index(max(v))]
+
+
+def _bearing(side, rot):
+    """Which way round its own axis a side of the room is, in radians."""
+    x, _, z = to_light(SIDES[side], rot)
+    return math.atan2(x, z)
+
+
+def _wrap(a):
+    return (a + 180) % 360 - 180
+
+
+def leaning(rot, pan, tilt, move, flip=()):
+    """The side of the room a head leans towards, pointed like that."""
+    out, over = heading(rot, pan, tilt, move, flip), heading(rot)
+    return max(around(rot), key=lambda k: sum((a - b) * c for a, b, c in zip(out, over, SIDES[k])))
+
+
+def learn(rot, move, flip, seen):
+    """What the user saw settles how a head is turned: seen = the side it leaned to at the middle of its pan, and then the
+    side a quarter turn further on. Gives (rot, flip)."""
+    sides = around(rot)
+    if len(seen) != 2 or any(s not in sides for s in seen):
+        raise ValueError("say which of these it leaned to, twice: " + ", ".join(sides))
+    if (sides.index(seen[0]) - sides.index(seen[1])) % 2 == 0:
+        raise ValueError("the second time it goes a quarter turn round, so it cannot be the same side or the one across. Look again")
+    if list(seen) == [leaning(rot, .5 + p / move["pan"], .5 + 20 / move["tilt"], move, flip) for p in (0, 90)]:
+        return list(rot), sorted(flip)              # as it was already, and perhaps set more exactly than to a side
+    base = [rot[0], rot[1], 0.0]
+    a, b = (math.degrees(_bearing(s, base)) for s in seen)
+    return [rot[0], rot[1], round(a % 360, 1)], [] if _wrap(b - a) > 0 else ["pan"]
+
+
+class Fence:
+    """Keeps a head from leaning towards some sides of the room. Its two motors move on their own, so it is not enough that
+    where it starts and where it ends are both allowed. Here pan and tilt each keep to one range, and everything within both
+    is allowed: whatever the way between two places, it stays clear."""
+
+    def __init__(self, rot, move, flip, avoid, limit=()):
+        sides, no = around(rot), set(avoid)
+        self.move, self.sign = move, (-1 if "pan" in flip else 1, -1 if "tilt" in flip else 1)
+        self.up = _bearing(sides[0], rot)
+        self.over = self.up + math.copysign(math.pi / 2, math.sin(_bearing(sides[1], rot) - self.up))
+        self.open = ((sides[0] not in no, sides[2] not in no), (sides[1] not in no, sides[3] not in no))     # (towards, away) for each axis
+        top, turn = min([move["tilt"] / 2] + list(limit[:1])), min([move["pan"] / 2] + list(limit[1:]))
+        ways = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        free = [w for w, ok in zip(ways, self.open[0] + self.open[1]) if ok]
+        half, signs, best = {3: 90, 2: 45, 1: 0}.get(len(free), 0), (1, -1), None
+        if len(free) == 2 and free[0][0] == -free[1][0] and free[0][1] == -free[1][1]:      # only two sides left, across from each other
+            free, half, self.both = free[:1], 0, True
+        else:
+            self.both = False
+        if free:
+            mid = math.degrees(self._round(sum(w[0] for w in free), sum(w[1] for w in free)))
+            for s in signs:
+                for k in range(-3, 4):
+                    c = _wrap(mid - (0 if s > 0 else 180)) + 360 * k
+                    lo, hi = max(c - half, -turn), min(c + half, turn)
+                    if lo <= hi and (best is None or (round(lo - hi, 3), round(abs(c), 3)) < best[0]):
+                        best = ((round(lo - hi, 3), round(abs(c), 3)), c, s, lo, hi)
+        self.mid, self.lean, self.lo, self.hi = best[1:] if best else (0.0, 1, 0.0, 0.0)
+        self.top = top if best else 0.0
+
+    def _round(self, a, b):
+        """The bearing of a towards the first side and b towards the second."""
+        return math.atan2(a * math.sin(self.up) + b * math.sin(self.over), a * math.cos(self.up) + b * math.cos(self.over))
+
+    def __call__(self, pan, tilt, mirror=False):
+        """(pan, tilt) as near as is allowed. mirror: what would go to a side to avoid goes as far the other way, which keeps a movement moving."""
+        p, t = (pan - .5) * self.move["pan"] * self.sign[0], (tilt - .5) * self.move["tilt"] * self.sign[1]
+        way, t = math.radians(p + (180 if t < 0 else 0)), abs(t)
+        part = []
+        for v, (to, away) in zip((math.cos(way - self.up), math.cos(way - self.over)), self.open):
+            if v > 0 and not to or v < 0 and not away:
+                v = -v if mirror and (to or away) else 0.0
+            part.append(v)
+        size = min(math.hypot(*part), 1.0)
+        t = min(t * size, self.top)
+        way = math.degrees(self._round(*part)) if size > 1e-6 else self.mid + (0 if self.lean > 0 else 180)
+        lean = self.lean
+        if self.both and abs(_wrap(way - (0 if lean > 0 else 180) - self.mid)) > 90:
+            lean = -lean
+        p = min(max(self.mid + _wrap(way - (0 if lean > 0 else 180) - self.mid), self.lo), self.hi)
+        return .5 + p * self.sign[0] / self.move["pan"], .5 + t * lean * self.sign[1] / self.move["tilt"]
 
 
 class Motors:
@@ -159,6 +272,7 @@ class Light:
     x y z  where it is, in metres                   u v w        the same, 0..1 across the room
     head   whether it can be aimed                  can          what else it has: "zoom", "gobo", ...
     room   the room, {"w", "d", "h"} in metres      rot          how it is mounted: [turn, lean, spin]
+    to(x, z)  how to send it that far across and towards the audience, -1 to 1 each: look(RED, **light.to(.8, -.5))
     lands  the height its beams should land at: the floor for a light up high, the ceiling for one standing low
     pan tilt  where the user has aimed it, 0..1     spots        the saved positions it is in, by name: {"Drums": {"pan", "tilt", ...}}
 
@@ -177,6 +291,12 @@ class Light:
         self.x, self.y, self.z = pos
         self.room = room            # {"w", "d", "h"}
         self.u, self.v, self.w = (min(max(p / room[k], 0.0), 1.0) for p, k in zip(pos, ("w", "h", "d")))
+
+    def to(self, x, z):
+        """A light standing low leans that way, as far as its owner lets it at 1; one up high points at that part of the floor."""
+        if self.lands:
+            return {"lean": (x, z)}
+        return {"at": (self.room["w"] * (.5 + .5 * min(max(x, -1.0), 1.0)), 0.0, self.room["d"] * (.5 + .5 * min(max(z, -1.0), 1.0)))}
 
     def pack(self):
         return [self.id, self.name, self.zone, [self.x, self.y, self.z], self.room, self.head, list(self.can), self.rot, [self.pan, self.tilt], self.spots, self.kind["type"]]

@@ -6,6 +6,7 @@ class PumpkinChase(Scene):
     name = "Pumpkin Chase"
     group = "spooky"
     desc = "orange runner over a purple glow"
+    heads = part("whirl", size=.95, rate=.09, zoom=.3, level=.8)
 
     def setup(self):
         self.dir, self.pos, self.last = 1, 0.0, None

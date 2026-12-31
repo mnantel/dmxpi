@@ -48,7 +48,7 @@ STEP_SECS = (2, 3600)     # how long a step of a show may last
 DWELL = (5, 3600)         # shuffle: seconds per scene (0 = decide from the Energy slider)
 FADE_MAX = 10.0
 ROLES = ("join", "hold", "off")   # what a light does while a scene plays
-FEATURES = ["music_more", "beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears", "looks", "fixtures2", "dmx_test", "room", "aims", "group_levels", "scene_code", "backup", "mcp", "board", "scene_moves", "scene_help", "heads", "movers", "tune"]
+FEATURES = ["music_more", "beat_mult", "pads", "scene_knobs", "scene_share", "lights", "levels", "shows", "editor", "meter", "groups", "palette", "favs", "live", "plan", "tap", "extras", "moods", "midi", "no_uv", "knobs", "moves", "scene_pal", "step_move", "midi_mon", "note_scenes", "no_strobe", "peek", "artnet_in", "units", "ears", "looks", "fixtures2", "dmx_test", "room", "aims", "group_levels", "scene_code", "backup", "mcp", "board", "scene_moves", "scene_help", "heads", "movers", "tune", "sides"]
 MAX_PLAN = 16             # schedule entries, and triggers
 MAX_PALETTE = 6
 MAX_PADS = 12             # buttons of the user's own on the Live screen
@@ -174,7 +174,7 @@ def _color(v):
     return [_unit(x, "colour") for x in v]
 
 
-BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "id": "", "pos": [], "rot": [], "home": [.5, .5], "flip": [], "beam": {}, "follow": True, "amount": .7, "limit": [], "tune": {}}
+BLANK = {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "id": "", "pos": [], "rot": [], "home": [.5, .5], "flip": [], "beam": {}, "follow": True, "amount": .7, "limit": [], "avoid": [], "tune": {}}
 MOVES = ("still", "circle", "sweep", "nod", "eight")      # how a moving head sways around where it is aimed
 
 
@@ -779,6 +779,9 @@ class Controller:
             limit = d.get("limit") or []
             if not isinstance(limit, list) or limit and (len(limit) != 2 or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= 360 for x in limit)):
                 raise Err("limit is [lean, turn]: degrees either side of the middle, or []")
+            avoid = d.get("avoid") or []
+            if not isinstance(avoid, list) or any(s not in stage.SIDES for s in avoid):
+                raise Err("avoid is a list of sides: " + ", ".join(stage.SIDES))
             try:
                 pos = stage.triple(d["pos"], "a position", -5, 105) if d.get("pos") else []
                 rot = [round(a % 360, 1) for a in stage.triple(d["rot"], "an orientation", -720, 720)] if d.get("rot") else []
@@ -790,7 +793,8 @@ class Controller:
                         "pan": _unit(d.get("pan", .5), "pan"), "tilt": _unit(d.get("tilt", .5), "tilt"),
                         "extra": {str(int(k)): v for k, v in extra.items()},
                         "id": lid, "pos": pos, "rot": rot, "home": [_unit(x, "home") for x in home], "flip": sorted(set(flip)), "beam": Controller._beam(d.get("beam")),
-                        "follow": bool(d.get("follow", True)), "amount": _unit(d.get("amount", .7), "amount"), "limit": [round(float(x), 1) for x in limit], "tune": tuned})
+                        "follow": bool(d.get("follow", True)), "amount": _unit(d.get("amount", .7), "amount"), "limit": [round(float(x), 1) for x in limit],
+                        "avoid": [s for s in stage.SIDES if s in avoid], "tune": tuned})
         while len(out) < n:
             out.append(json.loads(json.dumps(dict(BLANK, extra={}))))
         free = 1
@@ -1540,7 +1544,7 @@ class Controller:
         with self.lock:
             lights = [dict(x) for x in self._check_lights(self.cfg["lights"], len(self.cfg["fixtures"]))]
             which = self._pick(m["sel"]) if "sel" in m else self._pick([m.get("index")])
-            keys = ("name", "level", "scenes", "zone", "pan", "tilt", "move", "swing", "pos", "rot", "home", "flip", "follow", "amount", "limit")
+            keys = ("name", "level", "scenes", "zone", "pan", "tilt", "move", "swing", "pos", "rot", "home", "flip", "follow", "amount", "limit", "avoid")
             rig = profiles.rig(self.cfg)[0]
             for part in ("fan", "by"):
                 v = m.get(part, {})
@@ -1652,26 +1656,52 @@ class Controller:
         return i, profiles.rig(self.cfg)[0][i][1]
 
     def op_tune_plan(self, m):
-        """What to step through to tune a moving head's zoom and focus to the room, see tune.plan: {"index"}."""
+        """What to step through to fit a moving head to the room, see tune.plan: {"index"}. "sides": the sides it can lean to, as drawn (top,
+        right, bottom, left), "leans": two ways to point it with tune.show and "free", for the user to say which side each is (tune.sides)."""
         with self.lock:
             i, prof = self._tuned(m)
             x = self.cfg["lights"][i]
             pos, rot = stage.place(i, len(self.cfg["lights"]), self.cfg["room"], x, prof)
             try:
-                return {"steps": tune.plan(prof, pos, rot, x, self.cfg["room"])}
+                return {"steps": tune.plan(prof, pos, rot, x, self.cfg["room"]), "sides": stage.around(rot), "pos": pos,
+                        "leans": [dict(a, side=stage.leaning(rot, a["pan"], a["tilt"], prof.move, x.get("flip") or [])) for a in tune.leans(prof, x)]}
             except ValueError as e:
                 raise Err(str(e))
 
+    def op_tune_sides(self, m):
+        """Which side is which: {"index", "seen": [the side it leaned to first, and second]}, for the two "leans" of tune.plan. Turns the light in the room to match."""
+        with self.lock:
+            i, prof = self._tuned(m)
+            x = dict(self.cfg["lights"][i])
+            if "pan" not in prof.where or "tilt" not in prof.where:
+                raise Err("this light does not turn and lean")
+            rot = stage.place(i, len(self.cfg["lights"]), self.cfg["room"], x, prof)[1]
+            seen = m.get("seen")
+            try:
+                rot, flip = stage.learn(rot, prof.move, x.get("flip") or [], seen if isinstance(seen, list) else [])
+            except ValueError as e:
+                raise Err(str(e))
+            changed = [round(a % 360, 1) for a in rot] != [round(a % 360, 1) for a in x.get("rot") or [0, 0, 0]] or flip != x.get("flip")
+            x.update(rot=[round(a, 1) for a in rot], flip=flip)
+            self.cfg["lights"] = [x if k == i else y for k, y in enumerate(self.cfg["lights"])]
+        self._bump(save=True)
+        return {"changed": changed, "rot": x["rot"], "flip": flip}
+
     def op_tune_show(self, m):
         """Point that light somewhere and show a pattern in white, everything else dark: {"index", "pan", "tilt", "zoom", "focus",
-        "wheel": "gobo", "gobo2" or "", "slot", "secs"}. It ends by itself unless asked for again. The light's limits still hold."""
+        "wheel": "gobo", "gobo2" or "", "slot", "secs"}. It ends by itself unless asked for again. The light's limits still hold.
+        "free": true lets it lean a little to any side, also one to avoid: only for finding out which side is which."""
         i, prof = self._tuned(m)
         beam = {k: _unit(m[k], k) for k in ("zoom", "focus") if k in m and k in prof.can}
         if m.get("wheel"):
             if m["wheel"] not in tune.WHEELS or m["wheel"] not in prof.can:
                 raise Err("this light has no such pattern wheel")
             beam.update(self._beam({m["wheel"]: m.get("slot", tune.pattern(prof, m["wheel"]))}))
-        self.engine.tuning = {"index": i, "pan": _unit(m.get("pan", .5), "pan"), "tilt": _unit(m.get("tilt", .5), "tilt"), "beam": beam,
+        pan, tilt, free = _unit(m.get("pan", .5), "pan"), _unit(m.get("tilt", .5), "tilt"), m.get("free") is True
+        if free:
+            most = (tune.LEAN + .1) / prof.move["tilt"]
+            tilt = min(max(tilt, .5 - most), .5 + most)
+        self.engine.tuning = {"index": i, "pan": pan, "tilt": tilt, "beam": beam, "free": free,
                               "until": time.monotonic() + self._range(m.get("secs", 45), .2, 120, "seconds")}
 
     def op_tune_stop(self, m):

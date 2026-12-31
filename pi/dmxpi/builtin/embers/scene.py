@@ -6,6 +6,7 @@ class Embers(Scene):
     name = "Embers"
     group = "spooky"
     desc = "smouldering orange flicker"
+    heads = part("creep", size=.8, zoom=.7, level=.5)
 
     def setup(self):
         self.w = [(Wobble(self.rng, .7), Wobble(self.rng, 3.5)) for _ in range(self.n)]

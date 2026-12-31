@@ -6,6 +6,7 @@ class Pulse(Scene):
     name = "Pulse"
     group = "party"
     desc = "all lights thump together, changing colour each beat"
+    heads = part("drop", size=1, every=4, zoom=.35, pattern="change", ring="contrast")
 
     def setup(self):
         self.h = self.rng.random()

@@ -6,7 +6,7 @@ class Thunderclap(Scene):
     name = "Thunderclap"
     group = "spooky"
     desc = "long silence, then a blinding all-par strobe hit"
-    heads = part("strike", size=.9, zoom=.6)
+    heads = part("strike", size=1, zoom=.6)
 
     def setup(self):
         self.hit = self.rng.uniform(3, 8)

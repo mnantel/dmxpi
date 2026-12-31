@@ -65,11 +65,12 @@ def recolour(col, pal):
 MIDI_LATELY = 120           # seconds since a MIDI note for shuffle to still count notes as being played
 FLASH_MIN = .15   # the shortest flash: a quick tap still shows on lights that hear of it a little late
 CALM = .17        # with fast flashing ruled out, a light takes this long to go from dark to full or back
-AIM = {"at", "pan", "tilt", "turn", "nod"}      # what a scene can say about where a light points
+AIM = {"at", "lean", "pan", "tilt", "turn", "nod"}      # what a scene can say about where a light points
 UNIVERSES = 8           # this controller's own adapter, and up to seven units on the network
 
 SLEW = 170, 130         # degrees a second, pan and tilt, for movement that is meant to be smooth
 WIDE = 75               # degrees of lean that scenes use where there is no limit
+LEAN, LOWEST = 60, 85    # degrees a scene that says lean= goes over at the most: with no limit set, and whatever the limit
 DWELL = 1.2             # seconds a colour wheel stays put at the least, while a scene plays
 
 
@@ -168,6 +169,7 @@ class Engine:
         self.rig_key = None        # the fixture setup the rig below was built for
         self.lights, self.fog = [], []
         self.mounts = []           # per light: how it is mounted and whether it can be aimed, see _place
+        self.fences = []           # per light: what keeps it from the sides to avoid, or None
         self.fog_until = 0.0       # end of a manual burst
         self.fog_req = None
         self.fog_t0 = None         # start of the automatic cycle
@@ -255,7 +257,7 @@ class Engine:
         if self.cast_of[0] is meta and self.cast_of[1] is room and self.cast_of[2] is self.lights and self.cast_of[3] is self.s.get("aims") and len(self.cast) == n:
             return False
         self.cast_of = (meta, room, self.lights, self.s.get("aims"))
-        self.cast, self.mounts = [], []
+        self.cast, self.mounts, self.fences = [], [], []
         for i in range(n):
             m = meta[i] if i < len(meta) else {}
             prof = self.lights[i][1]
@@ -265,6 +267,7 @@ class Engine:
                                          (m.get("pan", .5), m.get("tilt", .5)), {a["name"]: dict({k: a["lights"][m["id"]][k] for k in ("pan", "tilt")}, **a["lights"][m["id"]].get("beam") or {})
                                                                                  for a in self.s.get("aims") or [] if m.get("id") in a["lights"]}, prof.kit))
             self.mounts.append((pos, rot, prof.move, m.get("flip") or (), head))
+            self.fences.append(stage.Fence(rot, prof.move, m.get("flip") or (), m["avoid"], m.get("limit") or ()) if head and m.get("avoid") else None)
         return True
 
     def _now(self, now, au):
@@ -736,23 +739,32 @@ class Engine:
             pan, tilt, extra, beam = aims[i]
             pos, rot, reach, flip, head = self.mounts[i]
             turn, jumpy, slow, dwell, mine = None, False, False, DWELL, meta[i] if i < len(meta) else {}
+            fence = self.fences[i]
             if more and "part" in more:         # what the scene has moving heads do
                 more = dict(more)
                 part = more.pop("part")
                 if mine.get("follow", True):
                     dim *= part["level"]
                     turn, dwell = part.get("now"), part["colour"]
-                    if head and "at" in part and not (step and (step.get("aim") or step.get("move"))) and mine.get("move", "still") == "still":
+                    if head and ("at" in part or "lean" in part) and not (step and (step.get("aim") or step.get("move"))) and mine.get("move", "still") == "still":
                         k, jumpy, slow = mine.get("amount", .7) / .7, part["leap"], not part["leap"]
-                        more["at"] = [min(max(a + (b - a) * k, 0.0), room[w]) for a, b, w in zip(part["rest"], part["at"], "whd")]
+                        if "lean" in part:
+                            more["lean"] = [v * k for v in part["lean"]]
+                        else:
+                            more["at"] = [min(max(a + (b - a) * k, 0.0), room[w]) for a, b, w in zip(part["rest"], part["at"], "whd")]
                     more = dict({k: v for k, v in part.items() if k not in parts.PRIVATE}, **more)
             if more and head:                   # the scene has something to say about where it points
                 sign_p, sign_t = (-1 if "pan" in flip else 1), (-1 if "tilt" in flip else 1)
                 if "at" in more:
                     pan, tilt = stage.aim(pos, rot, more["at"], reach, flip, self.aims[i] if i < len(self.aims) else (.5, .5))
+                elif "lean" in more:            # the whole of what its owner allows is there to use
+                    way = stage.over(rot, more["lean"], min(mine["limit"][0] if mine.get("limit") else LEAN, LOWEST))
+                    pan, tilt = stage.aim((0, 0, 0), rot, way, reach, flip, self.aims[i] if i < len(self.aims) else (.5, .5))
                 pan, tilt = more.get("pan", pan), more.get("tilt", tilt)
-                if mine.get("limit") and AIM & more.keys():       # a movement shrinks to fit the limit, where cutting it off would leave it stuck there
+                if mine.get("limit") and AIM & more.keys() and "lean" not in more:       # a movement shrinks to fit the limit, where cutting it off would leave it stuck there
                     tilt = .5 + (tilt - .5) * min(mine["limit"][0] / WIDE, 1.0)
+                if fence:
+                    pan, tilt = fence(pan, tilt, AIM & more.keys())
                 if slow and i < len(self.aims) and self.mem.get(i, {}).get("aim"):      # passing overhead asks for a quick turn that no motor can do
                     pan, tilt = (a + min(max(b - a, -v * dt / reach[k]), v * dt / reach[k]) for a, b, k, v in zip(self.aims[i], (pan, tilt), ("pan", "tilt"), SLEW))
                 pan += sign_p * more.get("turn", 0) / reach["pan"]
@@ -793,6 +805,11 @@ class Engine:
             pan, tilt = min(max(pan, 0.0), 1.0), min(max(tilt, 0.0), 1.0)
             if head and mine.get("limit"):      # as far as the user lets it go, whatever is playing
                 tilt, pan = (min(max(v, .5 - most / reach[k], 0.0), .5 + most / reach[k], 1.0) for v, k, most in ((tilt, "tilt", mine["limit"][0]), (pan, "pan", mine["limit"][1])))
+            if fence and not (tuning and tuning.get("free")):          # and never towards a side to avoid
+                was = self.aims[i] if i < len(self.aims) else None
+                if was and max(abs(x - y) for x, y in zip(was, fence(*was))) > .001:       # it was somewhere it may no longer be: back in the dark
+                    jumpy = True
+                pan, tilt = fence(pan, tilt, bool(more) or move != "still")
             if not tuning:
                 beam = tune.settle(prof, mine.get("tune"), pan, tilt, beam)
             if calm and prof.ring and isinstance(beam.get("ring"), (list, tuple)):

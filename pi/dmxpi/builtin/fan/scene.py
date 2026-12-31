@@ -18,7 +18,7 @@ class Fan(Scene):
         lone = sum(x.head for x in self.lights) == 1        # nothing to fan out from: it swings out by itself
         out = []
         for light in self.lights:
-            room, side = light.room, 1 if lone and light.head else 2 * light.u - 1
-            x = room["w"] * (.5 + side * wide * (.4 + self.knobs[0] * 1.6))
-            out.append(look(lerp(col, WHITE, .5 * (1 - wide) ** 4), at=(x, light.lands, room["d"] * .65)))
+            side = (1 if int(p) % 2 else -1) if lone and light.head else 2 * light.u - 1
+            x = side * wide * min(.6 + self.knobs[0] * .8, 1)
+            out.append(look(lerp(col, WHITE, .5 * (1 - wide) ** 4), **light.to(x, .15)))
         return out

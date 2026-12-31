@@ -6,6 +6,7 @@ class StrobePanic(Scene):
     name = "Strobe Panic"
     group = "spooky"
     desc = "random strobe bursts in red & white, with dark pauses"
+    heads = part("strike", size=1, zoom=.3)
 
     def setup(self):
         self.on, self.next, self.swap = True, self.rng.uniform(2, 4), 0

@@ -16,12 +16,13 @@ import math
 from . import moves
 
 KINDS = dict({k: v for k, v in moves.KINDS.items() if k != "jump"},
-             jump="somewhere new, in the dark, on every few changes in the scene",
+             jump="somewhere new on every few changes in the scene, by turns in the dark and with the light on",
              creep="slowly to somewhere new, then still for a while",
              strike="somewhere new each time the light has gone dark",
+             mix="all the lively ones in turn: whirls, whips, spirals, drops and jumps, a new one every so often",
              still="stays where it is aimed; only the beam plays")
 NUMBERS = {                  # name: (lowest, highest, default)
-    "size": (0, 1, .5),      # how far it goes: 1 is the whole room
+    "size": (0, 1, .5),      # how far it goes: 1 is the whole room, or as far over as a light on the floor is let
     "rate": (0, 1, .06),     # times round a second
     "spread": (0, 1, .5),    # how far each head lags the one before
     "every": (1, 64, 4),     # jump: changes in the scene between jumps
@@ -31,13 +32,15 @@ NUMBERS = {                  # name: (lowest, highest, default)
 }
 WORDS = {"pattern": ("none", "one", "change"), "prism": ("off", "on", "hits"), "ring": ("same", "contrast")}
 PRISM = 2.0, 8.0             # seconds it stays in after a hit, and from one time to the next at the least
+MIX = {"whirl": 1.2, "whip": 1.4, "spiral": 1, "drop": 1, "eight": 1.6, "jump": 1}      # and how fast each goes round, next to `rate`
+MIX_FOR = 7, 12              # seconds of each, in the middle of the Energy slider
 PATTERN_EVERY = 4            # moves (jumps, strikes...) between new patterns
-AFTER = {"ambient": dict(kind="eight", size=.35, rate=.03, zoom=.8, pattern="one"),
-         "party": dict(kind="jump", size=.6, pattern="change", prism="hits", ring="contrast"),
-         "spooky": dict(kind="creep", size=.6, zoom=.3, level=.6),
-         "moving": dict(kind="eight", size=.5, rate=.06),
-         "midi": dict(kind="jump", size=.6),
-         "mine": dict(kind="eight", size=.4, rate=.05, pattern="one")}
+AFTER = {"ambient": dict(kind="eight", size=.7, rate=.035, zoom=.8, pattern="one"),
+         "party": dict(kind="mix", size=.95, rate=.12, pattern="change", prism="hits", ring="contrast"),
+         "spooky": dict(kind="creep", size=.9, zoom=.3, level=.6),
+         "moving": dict(kind="whirl", size=.9, rate=.09),
+         "midi": dict(kind="jump", size=.9),
+         "mine": dict(kind="eight", size=.8, rate=.07, pattern="one")}
 
 
 def part(kind, **more):
@@ -93,26 +96,47 @@ def designs(names):
     return [k for k, n in enumerate(names) if not any(w in n.lower() for w in ("open", "shak", "scroll", "circle", "closed", "rotat", "slot"))]
 
 
-PRIVATE = ("at", "rest", "level", "now", "colour", "leap")      # for the engine; the rest is for the beam
+PRIVATE = ("at", "lean", "rest", "level", "now", "colour", "leap")      # for the engine; the rest is for the beam
 
 
 class Player:
     """Plays a part beside a scene. Call it once a frame with what the scene showed; it gives a
-    dict per light: {"at": (x, y, z), "rest": (x, y, z), "level": 1, "now": True as it jumps, "leap": whether it does, and zoom, gobo and so on},
+    dict per light: {"lean": (x, z)}, or {"at": (x, y, z), "rest": (x, y, z)} for one up high, with "level": 1, "now": True as it jumps, "leap": whether it does, and zoom, gobo and so on},
     or {} for a light that cannot be aimed."""
 
     def __init__(self, spec, ear):
         self.s, self.ear = spec, ear              # ear: a bare Scene, for hear(), hit() and chance
-        self.go = None
-        if spec["kind"] in moves.KINDS and spec["kind"] != "jump":
-            self.go = moves.Mover(ear, spec["kind"], size=spec["size"], rate=spec["rate"], spread=spec["spread"], **({"hear": spec["hear"]} if spec.get("hear") else {}))
+        self.kind, self.until, self.gos, self.seen = spec["kind"], None, {}, set()
         self.old, self.changed, self.changes = None, -9.0, 0
         self.spot, self.dark, self.picked, self.steps = {}, {}, {}, {}
         self.prism = -9.0
         self.last = None
         self.wound = 0.0
+        self.places = moves.Mover(ear, "jump")          # for the places it picks
 
-    def _somewhere(self, light):
+    def _go(self):
+        """What works out the path for what is played now, or None for a kind that is not one."""
+        s, kind = self.s, self.kind
+        if kind not in moves.KINDS or kind == "jump":
+            return None
+        if kind not in self.gos:
+            self.gos[kind] = moves.Mover(self.ear, kind, size=s["size"], rate=s["rate"], spread=s["spread"], every=4 if s["kind"] == "mix" else s["every"], **({"hear": s["hear"]} if s.get("hear") else {}))
+        return self.gos[kind]
+
+    def _mix(self, t, energy, cue):
+        """Goes on to the next movement when its time is up, on a change in the scene if one comes soon. True when it does."""
+        if self.until is not None and t < self.until and self.until - t < 60 or self.until is not None and not cue and 0 <= t - self.until < 3:
+            return False
+        self.seen = self.seen if len(self.seen) < len(MIX) else {self.kind}
+        self.kind = self.ear.rng.choice([k for k in MIX if k not in self.seen])
+        self.seen.add(self.kind)
+        first, self.until = self.until is None, t + self.ear.rng.uniform(*MIX_FOR) / (.6 + .8 * energy)
+        return not first
+
+    def _somewhere(self, light, j):
+        if light.lands:
+            x, z = self.places._place(j)
+            return self.s["size"] * x, self.s["size"] * z
         r, k = light.room, .45 * self.s["size"]
         a, b = self.ear.rng.uniform(-1, 1), self.ear.rng.uniform(-1, 1)
         clip = lambda v, top: min(max(v, 0.0), top)
@@ -150,9 +174,11 @@ class Player:
         if s["wind"]:
             self.wound = beat if beat is not None else self.wound + dt * 2
             wind = self.wound / s["wind"] % 1
-        if self.go:
-            self.go.s["rate"] = s["rate"] * (1 if wind is None else .3 + 1.4 * wind)
-        paths = self.go(t, energy) if self.go else None
+        turned = s["kind"] == "mix" and self._mix(t, energy, cue)
+        kind, go = self.kind, self._go()
+        if go:
+            go.s["rate"] = s["rate"] * (MIX[kind] if s["kind"] == "mix" else 1) * (1 if wind is None else .3 + 1.4 * wind)
+        paths = go(t, energy) if go else None
         if s["prism"] == "hits" and (ear.hit(t, "bass") if ear.sound is not None else cue and self.changes % 8 == 0):
             self.prism = t if not 0 <= t - self.prism < PRISM[1] else self.prism
         out = []
@@ -166,31 +192,34 @@ class Player:
                 on, since = True, t
             struck = on and lum < .15 and t - since > .15
             self.dark[j] = (False if struck else on), since
-            fresh = False
+            fresh, leap = turned, False
             if paths:
-                at = paths[j].get("at")
-            elif s["kind"] == "still":
+                at = paths[j].get("lean") or paths[j].get("at")
+            elif kind == "still":
                 at, fresh = None, cue and self.changes % (4 * PATTERN_EVERY) == 0
-            elif s["kind"] == "creep":
+            elif kind == "creep":
                 a, b, t0, secs, wait = self.spot.get(j, (None,) * 5)
                 if a is None or t > t0 + secs + wait or t < t0:
-                    a, b = b or self._somewhere(light), self._somewhere(light)
+                    a, b = b or self._somewhere(light, j), self._somewhere(light, j)
                     secs, wait = ear.rng.uniform(4, 9) / (.5 + energy), ear.rng.uniform(2, 7)
                     self.spot[j], t0 = (a, b, t, secs, wait), t
                 k = min(max((t - t0) / secs, 0.0), 1.0)
                 k = k * k * (3 - 2 * k)
                 at = tuple(p + (q - p) * k for p, q in zip(a, b))
             else:
-                move = struck if s["kind"] == "strike" else cue and self.changes % int(s["every"]) == 0
+                move = struck if kind == "strike" else cue and self.changes % int(4 if s["kind"] == "mix" else s["every"]) == 0
                 if j not in self.spot or move:
-                    self.spot[j] = self._somewhere(light)
+                    self.spot[j] = self._somewhere(light, j)
                     self.steps[j] = self.steps.get(j, 0) + 1
-                    fresh = self.steps[j] % PATTERN_EVERY == 0
+                    fresh = fresh or self.steps[j] % PATTERN_EVERY == 0
                 at = self.spot[j]
-            mine = {"level": s["level"], "colour": s["colour"], "leap": s["kind"] in ("jump", "strike")}
-            if s["kind"] == "jump":
-                mine["now"] = move                  # the moment for a colour wheel to turn as well
-            if at:
+                leap = kind == "strike" or self.steps[j] % 2 == 1           # every other jump is a flight across with the light on
+            mine = {"level": s["level"], "colour": s["colour"], "leap": leap}
+            if kind == "jump":
+                mine["now"] = move and leap         # in the dark already: the moment for a colour wheel to turn as well
+            if at and len(at) == 2:
+                mine["lean"] = at
+            elif at:
                 mine.update(at=at, rest=(light.x, at[1], light.z))
             mine.update(self._gobo(j, light, fresh))
             zoom = s.get("zoom")

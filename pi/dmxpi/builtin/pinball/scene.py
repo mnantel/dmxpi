@@ -6,7 +6,7 @@ class Pinball(Layers):
     name = "Pinball"
     group = "party"
     desc = "one light fires on each beat, another on the half beat, never where you expect"
-    heads = part("jump", every=12, size=.9, zoom=.25, pattern="change", ring="contrast")
+    heads = part("jump", every=8, size=1, zoom=.2, pattern="change", ring="contrast")
     layers = [
         layer("formula", colors=["#ff0080", "#ffd000"],
               bright="pulse(beat, 3) * (i == floor(rand(floor(beat)) * n))",

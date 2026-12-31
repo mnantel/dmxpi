@@ -207,6 +207,22 @@ nav button.live em { position: absolute; top: 6px; left: calc(50% + 12px); width
 .net { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; border-top: 1px solid var(--line); text-align: left; }
 .net span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .net small { color: var(--dim); font-size: 12px; flex: none; }
+/* fitting a head to the room: a window of its own, that only its own buttons close */
+#cal { position: fixed; inset: 0; z-index: 36; background: rgba(0, 0, 0, .72); display: flex; align-items: center; justify-content: center; }
+#cal .win { background: #17171f; width: 100%; height: 100%; overflow-y: auto; padding: calc(var(--top) + 16px) 18px calc(var(--bottom) + 18px); display: flex; flex-direction: column; gap: 14px; outline: 0; }
+#cal h3 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.02em; } #cal p { margin: 6px 0 0; color: var(--dim); font-size: 15px; line-height: 1.45; }
+#cal .head { display: flex; align-items: center; gap: 12px; } #cal .head ol { flex: 1; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+#cal .head li { flex: 1; border-top: 3px solid #34343f; padding-top: 6px; font-size: 12px; color: var(--dim); } #cal .head li.on { border-color: var(--accent); color: var(--text); font-weight: 600; } #cal .head li.did { border-color: #7d6334; }
+#cal .body { display: flex; flex-direction: column; gap: 16px; } #cal .do { display: flex; flex-direction: column; gap: 10px; } #cal .do .btn { width: 100%; margin: 0; }
+#cal .slide label { width: 58px; }
+.sides { display: grid; grid-template: 'a a a' auto 'd m b' minmax(130px, 200px) 'c c c' auto / 76px minmax(0, 1fr) 76px; gap: 8px; width: 100%; max-width: 380px; margin: 0 auto; }
+.sides button, .sides span.side { min-height: 48px; border-radius: 12px; background: #26262f; color: var(--text); font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px solid transparent; }
+.sides span.side { background: none; color: var(--dim); font-weight: 500; } .sides .here { color: var(--accent) !important; font-weight: 700 !important; }
+.sides button.no { border-color: var(--bad); background: repeating-linear-gradient(135deg, rgba(255, 80, 80, .26) 0 7px, rgba(255, 80, 80, .1) 7px 14px); } .sides small { font-size: 11px; font-weight: 500; }
+.sides .map { grid-area: m; position: relative; border: 1px solid #44444f; border-radius: 6px; background: #0e0e14; overflow: hidden; }
+.sides .map i { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); }
+.sides .map u { position: absolute; background: repeating-linear-gradient(135deg, rgba(255, 80, 80, .3) 0 7px, rgba(255, 80, 80, .08) 7px 14px); }
+@media (min-width: 720px) { #cal .win { width: 780px; height: auto; max-height: 92%; border-radius: 20px; padding: 24px 26px; box-shadow: 0 24px 90px #000; } #cal .body { flex-direction: row; gap: 28px; align-items: center; } #cal .body > * { flex: 1; min-width: 0; } }
 #toast { position: fixed; left: 50%; bottom: calc(var(--bottom) + 84px); transform: translateX(-50%); z-index: 40; background: #33333d;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 86%; text-align: center; }
 #toast.show { opacity: 1; }
@@ -749,7 +765,7 @@ const act = body => send(body).then(refresh).catch(fail);
 const takePlan = r => { if (r.shows) SHOWS = r.shows; if (r.schedule) PLAN = { schedule: r.schedule, triggers: r.triggers || [], clock: r.clock || null, today: r.today || {} }; };
 let SHOWS = [], showsRev = null;   // the controller's shows, and the revision of the list we hold
 const has = f => !!(INFO && (INFO.features || []).includes(f));   // what this controller can do beyond the basics
-const BLANK = () => ({ name: '', level: 1, scenes: 'join', zone: '', pan: .5, tilt: .5, move: 'still', swing: .5, extra: {}, id: '', pos: [], rot: [], home: [.5, .5], flip: [], beam: {} });
+const BLANK = () => ({ name: '', level: 1, scenes: 'join', zone: '', pan: .5, tilt: .5, move: 'still', swing: .5, extra: {}, id: '', pos: [], rot: [], home: [.5, .5], flip: [], beam: {}, avoid: [] });
 const MOVE_NAMES = { still: 'Stays where it is aimed', circle: 'Circles', sweep: 'Sweeps side to side', nod: 'Nods up and down', eight: 'Figure of eight' };
 const lightName = i => (S.lights[i] && S.lights[i].name) || 'Light ' + (i + 1);
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -3194,35 +3210,65 @@ function headPanel(which) {
 }
 const canTune = i => isHead(i) && ['zoom', 'focus'].some(k => (typeOf(S.profiles[i]).can || []).includes(k));
 const isTuned = i => (S.lights[i].tune || {}).type === S.profiles[i];
-function tuneRow(heads) {   // zoom and focus, set once for the room
-  const list = heads.filter(canTune); if (!list.length) return null; const n = list.filter(isTuned).length, self = list.every(i => typeOf(S.profiles[i]).sharp);
-  return h('div', { class: 'slots tune-row' }, h('label', null, 'Zoom and focus'),
-    h('p', { class: 'hint' }, n === list.length ? 'Tuned to this room. In the middle, the Zoom and Focus sliders are as you tuned them.' : self ? 'Focus follows zoom and pattern by itself: the middle of its slider is sharp. Tune it to make that exact in this room.' : 'Tune it once, and patterns stay sharp wherever it points.'),
-    h('div', { class: 'pills' }, list.map(i => h('button', { class: 'pill', onclick: () => tuneLight(i) }, (isTuned(i) ? 'Tune again' : 'Tune to this room') + (list.length > 1 ? ': ' + lightName(i) : '') + '…')),
-      n > 0 && h('button', { class: 'pill', onclick: () => confirmSheet('Forget this tuning?', 'The zoom and focus you set for each direction are removed.', 'Forget it', () => Promise.all(list.filter(isTuned).map(i => send({ op: 'tune.save', index: i }))).then(refresh).then(redrawHeads).catch(fail), true) }, 'Forget it')));
+const SIDE = { front: 'Front', back: 'Back', left: 'Left', right: 'Right', ceiling: 'Ceiling', floor: 'Floor' }, avoids = i => S.lights[i].avoid || [];
+function tuneRow(heads) {   // which side is which, where not to point, zoom and focus: set once for the room
+  const list = heads.filter(i => has('sides') || canTune(i)); if (!list.length) return null; const n = list.filter(isTuned).length, tunes = list.filter(canTune), no = [...new Set(list.flatMap(avoids))];
+  return h('div', { class: 'slots tune-row' }, h('label', null, 'This room'),
+    h('p', { class: 'hint' }, (has('sides') ? 'Tell it which side is which, where not to point' + (tunes.length ? ', and what looks sharp. ' : '. ') : '') + (!tunes.length ? '' : n === tunes.length ? 'Tuned: in the middle, the Zoom and Focus sliders are as you set them.' : tunes.every(i => typeOf(S.profiles[i]).sharp) ? 'Until then focus follows zoom and pattern by itself.' : ''),
+      no.length > 0 && h('b', { style: 'display:block;color:var(--text);margin-top:4px' }, 'Keeps away from: ' + no.map(k => SIDE[k].toLowerCase()).join(', '))),
+    h('div', { class: 'pills' }, list.map(i => h('button', { class: 'pill', onclick: () => calibrate(i) }, (isTuned(i) ? 'Calibrate again' : 'Calibrate to this room') + (list.length > 1 ? ': ' + lightName(i) : '') + '…')),
+      n > 0 && h('button', { class: 'pill', onclick: () => confirmSheet('Forget this tuning?', 'The zoom and focus you set for each direction are removed. Sides, and those to keep away from, stay as they are.', 'Forget it', () => Promise.all(list.filter(isTuned).map(i => send({ op: 'tune.save', index: i }))).then(refresh).then(redrawHeads).catch(fail), true) }, 'Forget zoom and focus')));
 }
 const onCurve = (c, x) => { for (let j = 1; j < c.length; j++) if (x <= c[j][0]) { const [a, b] = [c[j - 1], c[j]]; return a[1] + (b[1] - a[1]) * Math.max(0, x - a[0]) / (b[0] - a[0] || 1); } return c[c.length - 1][1]; };
-const TUNE_WHERE = { 'Straight out': 'straight out', 'Front wall': 'at the front wall', 'Back wall': 'at the back wall', 'Left wall': 'at the left wall', 'Right wall': 'at the right wall' };
-async function tuneLight(i) {   // step by step: it points somewhere, shows a pattern, and waits until that looks right
-  let steps; try { steps = (await send({ op: 'tune.plan', index: i })).steps; } catch (e) { return fail(e); }
-  const can = typeOf(S.profiles[i]).can || [], mark = h('span'); let k = -1, busy = false, again = false, seen = null, done = false;
-  const at = () => steps[k], show = async () => { if (busy) { again = true; return; } busy = true; try { do { again = false; const s = at(); await send({ op: 'tune.show', index: i, pan: s.pan, tilt: s.tilt, zoom: s.zoom, focus: s.focus, wheel: s.wheel, slot: s.slot, secs: 45 }); } while (again && !done); } catch (e) { fail(e); } busy = false; };
-  const open = () => mark.isConnected && $('#shade').classList.contains('show');
-  const stop = () => { if (done) return; done = true; clearInterval(seen); send({ op: 'tune.stop' }).catch(() => {}); };
-  const go = to => { const from = at(); k = to; const s = at();
-    if (from && !s.known && !s.touched) { s.known = true; if (from.kind === s.kind) { if (s.kind === 'stop') { s.zoom = from.zoom; s.focus = from.focus; } } else s.focus = sharpHere(s); } draw(); show(); };
+const TUNE_WHERE = { 'Straight out': 'straight out', 'Front wall': 'towards the front', 'Back wall': 'towards the back', 'Left wall': 'towards the left', 'Right wall': 'towards the right' };
+async function calibrate(i) {   // in a window of its own: which side is which, which sides to keep away from, then zoom and focus in each direction
+  if ($('#cal')) return;
+  let plan; try { plan = await send({ op: 'tune.plan', index: i }); } catch (e) { return fail(e); }
+  const type = typeOf(S.profiles[i]), can = type.can || [], sided = has('sides') && plan.sides, wheel = ['gobo', 'gobo2'].find(w => can.includes(w)) || '';
+  const phases = [sided && 'Sides', sided && 'Keep away', canTune(i) && 'Zoom and focus'].filter(Boolean);
+  let steps = plan.steps, k = 0, busy = false, again = false, seen = null, done = false, aimed = null, saw = [], no = avoids(i).slice(), waiting = false;
+  const win = h('div', { class: 'win', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Calibrate ' + lightName(i), tabindex: '-1' }), root = h('div', { id: 'cal' }, win), rest = [...document.body.children].filter(e => !e.inert);
+  const show = async s => { if (s) aimed = s; if (busy) { again = true; return; } busy = true; try { do { again = false; if (aimed && !done) await send(Object.assign({ op: 'tune.show', index: i, secs: 15 }, aimed)); } while (again && !done); } catch (e) { fail(e); } busy = false; if (done) send({ op: 'tune.stop' }).catch(() => {}); };
+  const stop = () => { if (done) return; done = true; clearInterval(seen); document.removeEventListener('keydown', key, true); rest.forEach(e => { e.inert = false; }); root.remove(); send({ op: 'tune.stop' }).catch(() => {}); refresh().then(redrawHeads).catch(() => {}); };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); } };
+  const once = fn => async () => { if (waiting) return; waiting = true; try { await fn(); } catch (e) { fail(e); } waiting = false; };
+  const beamOf = s => { const o = { pan: s.pan, tilt: s.tilt, zoom: s.zoom, focus: s.focus }; if (s.wheel) Object.assign(o, { wheel: s.wheel, slot: s.slot }); return o; };
+  const straight = () => (steps.find(s => s.kind === 'stop') ? beamOf(steps.find(s => s.kind === 'stop')) : { pan: .5, tilt: .5 });
+  const lean = n => Object.assign(straight(), { pan: plan.leans[n].pan, tilt: plan.leans[n].tilt, free: true });
+  function sides(tap, here) {   // the room from above, or the wall it hangs on: tap a side
+    const o = plan.sides || ['back', 'right', 'front', 'left'], r = roomOf(), P = plan.pos || placeOf(i).pos, at = { left: P[0] / r.w, right: 1 - P[0] / r.w, back: P[2] / r.d, front: 1 - P[2] / r.d, floor: P[1] / r.h, ceiling: 1 - P[1] / r.h }, x = 100 * at[o[3]], y = 100 * at[o[0]];
+    const shut = no.map(k => ({ [o[0]]: 'left:0;right:0;top:0;height:' + y + '%', [o[2]]: 'left:0;right:0;bottom:0;height:' + (100 - y) + '%', [o[3]]: 'top:0;bottom:0;left:0;width:' + x + '%', [o[1]]: 'top:0;bottom:0;right:0;width:' + (100 - x) + '%' })[k]).filter(Boolean);
+    return h('div', { class: 'sides' }, o.map((k, n) => { const area = 'grid-area:' + 'abcd'[n], off = no.includes(k), word = off && phase() !== 0 && h('small', null, 'keep away'); return tap ? h('button', { style: area, class: off && phase() === 1 ? 'no' : '', 'aria-pressed': phase() === 1 ? String(off) : null, onclick: () => tap(k) }, SIDE[k], word) : h('span', { style: area, class: 'side' + (here === k ? ' here' : '') }, SIDE[k], word); }),
+      h('div', { class: 'map', 'aria-hidden': 'true' }, phase() > 0 && shut.map(c => h('u', { style: c })), h('i', { style: 'left:' + x + '%;top:' + y + '%' })));
+  }
+  let where = ['intro'];
+  const phase = () => where[0] === 'side' ? 0 : where[0] === 'avoid' ? 1 : where[0] === 'stop' ? 2 : -1;
+  const draw = (title, text, left, ...right) => { const now = phase() < 0 ? -1 : phases.indexOf(['Sides', 'Keep away', 'Zoom and focus'][phase()]);
+    fill(win, h('div', { class: 'head' }, h('ol', null, phases.map((p, n) => h('li', { class: n === now ? 'on' : n < now ? 'did' : '', 'aria-current': n === now ? 'step' : null }, p))), h('button', { class: 'icon', 'aria-label': 'Close', onclick: stop }, '✕')),
+      h('div', { class: 'body' }, left, h('div', { class: 'do' }, h('div', { 'aria-live': 'polite' }, h('h3', null, title), [].concat(text).filter(Boolean).map(t => h('p', null, t))), right))); win.scrollTop = 0; win.focus({ preventScroll: true }); };
+  const btn = (label, fn, main) => h('button', { class: 'btn' + (main ? ' primary' : ''), onclick: fn }, label);
+  const side = n => { where = ['side', n]; saw.length = n; show(lean(n));
+    draw(n ? 'It turned a quarter. Which side now?' : 'Which side does it lean to?', n ? 'It leans the same amount, a quarter turn further round.' : ['The front is the side people watch from. If there is none, pick any wall, and use the same one for every light.', plan.sides.includes('front') && plan.sides[0] === 'back' ? 'The picture is the room from above.' : ''],
+      sides(k => { saw[n] = k; if (n) learned(); else side(1); }), btn('Straighten up, then lean again', async () => { show(straight()); await new Promise(r => setTimeout(r, 1600)); if (!done && where[0] === 'side') show(lean(n)); }), n ? btn('Previous', () => side(0)) : btn('Skip: the sides are right already', () => avoid())); };
+  const learned = once(async () => { try { await send({ op: 'tune.sides', index: i, seen: saw.slice() }); } catch (e) { fail(e); side(0); return; } plan = Object.assign(plan, await send({ op: 'tune.plan', index: i })); steps = plan.steps; avoid(); });
+  const avoid = () => { where = ['avoid']; show(straight());
+    draw('Any side it should never point to?', ['Tap each side to keep the beam away from: people, a window, a neighbour, something that must not get hot. No scene will lean it that way, nor pass over it on the way to somewhere else.', no.length === 4 ? 'With all four, it only points straight out.' : no.length ? 'A wide beam still spills a little past straight out.' : ''],
+      sides(k => { no = no.includes(k) ? no.filter(x => x !== k) : no.concat(k); avoid(); }), btn(no.length ? 'Keep away from ' + no.map(k => SIDE[k].toLowerCase()).join(' and ') : 'It may point anywhere', kept, true), plan.leans.length > 0 && btn('Previous', () => side(0))); };
+  const kept = once(async () => { await send({ op: 'light.set', index: i, avoid: no }); Object.assign(plan, await send({ op: 'tune.plan', index: i })); steps = plan.steps; if (steps.length) go(0, true); else { stop(); toast('Done. It knows the room now.'); } });
   const sharpHere = s => { const c = steps.filter(x => x.kind === 'sharp' && x.wheel === s.wheel).sort((a, b) => a.zoom - b.zoom); if (!c.length) return s.focus; for (let j = 1; j < c.length; j++) if (s.zoom <= c[j].zoom) { const a = c[j - 1], b = c[j]; return a.focus + (b.focus - a.focus) * Math.max(0, s.zoom - a.zoom) / (b.zoom - a.zoom || 1); } return c[c.length - 1].focus; };
-  const save = async () => { const sharp = {}; steps.filter(s => s.kind === 'sharp').forEach(s => { (sharp[s.wheel] = sharp[s.wheel] || []).push([s.zoom, s.focus]); });
-    try { await send({ op: 'tune.save', index: i, stops: steps.filter(s => s.kind === 'stop').map(s => ({ name: s.name, pan: s.pan, tilt: s.tilt, zoom: s.zoom, focus: s.focus, wheel: s.wheel })), sharp }); stop(); closeSheet(); await refresh(); redrawHeads(); toast('Tuned. Scenes now work from these.'); } catch (e) { fail(e); } };
-  const draw = () => { const s = at(), slots = (typeOf(S.profiles[i]).slots || {})[s.wheel] || [], curve = (typeOf(S.profiles[i]).sharp || {})[s.wheel], rows = {}, row = (key, name, note) => { const r = rows[key] = faderRow(name, s[key], v => { if (key === 'zoom' && curve && can.includes('focus')) { s.focus = Math.min(1, Math.max(0, s.focus + onCurve(curve, v) - onCurve(curve, s.zoom))); rows.focus && rows.focus.put(s.focus); } s[key] = v; s.touched = true; show(); }, note); r.querySelector('input').step = .5; return r; };
-    openSheet(mark, h('h3', null, 'Stop ' + (k + 1) + ' of ' + steps.length), h('p', null, 'It points ' + TUNE_WHERE[s.name] + (s.short ? ', as far as its limit lets it' : '') + '. ' + (s.kind === 'sharp' ? 'Move Focus until the ' + (s.wheel ? 'pattern' : 'edge') + ' is sharp. Zoom stays at ' + pct(s.zoom) + '% for this one.' : can.includes('zoom') ? 'Set Zoom to the size you like there, then Focus until the shape is sharp.' : 'Move Focus until the shape is sharp.')),
-      s.kind === 'stop' && can.includes('zoom') && row('zoom', 'Zoom', 'narrow to wide'), can.includes('focus') && row('focus', 'Focus', ''),
-      slots.length > 1 && h('div', { class: 'row' }, h('span', null, 'Pattern'), (() => { const m = h('select', { class: 'field' }, slots.map((x, n) => n && !/shak|scroll/i.test(x.name) && option(String(n), x.name, String(s.slot)))); m.addEventListener('change', () => { steps.forEach(x => { if (x.wheel === s.wheel) x.slot = +m.value; }); show(); }); return m; })()),
-      h('button', { class: 'btn primary', onclick: () => k + 1 < steps.length ? go(k + 1) : save() }, k + 1 < steps.length ? 'Looks right, next' : 'Save'),
-      k > 0 && h('button', { class: 'btn', onclick: () => go(k - 1) }, 'Back'), h('button', { class: 'btn', onclick: () => { stop(); closeSheet(); } }, 'Cancel')); };
-  openSheet(mark, h('h3', null, 'Tune ' + lightName(i)), h('p', null, 'It points in ' + (steps.filter(s => s.kind === 'stop').length) + ' directions and shows a pattern in each. You set zoom and focus until the shape looks right, and scenes work from that.' + (steps.some(s => s.kind === 'sharp') ? ' This type does not say how its focus follows its zoom, so there are ' + steps.filter(s => s.kind === 'sharp').length + ' quick stops for that first.' : '')),
-    h('p', null, 'The beam is bright and the head will move: make sure nobody is in its way. The other lights go dark meanwhile.'),
-    h('button', { class: 'btn primary', onclick: () => { seen = setInterval(() => { if (open()) show(); else stop(); }, 4000); go(0); } }, 'Start'), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'));
+  const go = (to, first) => { const from = first ? null : steps[k]; k = to; const s = steps[k]; where = ['stop', k];
+    if (from && !s.known && !s.touched) { s.known = true; if (from.kind === s.kind) { if (s.kind === 'stop') { s.zoom = from.zoom; s.focus = from.focus; } } else s.focus = sharpHere(s); } tuneStep(); show(beamOf(s)); };
+  const save = once(async () => { const sharp = {}; steps.filter(s => s.kind === 'sharp').forEach(s => { (sharp[s.wheel] = sharp[s.wheel] || []).push([s.zoom, s.focus]); });
+    await send({ op: 'tune.save', index: i, stops: steps.filter(s => s.kind === 'stop').map(s => ({ name: s.name, pan: s.pan, tilt: s.tilt, zoom: s.zoom, focus: s.focus, wheel: s.wheel })), sharp }); stop(); toast('Calibrated. Scenes now work from this.'); });
+  const tuneStep = () => { const s = steps[k], slots = (type.slots || {})[s.wheel] || [], curve = (type.sharp || {})[s.wheel], rows = {}, row = (key, name, note) => { const r = rows[key] = faderRow(name, s[key], v => { if (key === 'zoom' && curve && can.includes('focus')) { s.focus = Math.min(1, Math.max(0, s.focus + onCurve(curve, v) - onCurve(curve, s.zoom))); rows.focus && rows.focus.put(s.focus); } s[key] = v; s.touched = true; show(beamOf(s)); }, note); r.querySelector('input').step = .5; return r; };
+    draw('Stop ' + (k + 1) + ' of ' + steps.length + ': ' + TUNE_WHERE[s.name], [(s.short ? 'It leans as far that way as its limit lets it. ' : '') + (s.kind === 'sharp' ? 'Move Focus until the ' + (s.wheel ? 'pattern' : 'edge') + ' is sharp. Zoom stays at ' + pct(s.zoom) + '% for this one.' : can.includes('zoom') ? 'Set Zoom to the size you like there, then Focus until the shape is sharp.' : 'Move Focus until the shape is sharp.')],
+      sides(null, s.name.split(' ')[0].toLowerCase()), s.kind === 'stop' && can.includes('zoom') && row('zoom', 'Zoom', 'narrow to wide'), can.includes('focus') && row('focus', 'Focus', ''),
+      slots.length > 1 && h('div', { class: 'row' }, h('span', null, 'Pattern'), (() => { const m = h('select', { class: 'field' }, slots.map((x, n) => n && !/shak|scroll/i.test(x.name) && option(String(n), x.name, String(s.slot)))); m.addEventListener('change', () => { steps.forEach(x => { if (x.wheel === s.wheel) x.slot = +m.value; }); show(beamOf(s)); }); return m; })()),
+      k + 1 < steps.length ? btn('Looks right, next', () => go(k + 1), true) : btn('Save', save, true), k > 0 ? btn('Previous', () => go(k - 1)) : sided && btn('Previous', () => avoid())); };
+  rest.forEach(e => { e.inert = true; }); document.addEventListener('keydown', key, true); document.body.append(root);
+  draw('Calibrate ' + lightName(i), [(sided && plan.leans.length ? 'It leans to one side, then another, and you say which side of the room that is. Then you pick the sides to keep away from. ' : '') + (canTune(i) ? 'Last, it points in a few directions and you set zoom and focus until the pattern looks right.' : ''),
+    'The beam is bright, and until you have said which side is which, it can lean 20° any way. Make sure nobody is close, and nothing that burns.', 'The other lights go dark meanwhile. Sides are kept as soon as you have set them.'], sides(null, ''),
+    btn('Start', () => { seen = setInterval(() => show(), 4000); if (sided && plan.leans.length) side(0); else if (sided) avoid(); else go(0, true); }, true), btn('Cancel', stop));
 }
 function followRow(heads) {   // whether scenes move them, and how far
   const L = S.lights[heads[0]], on = L.follow !== false;

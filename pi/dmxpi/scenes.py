@@ -54,6 +54,7 @@ def rgb(text):
 def look(color, strobe=None, **more):
     """What one light does. strobe: None, or 0 (slow) to 1 (fast). For a light that can:
       at=(x, y, z)       point at a spot in the room, in metres
+      lean=(x, z)        lean over: x to the right, z towards the audience, -1..1; 1 is as far as its owner lets it go
       pan=, tilt=        0..1 over its whole travel (.5 is the middle)
       turn=, nod=        degrees away from where the user has aimed it
       zoom= focus= iris= frost= gobo_rot= prism_rot= ...    0..1
@@ -92,7 +93,7 @@ def _colour(c):
     return tuple(min(max(x, 0.0), 1.0) for x in c)
 
 
-AIMS = {"pan", "tilt", "turn", "nod", "at"}
+AIMS = {"pan", "tilt", "turn", "nod", "at", "lean"}
 
 
 def tidy(items, n):
@@ -112,10 +113,10 @@ def tidy(items, n):
                 ch = more.get("ch")
                 if ch is not None and (not isinstance(ch, dict) or any(not isinstance(v, (str, int, float)) or v != v for v in ch.values())):
                     raise ValueError("ch is {a channel's name or number: 0..255}")
-                more = {k: (list(_colour(v)) if k == "ring" and isinstance(v, (str, list, tuple)) else [float(x) for x in v] if k == "at" else {str(a): b for a, b in v.items()} if k == "ch" else v if isinstance(v, str) and k in profiles.SLOTTED else float(v))
+                more = {k: (list(_colour(v)) if k == "ring" and isinstance(v, (str, list, tuple)) else [float(x) for x in v] if k in ("at", "lean") else {str(a): b for a, b in v.items()} if k == "ch" else v if isinstance(v, str) and k in profiles.SLOTTED else float(v))
                         for k, v in more.items() if v is not None}
-                if "at" in more and len(more["at"]) != 3 or any(x != x for v in more.values() for x in (v if isinstance(v, list) else [v])):
-                    raise ValueError("at is (x, y, z), and the rest are numbers")
+                if "at" in more and len(more["at"]) != 3 or "lean" in more and len(more["lean"]) != 2 or any(x != x for v in more.values() for x in (v if isinstance(v, list) else [v])):
+                    raise ValueError("at is (x, y, z), lean is (x, z), and the rest are numbers")
                 out.append((_colour(item[0]), sh, more))
             else:
                 out.append((_colour(item[0]), sh))

@@ -106,11 +106,30 @@ def pattern(prof, wheel):
     return plain[len(plain) // 2] if plain else min(1, max(len(slots) - 1, 0))
 
 
+def flip_of(light):
+    return light.get("flip") or []
+
+
+LEAN = 20           # degrees it leans for the user to see to which side: enough to tell, and not far
+
+
+def leans(prof, light):
+    """Two ways to point it, a quarter turn apart, for the user to say which side of the room each is."""
+    if not {"pan", "tilt"} <= set(prof.where):
+        return []
+    limit = light.get("limit") or [LEAN, 360]
+    lean, turn = min(LEAN, limit[0]), min(90, limit[1], prof.move["pan"] / 2)
+    return [{"pan": .5, "tilt": round(.5 + lean / prof.move["tilt"], 4)}, {"pan": round(.5 + turn / prof.move["pan"], 4), "tilt": round(.5 + lean / prof.move["tilt"], 4)}] if lean >= 5 and turn >= 90 else []
+
+
 def plan(prof, pos, rot, light, room):
     """What to step through for this light: [{"kind": "stop" | "sharp", "name", "pan", "tilt", "zoom", "focus", "wheel", "slot", "short"}].
-    "sharp" steps come first, for a type that does not say how its focus follows its zoom. "short": its limit keeps it from the wall."""
-    if not {"pan", "tilt"} & set(prof.where) or not {"zoom", "focus"} & set(prof.can):
-        raise ValueError("this light has no head with a zoom or focus to tune")
+    "sharp" steps come first, for a type that does not say how its focus follows its zoom. "short": its limit keeps it from the wall. A side it is to avoid has no step."""
+    if not {"pan", "tilt"} & set(prof.where):
+        raise ValueError("this light has no head to aim")
+    if not {"zoom", "focus"} & set(prof.can):
+        return []
+    fence = stage.Fence(rot, prof.move, flip_of(light), light["avoid"], light.get("limit") or ()) if light.get("avoid") else None
     wheels = [w for w in WHEELS if w in prof.can]
     first, limit, flip = (wheels or [""])[0], light.get("limit") or [], light.get("flip") or []
     old = light.get("tune") or {}
@@ -128,6 +147,8 @@ def plan(prof, pos, rot, light, room):
     w, d, h = room["w"], room["d"], room["h"]
     out.append(step("stop", NAMES[0], .5, .5, .4, first))
     for name, spot, ahead in ((NAMES[1], (w / 2, h / 2, d), (0, 0, 1)), (NAMES[2], (w / 2, h / 2, 0), (0, 0, -1)), (NAMES[3], (0, h / 2, d / 2), (-1, 0, 0)), (NAMES[4], (w, h / 2, d / 2), (1, 0, 0))):
+        if name.split()[0].lower() in (light.get("avoid") or []):
+            continue
         pan, tilt = stage.aim(pos, rot, spot, prof.move, flip)
         short = bool(limit) and abs(tilt - .5) * prof.move["tilt"] > limit[0] + .5
         if short:                       # as far as it may lean, straight at that wall: aimed at the middles, several would end up on one side
@@ -135,6 +156,8 @@ def plan(prof, pos, rot, light, room):
             tilt = .5 + math.copysign(min(abs(tilt - .5), limit[0] / prof.move["tilt"]), tilt - .5)
         if limit:
             pan = min(max(pan, .5 - limit[1] / prof.move["pan"]), .5 + limit[1] / prof.move["pan"])
+        if fence:
+            pan, tilt = fence(pan, tilt)
         out.append(step("stop", name, min(max(pan, 0.0), 1.0), min(max(tilt, 0.0), 1.0), .4, first, short))
     for s in out:
         if s["kind"] == "stop" and s["name"] in old:

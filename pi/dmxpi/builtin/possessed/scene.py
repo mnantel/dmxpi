@@ -6,6 +6,7 @@ class Possessed(Scene):
     name = "Possessed"
     group = "spooky"
     desc = "violent random colour cuts & blackouts"
+    heads = part("strike", size=1, zoom=.2, pattern="change", prism="hits")
     PAL = [RED, TOXIC, PURPLE, scale(WHITE, .8), BLACK, BLACK, BLACK, ORANGE, UVC]
 
     def setup(self):

@@ -169,13 +169,18 @@ Metres, from the back left corner of the floor: x across, y up, z towards the au
 
 ## Moving heads in scenes
 
-Scenes written for pars give moving heads a part of their own: circles, sweeps, jumps on the beat, with
-gobos, prism and an LED ring where the light has them. The beam goes dark while a wheel turns or the head
-crosses the room. For each light you choose whether it follows, how far it moves and how far it may lean, and
+Scenes written for pars give moving heads a part of their own: whirls, whips over the top, spirals,
+drops on the beat, or all of them in turn, with gobos, prism and an LED ring where the light has them. A light
+standing on the floor leans over as far as its Lean limit lets it (60 degrees where none is set). The beam goes dark
+while a wheel turns and on some of the jumps. For each light you choose whether it follows, how far it moves and how far it may lean, and
 Scenes can list only those that move heads.
 
-"Tune to this room" points a head straight out and at each wall, and you set zoom and focus until the pattern
-looks right. Scenes then work around those, and focus follows zoom and pattern by itself.
+"Calibrate to this room" opens a window that goes through three things. The head leans one way and then another, and
+you say which side of the room that is, so the platform knows how it is turned. You pick the sides it must never
+point to: scenes are mirrored away from them, and it does not pass over them on its way elsewhere either. Then it
+points straight out and to each side that is left, and you set zoom and focus until the pattern looks right. Scenes
+work around those, and focus follows zoom and pattern by itself. Avoiding a side is not a safety device: a wide beam
+spills past straight up, and a head finding its home after power-on goes where it likes.
 
 ## Scenes in Python
 

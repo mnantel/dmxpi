@@ -6,6 +6,7 @@ class Heartbeat(Scene):
     name = "Heartbeat"
     group = "spooky"
     desc = "blood-red lub-dub pulse rippling across the pars"
+    heads = part("nod", size=.8, rate=.05, zoom=.3, level=.8)
 
     def frame(self, t, energy):
         beats = self.clock(t, (48 + 45 * energy) / 60)

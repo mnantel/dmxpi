@@ -9,10 +9,9 @@ class Ringmaster(Scene):
     sliders = {"a": "Ring"}
 
     def frame(self, t, energy):
-        a = 6.283 * self.clock(t, .03 + .2 * energy)
+        a = 6.283 * self.clock(t, .05 + .2 * energy)
         out = []
         for light in self.lights:
-            room, r = light.room, .1 + .4 * self.knobs[0]
-            at = (room["w"] * (.5 + r * math.sin(a)), light.lands, room["d"] * (.55 + .8 * r * math.cos(a)))
-            out.append(look(WARM if light.head else scale(EMBER, .3), at=at, zoom=.2))
+            r = (.35 + .65 * self.knobs[0] ** .5) * (.8 + .2 * math.sin(a * .7))       # the ring breathes as it walks
+            out.append(look(WARM if light.head else scale(EMBER, .3), zoom=.2, **light.to(r * math.sin(a), r * math.cos(a))))
         return out

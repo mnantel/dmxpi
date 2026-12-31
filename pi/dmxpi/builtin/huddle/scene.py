@@ -15,14 +15,14 @@ class Huddle(Scene):
 
     def frame(self, t, energy):
         if t > self.next:                                  # something has caught their eye
-            self.spot, self.until = (self.rng.random(), self.rng.random()), t + self.rng.uniform(1.5, 3)
+            way = self.rng.uniform(0, 6.283)
+            self.spot, self.until = (.95 * math.cos(way), .95 * math.sin(way)), t + self.rng.uniform(1.5, 3)
             self.next = self.until + self.rng.uniform(3, 9) / (.5 + energy)
         out = []
         for i, light in enumerate(self.lights):
             if t < self.until:
-                room = light.room
-                out.append(look(rgb("#fff0c0"), at=(room["w"] * self.spot[0], light.lands, room["d"] * (.2 + .8 * self.spot[1])), zoom=.1))
+                out.append(look(rgb("#fff0c0"), zoom=.1, **light.to(*self.spot)))
             else:
                 out.append(look(scale(palette([TOXIC, PURPLE, ORANGE], light.i * .37 + t * .03), .6),
-                                turn=60 * self.a[i](t), nod=35 * self.b[i](t), zoom=.7))
+                                zoom=.7, **light.to(1.1 * self.a[i](t), 1.1 * self.b[i](t))))
         return out

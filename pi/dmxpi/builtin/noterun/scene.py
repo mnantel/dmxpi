@@ -6,6 +6,7 @@ class NoteRun(NoteScene):
     name = "MIDI run"
     group = "midi"
     desc = "each MIDI note jumps to the next light along"
+    heads = part("whirl", size=.95, rate=.1, zoom=.25)
 
     def frame(self, t, energy):
         lit = self.glow(energy)

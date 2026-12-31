@@ -6,7 +6,7 @@ class Ghosts(Scene):
     name = "Ghost Drift"
     group = "spooky"
     desc = "pale apparitions fade in and out of darkness"
-    heads = part("creep", size=.7, zoom=.6, level=.6)
+    heads = part("creep", size=.95, zoom=.6, level=.6)
 
     def setup(self):
         self.ev = [None] * self.n  # (start, rise, hold, fall)

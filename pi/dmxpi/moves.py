@@ -14,7 +14,7 @@ Any other scene makes a Mover in setup() and gives look() what it says:
         return [look(RED, **aim[light.i]) for light in self.lights]
 
 It works in the room itself, so it is right however a light is mounted: lights up high
-play on the floor, lights standing on the floor play on the ceiling. Pars are left alone.
+play on the floor, lights standing on the floor lean over as far as they are let. Pars are left alone.
 """
 import math
 
@@ -25,17 +25,21 @@ KINDS = {
     "nod": "towards the audience and back",
     "ring": "all heads on one spot, which walks round the room",
     "fan": "together in the middle, then opened out wide",
+    "whirl": "leaning far over and racing round, one way and then the other",
+    "whip": "low on one side, then over the top and low on the other",
+    "spiral": "from straight up, winding out until it is low, and back in",
+    "drop": "up high, falling low on the beat, or on every hit of what it hears",
     "jump": "a new place every few beats, or on every hit of what it hears",
 }
 NUMBERS = {                 # name: (lowest, highest, default)
-    "size": (0, 1, .5),     # how far it goes: 1 is the whole room
+    "size": (0, 1, .5),     # how far it goes: 1 is the whole room, or as far over as a light on the floor is let
     "rate": (0, 2, .12),    # times round a second, at the middle of the Energy slider
     "spread": (0, 1, .5),   # how far each head lags the one before; 0 is all together
-    "every": (1, 64, 4),    # jump: beats between jumps
+    "every": (1, 64, 4),    # jump, drop: beats between them
 }
 BANDS = {"loudness": 0, "bass": 1, "mids": 2, "highs": 3}
 MAX = 4
-REST = .5                   # seconds a jumping head gets at the least, so that its motors arrive
+REST = {"jump": .5, "drop": 1.8}     # seconds a head gets at the least, so that its motors arrive
 
 
 def move(kind, **more):
@@ -70,14 +74,14 @@ def check(d):
 
 class Mover:
     """Where the heads point, frame by frame. Call it once a frame with t and energy: it gives
-    one dict per light, {"at": (x, y, z)} for the heads it moves and {} for the rest."""
+    one dict per light for look(), {"lean": (x, z)} or {"at": (x, y, z)} for the heads it moves and {} for the rest."""
 
     def __init__(self, scene, kind, **more):
         self.scene, self.s = scene, check(dict(more, kind=kind))
         self.p, self.last = 0.0, None
         self.beat = self.jumped = None
         self.own = 0.0
-        self.places = {}
+        self.places, self.placed = {}, {}
 
     def _jump(self, t, dt, act):
         s, scene = self.s, self.scene
@@ -87,8 +91,48 @@ class Mover:
         else:
             n = int((self.own if scene.sync is None else scene.sync) // s["every"])
             go, self.beat = n != self.beat, n
-        if self.jumped is None or go and not 0 <= t - self.jumped < REST:
+        if self.jumped is None or go and not 0 <= t - self.jumped < REST[self.s["kind"]]:
             self.jumped, self.places = t, {}
+
+    def _place(self, j):
+        """A place for a head to go: well out from the middle, and well round from where it was."""
+        rng, was = self.scene.rng, self.placed.get(j)
+        way = rng.uniform(0, 6.2832) if was is None else was + rng.choice((-1, 1)) * rng.uniform(1.2, 3.1416)
+        self.placed[j] = way
+        far = rng.uniform(.55, 1)
+        return far * math.cos(way), far * math.sin(way)
+
+    def _lean(self, kind, a, u, lone, heard, j, t):
+        """(towards the right, towards the audience), 1 together at the most. a: where in its round it is."""
+        if kind == "circle" or kind == "ring":
+            return math.cos(a), math.sin(a)
+        if kind == "eight":
+            return math.sin(a), .6 * math.sin(2 * a)
+        if kind == "sweep":
+            return math.sin(a), 0.0
+        if kind == "nod":
+            return 0.0, math.sin(a)
+        if kind == "fan":
+            if lone:                                # nothing to fan out from: out to one side, then to the other
+                return math.sin(a / 2), 0.0
+            return (2 * u - 1) * (1 if heard else .5 - .5 * math.cos(a)), 0.0
+        if kind == "whirl":                         # there and back, as cables only let it go so far round
+            way, far = 2.6 * math.sin(a), .8 + .2 * math.cos(3 * a)
+            return far * math.cos(way), far * math.sin(way)
+        if kind == "whip":                          # most of the time low, and quickly across
+            far, way = math.tanh(3 * math.sin(a)) / math.tanh(3), .6 * math.sin(.37 * a)
+            return far * math.cos(way), far * math.sin(way)
+        if kind == "spiral":
+            way, far = 2.8 * math.sin(a), .5 - .5 * math.cos(2 * a)
+            return far * math.cos(way), far * math.sin(way)
+        if j not in self.places:
+            self.places[j] = self._place(j)
+        x, z = self.places[j]
+        if kind == "drop":
+            low = .12 + .88 * math.exp(-max(t - self.jumped - .8, 0) / 1.2)
+            size = math.hypot(x, z)
+            return low * x / size, low * z / size
+        return x, z
 
     def __call__(self, t, energy):
         s, scene = self.s, self.scene
@@ -96,10 +140,10 @@ class Mover:
         self.last = t
         self.p += dt * s["rate"] * (.4 + 1.2 * energy)
         kind, size = s["kind"], s["size"]
-        if kind == "jump":
+        if kind in REST:
             self._jump(t, dt, energy)
         heard = scene.hear(t, s["hear"], .8) if s.get("hear") and scene.sound is not None else None
-        if s.get("hear") and kind != "jump":
+        if s.get("hear") and kind not in REST:
             size *= .5 if heard is None else .1 + .9 * heard      # no microphone: half size, on its own
         out = [{} for _ in scene.lights]
         heads = [(j, x) for j, x in enumerate(scene.lights) if x.head and s.get("group") in (None, x.zone)]
@@ -107,6 +151,9 @@ class Mover:
             w, d, h = (light.room[a] for a in "wdh")
             u = k / (len(heads) - 1) if len(heads) > 1 else .5
             a = 6.2832 * (self.p - (0 if kind in ("ring", "fan") else s["spread"] * k / len(heads)))
+            if light.lands or kind in ("whirl", "whip", "spiral", "drop"):
+                out[j] = light.to(*(size * v for v in self._lean(kind, a, u, len(heads) == 1, heard is not None, j, t)))
+                continue
             x, z, reach = light.x, d * .5, .45 * size
             if kind == "circle":
                 r = reach * min(w, d)

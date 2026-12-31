@@ -6,6 +6,7 @@ class Fog(Scene):
     name = "Graveyard Fog"
     group = "spooky"
     desc = "dim sickly green & cold blue drifting"
+    heads = part("sweep", size=.95, rate=.03, zoom=.9, level=.7)
 
     def setup(self):
         self.w = [Wobble(self.rng, .08) for _ in range(self.n)]

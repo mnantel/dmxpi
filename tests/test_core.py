@@ -254,7 +254,7 @@ class BeyondTest(ControllerTest):
         self.assertEqual([x["scenes"] for x in st["lights"]], ["join", "join", "off"])
         self.assertEqual(st["colors"], [[0, 0, 0, 0, 0, 1], [1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]])
         self.assertTrue(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], order=[0, 1, 2, -1])["ok"])
-        self.assertEqual(dict(self.ctl.state()["lights"][3], id="l4"), {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "follow": True, "amount": .7, "limit": [], "tune": {}, "extra": {},
+        self.assertEqual(dict(self.ctl.state()["lights"][3], id="l4"), {"name": "", "level": 1.0, "scenes": "join", "zone": "", "pan": .5, "tilt": .5, "move": "still", "swing": .5, "follow": True, "amount": .7, "limit": [], "avoid": [], "tune": {}, "extra": {},
                                                          "id": "l4", "pos": [], "rot": [], "home": [.5, .5], "flip": [], "beam": {}})
         for bad in (dict(order=[0, 0, 1, 2]), dict(order=[0]), dict(lights=[{"scenes": "dance"}]), dict(lights=[{"level": "3"}])):
             self.assertFalse(self.cmd(op="fixtures.set", addrs=[61, 1, 41, 81], **bad)["ok"], bad)

@@ -6,7 +6,7 @@ class Sunset(Scene):
     name = "Sunset"
     group = "ambient"
     desc = "orange, pink and purple washing across"
-    heads = part("eight", size=.35, rate=.02, zoom=.9, pattern="one")
+    heads = part("eight", size=.7, rate=.03, zoom=.9, pattern="one")
     PAL = [ORANGE, PINK, (.6, 0, .9, 0, 0, .4), (1, .35, 0, 0, 1, 0)]
 
     def frame(self, t, energy):

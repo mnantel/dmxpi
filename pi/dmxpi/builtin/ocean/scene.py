@@ -6,7 +6,7 @@ class Ocean(Scene):
     name = "Ocean"
     group = "ambient"
     desc = "deep blue and teal swells"
-    heads = part("eight", size=.4, rate=.03, zoom=.85, pattern="one")
+    heads = part("eight", size=.8, rate=.04, zoom=.85, pattern="one")
 
     def setup(self):
         self.w = [Wobble(self.rng, .1) for _ in range(self.n)]

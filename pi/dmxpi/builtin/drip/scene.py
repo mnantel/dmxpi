@@ -6,6 +6,7 @@ class BloodDrip(Scene):
     name = "Blood Drip"
     group = "spooky"
     desc = "red slowly fills each par... then drops away"
+    heads = part("drop", size=1, every=8, zoom=.25, level=.8)
 
     def setup(self):
         self.ph = [(self.rng.uniform(-3, 0), self.rng.uniform(2, 5)) for _ in range(self.n)]

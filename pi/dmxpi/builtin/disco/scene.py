@@ -6,7 +6,7 @@ class Disco(Scene):
     name = "Disco"
     group = "party"
     desc = "every light snaps to a new colour on the beat"
-    heads = part("jump", every=8, size=.7, zoom=.5, pattern="change", prism="hits", ring="contrast")
+    heads = part("mix", size=1, rate=.12, zoom=.4, pattern="change", prism="hits", ring="contrast")
 
     def setup(self):
         self.beat = -1

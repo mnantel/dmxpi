@@ -6,7 +6,7 @@ class Aurora(Scene):
     name = "Aurora"
     group = "ambient"
     desc = "green, teal and violet curtains"
-    heads = part("sweep", size=.6, rate=.025, zoom=1, pattern="one")
+    heads = part("sweep", size=.9, rate=.035, zoom=1, pattern="one")
     PAL = [(0, 1, .25, .5, 0, 0), TEAL, (.25, 0, .8, 0, 0, .8), (0, .5, 1, 0, 0, .3)]
 
     def setup(self):

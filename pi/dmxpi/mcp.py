@@ -87,7 +87,7 @@ def get_rig(c):
     for i, x in enumerate(st["lights"]):
         lights.append({"id": x["id"], "name": x["name"] or "Light %d" % (i + 1), "type": st["profiles"][i], "unit": (st["fixtures"][i] - 1) // 512, "address": (st["fixtures"][i] - 1) % 512 + 1,
                        "group": x["zone"], "level": x["level"], "in_scenes": x["scenes"], "position": where(i, x), "orientation": x["rot"] or None, "pan": x["pan"], "tilt": x["tilt"], "home": x["home"],
-                       "reversed": x["flip"], "beam": x["beam"], "color": hexed(st["colors"][i]), "sway": x["move"]})
+                       "reversed": x["flip"], "avoids": x["avoid"], "beam": x["beam"], "color": hexed(st["colors"][i]), "sway": x["move"]})
     used = {x["type"] for x in lights} | {f["profile"] for f in st["fog"]}
     return {"room": st["room"], "lights": lights, "fog_machines": st["fog"], "saved_positions": [{"id": a["id"], "name": a["name"]} for a in st["aims"]],
             "types": [t for t in c._types() if t["id"] in used], "note": "A light with no position is laid out automatically along the back of the room. A position is what a head turns about, and is moved in from walls, floor and ceiling as far as the light's body needs."}
@@ -224,7 +224,8 @@ def picked(c, sel):
       beam={"type": "object", "description": "zoom, focus, iris, frost, gobo_rot, prism_rot, ring (LED ring brightness) 0..1; gobo, prism, wheel by slot number; null to clear"},
       sway={"enum": ["still", "circle", "sweep", "nod", "eight"]}, sway_size=UNIT,
       follow_scene={"type": "boolean", "description": "whether a head plays the part a scene has for moving heads"}, follow_amount=dict(UNIT, description="how far it moves when it does; 0.7 is as written"),
-      limit={"type": "array", "items": N, "description": "[lean, turn]: the most degrees a head may go either side of the middle of its tilt and pan, whatever is playing, to keep beams out of eyes; [] for no limit"}, over={"type": "number", "description": "seconds for heads to get there"})
+      limit={"type": "array", "items": N, "description": "[lean, turn]: the most degrees a head may go either side of the middle of its tilt and pan, whatever is playing, to keep beams out of eyes; [] for no limit"},
+      avoid={"type": "array", "items": {"enum": ["front", "back", "left", "right", "ceiling", "floor"]}, "description": "sides of the room a head must never lean towards, whatever is playing or on its way there; right only once tune_focus has settled which side is which. [] for none"}, over={"type": "number", "description": "seconds for heads to get there"})
 def update_fixtures(c, sel, address=None, unit=None, type=None, **m):
     which = picked(c, sel)
     if not which:
@@ -258,9 +259,12 @@ def set_room(c, width, depth, height):
 
 @tool("Tune a moving head's zoom and focus to the room, so that patterns are sharp wherever it points and whatever a scene does with zoom. First plan: it gives the steps, "
       "straight out and towards each wall. For each step show it, let the user say how it looks, change zoom and focus and show it again. Then save every stop with what they settled on. "
-      "Afterwards zoom and focus 0.5 mean as tuned. Beams are bright: ask that nobody stands in the way first.", needs=("sel", "action"),
-      sel=SEL, action={"enum": ["plan", "show", "stop", "save", "forget"]}, pan=UNIT, tilt=UNIT, zoom=UNIT, focus=UNIT, wheel={"enum": ["", "gobo", "gobo2"]}, slot=I,
+      "Afterwards zoom and focus 0.5 mean as tuned. Beams are bright: ask that nobody stands in the way first. "
+      "Before all that, settle which side is which: plan also gives two leans. Show each with free true, ask which side of the room it leans to, and send both answers as action sides with seen. "
+      "Then ask which sides to stay away from (update_fixtures avoid), and plan again.", needs=("sel", "action"),
+      sel=SEL, action={"enum": ["plan", "sides", "show", "stop", "save", "forget"]}, pan=UNIT, tilt=UNIT, zoom=UNIT, focus=UNIT, wheel={"enum": ["", "gobo", "gobo2"]}, slot=I,
       stops={"type": "array", "items": {"type": "object"}, "description": "for save: {name, pan, tilt, zoom, focus, wheel} each, from the plan's steps of kind stop"},
+      seen={"type": "array", "items": S, "description": "for sides: [the side the first lean went to, the side the second did]"}, free={"type": "boolean", "description": "for show, only with the plan's leans"},
       sharp={"type": "object", "description": "for save, when the plan had steps of kind sharp: {wheel: [[zoom, focus], ...]}"})
 def tune_focus(c, sel, action, **m):
     which = picked(c, sel)
@@ -269,7 +273,7 @@ def tune_focus(c, sel, action, **m):
     if action == "save" and not m.get("stops"):
         raise Refused("save needs the stops")
     out = do(c, {"forget": "tune.save"}.get(action, "tune." + action), index=which[0], **({} if action == "forget" else m))
-    return {"steps": out["steps"]} if action == "plan" else {"done": action}
+    return {k: v for k, v in out.items() if k != "ok"} if action in ("plan", "sides") else {"done": action}
 
 
 @tool("Hold DMX channels at raw values for a while, to find out what a fixture's channels do. Ends by itself. The user has to tell you what they see.", needs=("address",),
