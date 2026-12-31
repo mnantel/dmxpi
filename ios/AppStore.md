@@ -3,7 +3,8 @@
 Text to paste into App Store Connect. Limits are Apple's: name 30 characters, subtitle 30,
 promotional text 170, keywords 100.
 
-App version 1.5.0, build 3 (set in the Xcode project). The controller bundle inside it is 1.5.0.
+The project is at version 1.6.0, build 4, with controller bundle 1.6.0 inside; it has not been sent to
+Apple. The App Store has 1.5.0, build 3, and the texts below are for that one.
 
 ## Name
 

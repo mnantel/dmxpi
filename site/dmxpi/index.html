@@ -121,7 +121,7 @@ h1 em { background: linear-gradient(90deg, var(--a), var(--b), var(--c), var(--d
 /* ---- feature groups, each in its own colour ---- */
 .grp { color: var(--g); display: flex; align-items: center; gap: 9px; }
 .grp::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--g); box-shadow: 0 0 14px 2px var(--g); }
-.k0 { --g:#ffb454; } .k1 { --g:#ff5fa8; } .k2 { --g:#3ce6c8; } .k3 { --g:#b78cff; } .k4 { --g:#7ad64a; } .k5 { --g:#5aa9ff; }
+.k0 { --g:#ffb454; } .k1 { --g:#ff5fa8; } .k2 { --g:#3ce6c8; } .k3 { --g:#b78cff; } .k4 { --g:#7ad64a; } .k5 { --g:#5aa9ff; } .k6 { --g:#ff7a4d; }
 .card { position: relative; border: 1px solid transparent; transition: transform .25s, border-color .25s, box-shadow .25s; }
 .grid[class*=" k"] .card { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, -40%), color-mix(in srgb, var(--g) 16%, transparent), transparent 70%), var(--card); }
 .grid[class*=" k"] .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--g) 55%, transparent); box-shadow: 0 14px 40px -18px var(--g); }
@@ -167,8 +167,8 @@ h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 1
 
 <div class="wrap">
   <div class="nums">
-    <div><b>50</b><span>scenes built in</span></div>
-    <div><b>240+</b><span>fixtures in the library</span></div>
+    <div><b>57</b><span>scenes built in</span></div>
+    <div><b>240</b><span>fixtures in the library</span></div>
     <div><b>12</b><span>buttons of your own</span></div>
     <div><b>0</b><span>Wi-Fi networks needed</span></div>
   </div>
@@ -188,6 +188,18 @@ h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 1
 <section id="features"><div class="wrap">
   <h2>What it does</h2>
   <p class="sub">Built for a small rig of lights, and maybe a fog machine, at a party, a gig, or a haunted driveway.</p>
+  <h3 class="grp k6">New in controller 1.6</h3>
+  <p class="sub">This is in the source on GitHub, and you use it from any browser on your network. The app on the App Store is still 1.5 and does not have these screens yet.</p>
+  <div class="grid g2 k6">
+    <div class="card"><h3>Moving heads</h3><p>Pan, tilt, zoom, focus, gobos, prisms and colour wheels. Built-in scenes give a head a part of its own, and the beam goes dark while a wheel turns. Switch a head off and it stops moving too.</p></div>
+    <div class="card"><h3>Your room in 3D</h3><p>Set the size of the room, hang the lights where they really are, and watch the show play in it. Tap a light to run it, or tap a wall to point a head there.</p></div>
+    <div class="card"><h3>Focus tuned to the room</h3><p>Point a head straight out and at each wall, and set zoom and focus until the pattern looks right. Scenes then work around those settings, and focus follows the zoom.</p></div>
+    <div class="card"><h3>Every scene is Python</h3><p>Open any scene, built-in ones too, and change its code. The original is always there to go back to, and a scene that breaks does not take the lights down with it.</p></div>
+    <div class="card"><h3>Add a light that is in no library</h3><p>A guide walks through it: describe the channels from the manual, or move each one on the real light and say what it does. Then try the whole thing before saving.</p></div>
+    <div class="card"><h3>Lay out your own controls</h3><p>Build pages of buttons, faders, colours and aim pads for the lights you have, on a phone or a wide screen.</p></div>
+    <div class="card"><h3>Back up and move</h3><p>Export a controller's whole setup as one file, and bring all or part of it back, on the same controller or another.</p></div>
+    <div class="card"><h3>Let an AI tool help</h3><p>Switch on MCP and an assistant can add fixtures, write scenes and build shows. It is off until you switch it on, and it cannot touch the PIN or updates.</p></div>
+  </div>
   <h3 class="grp k0">Running the night</h3>
   <div class="grid g2 k0">
     <div class="card"><h3>A screen made for the show</h3><p>The Live screen holds only what you need while people are watching: Blackout, Flash, Hit, next scene, tap tempo and fog, with brightness and speed under your thumb. What is playing, the tempo and the lights themselves stay in view at the top.</p></div>
@@ -197,10 +209,10 @@ h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 1
   </div>
   <h3 class="grp k1">Scenes and colour</h3>
   <div class="grid g2 k1">
-    <div class="card"><h3>50 scenes built in</h3><p>Soft ambient washes, party chases that hit on the beat, a full set of spooky looks, and scenes you play from a keyboard. More come from a scene library that grows without an app update.</p></div>
+    <div class="card"><h3>57 scenes built in</h3><p>Soft ambient washes, party chases that hit on the beat, a full set of spooky looks, and scenes you play from a keyboard. More come from a scene library that grows without an app update.</p></div>
     <div class="card"><h3>Six-colour mixing</h3><p>Red, green, blue, lime, amber and UV, for every light at once, one light, or a group. Each scene can be given its own colours, and a look you like can be saved as a scene of your own and kept with your favourites.</p></div>
     <div class="card"><h3>Build your own scenes</h3><p>Stack layers of patterns and colours in the editor. For full control a layer can be a formula: a small sum, worked out for every light, that can use time, the beat, the light's place in the rig and what the microphone hears. A scene can have one or two sliders of its own.</p></div>
-    <div class="card"><h3>Share them</h3><p>Any scene you build can be shared as a short piece of text and imported on another controller. A shared scene can do arithmetic and nothing else, so one from a stranger is safe to try.</p></div>
+    <div class="card"><h3>Share them</h3><p>Any scene you build can be shared as a short piece of text and imported on another controller. A scene made of layers and formulas can do arithmetic and nothing else, so one from a stranger is safe to try. A scene in Python is a program: it runs boxed in, with no network, but read it first.</p></div>
   </div>
   <h3 class="grp k2">Following the music</h3>
   <div class="grid g2 k2">
@@ -216,7 +228,7 @@ h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 1
   </div>
   <h3 class="grp k4">Your rig</h3>
   <div class="grid g2 k4">
-    <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of more than 240 fixtures from 57 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
+    <div class="card"><h3>Hundreds of fixtures</h3><p>Pick your lights from a library of 240 fixtures from 58 makers, and mix different kinds in one rig. The library grows without app updates, with thanks to <a href="https://open-fixture-library.org">Open Fixture Library</a>.</p></div>
     <div class="card"><h3>More than one cable</h3><p>One controller can lead Art-Net nodes and other DMXPi controllers, up to seven, as a single rig. A controller that is being led says so, so nobody wonders why it is ignoring them.</p></div>
     <div class="card"><h3>See what is sent</h3><p>A monitor shows the exact value on every DMX channel, which settles most &ldquo;why is that light doing that&rdquo; questions.</p></div>
     <div class="card"><h3>Safety switches</h3><p>One switch keeps UV off, another rules out fast flashing in every scene, for rooms where either is a bad idea.</p></div>
@@ -237,13 +249,13 @@ h2::after { content: ""; display: block; height: 4px; width: 64px; margin-top: 1
   <p class="sub">What it runs on today.</p>
   <div class="card"><table>
     <tr><td>Controller</td><td>Raspberry Pi 3 Model B (built-in Bluetooth LE and Wi-Fi). Other 64-bit models, such as the 4, 5 and Zero 2 W, should work but have not been tried.</td></tr>
-    <tr><td>DMX output</td><td>Enttec Open DMX USB, one universe at 30 frames per second. More through Art-Net nodes and other DMXPi controllers, up to seven.</td></tr>
-    <tr><td>Fixtures</td><td>Up to 16 lights of mixed types and 4 fog machines. Colour-mixing lights work best; moving heads get simple movement, and lasers are not supported.</td></tr>
+    <tr><td>DMX output</td><td>Enttec Open DMX USB, one universe at about 20 frames per second. More through Art-Net nodes and other DMXPi controllers, up to seven.</td></tr>
+    <tr><td>Fixtures</td><td>Up to 64 lights of mixed types and 8 fog machines with controller 1.6 (16 and 4 with 1.5). Colour-mixing lights and moving heads; lasers are not supported.</td></tr>
     <tr><td>Music</td><td>Optional: any USB microphone, or a USB sound card fed from a mixer; a MIDI clock, keyboard or knobs over USB</td></tr>
     <tr><td>Control</td><td>iOS app over Bluetooth LE or the network; web page over Wi-Fi or Ethernet</td></tr>
     <tr><td>Software</td><td>Raspberry Pi OS Lite (64-bit) with the controller preinstalled</td></tr>
     <tr><td>Licence</td><td>Open source (MIT). <a href="https://github.com/mnantel/dmxpi">Source on GitHub</a></td></tr>
-    <tr><td>Status</td><td>Working, and tested on one rig: four lights, two controllers and an Art-Net node. The iOS app is <a href="https://apps.apple.com/app/dmxpi/id6849662429">on the App Store</a>.</td></tr>
+    <tr><td>Status</td><td>Working, and tested on one rig: four colour lights, one moving head (a Betopper BSW200), two controllers and an Art-Net node. Controller software 1.6; the iOS app, at 1.5, is <a href="https://apps.apple.com/app/dmxpi/id6849662429">on the App Store</a>.</td></tr>
   </table></div>
 </div></section>
 
